@@ -1,0 +1,110 @@
+//! Read-only facts about the machine and the user's display preferences,
+//! plus title-bar styling so the window matches the app's theme.
+
+use crate::registry;
+use rwm_core::{RegData, RegTarget};
+use std::ffi::c_void;
+use windows::Win32::Foundation::HWND;
+use windows::Win32::Graphics::Dwm::{
+    DWMWA_BORDER_COLOR, DWMWA_CAPTION_COLOR, DWMWA_TEXT_COLOR, DWMWA_USE_IMMERSIVE_DARK_MODE, DwmSetWindowAttribute,
+};
+use windows::Win32::System::SystemInformation::GetLocalTime;
+
+fn read(key: &str, value: &str) -> Option<RegData> {
+    registry::read(&RegTarget::parse(key, value).ok()?).ok().flatten()
+}
+
+fn read_sz(key: &str, value: &str) -> Option<String> {
+    match read(key, value)? {
+        RegData::Sz(s) | RegData::ExpandSz(s) => Some(s),
+        _ => None,
+    }
+}
+
+#[derive(Debug, Clone, Default)]
+pub struct OsInfo {
+    /// e.g. "Windows 11 Pro"
+    pub product: String,
+    /// e.g. "24H2" (empty on old builds)
+    pub version: String,
+    pub build: u32,
+    pub computer: String,
+}
+
+pub fn os_info() -> OsInfo {
+    const CV: &str = r"HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion";
+    let build = read_sz(CV, "CurrentBuild").and_then(|b| b.parse().ok()).unwrap_or(0);
+    let mut product = read_sz(CV, "ProductName").unwrap_or_else(|| "Windows".into());
+    // Windows 11 still reports "Windows 10 …" in ProductName; the build number tells them apart.
+    if build >= 22000 {
+        product = product.replacen("Windows 10", "Windows 11", 1);
+    }
+    OsInfo {
+        product,
+        version: read_sz(CV, "DisplayVersion").unwrap_or_default(),
+        build,
+        computer: std::env::var("COMPUTERNAME").unwrap_or_default(),
+    }
+}
+
+/// The user's accent palette as 0xRRGGBB, light → dark:
+/// [Light3, Light2, Light1, Base, Dark1, Dark2, Dark3]. `None` if unavailable.
+pub fn accent_palette() -> Option<[u32; 7]> {
+    let RegData::Binary(b) = read(r"HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\Accent", "AccentPalette")?
+    else {
+        return None;
+    };
+    if b.len() < 28 {
+        return None;
+    }
+    let mut out = [0u32; 7];
+    for (i, c) in b.as_chunks::<4>().0.iter().take(7).enumerate() {
+        out[i] = (c[0] as u32) << 16 | (c[1] as u32) << 8 | c[2] as u32;
+    }
+    Some(out)
+}
+
+/// Local hour of day, 0–23.
+pub fn local_hour() -> u32 {
+    unsafe { GetLocalTime().wHour as u32 }
+}
+
+/// Segoe Fluent Icons ships with Windows 11; Windows 10 has Segoe MDL2 Assets with the same code points.
+pub fn icon_font() -> &'static str {
+    let windir = std::env::var_os("WINDIR").map(std::path::PathBuf::from).unwrap_or_else(|| r"C:\Windows".into());
+    if windir.join("Fonts").join("SegoeIcons.ttf").exists() { "Segoe Fluent Icons" } else { "Segoe MDL2 Assets" }
+}
+
+fn colorref(rgb: u32) -> u32 {
+    // COLORREF is 0x00BBGGRR
+    (rgb & 0xFF) << 16 | (rgb & 0xFF00) | (rgb >> 16) & 0xFF
+}
+
+/// Paint the system title bar in the app's colours (Windows 11; ignored on older systems).
+pub fn style_title_bar(hwnd: isize, dark: bool, caption_rgb: u32, text_rgb: u32, border_rgb: u32) {
+    let h = HWND(hwnd as *mut c_void);
+    let dark = dark as i32;
+    let caption = colorref(caption_rgb);
+    let text = colorref(text_rgb);
+    let border = colorref(border_rgb);
+    unsafe {
+        let _ = DwmSetWindowAttribute(h, DWMWA_USE_IMMERSIVE_DARK_MODE, &dark as *const _ as *const c_void, 4);
+        let _ = DwmSetWindowAttribute(h, DWMWA_CAPTION_COLOR, &caption as *const _ as *const c_void, 4);
+        let _ = DwmSetWindowAttribute(h, DWMWA_TEXT_COLOR, &text as *const _ as *const c_void, 4);
+        let _ = DwmSetWindowAttribute(h, DWMWA_BORDER_COLOR, &border as *const _ as *const c_void, 4);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn reads_machine_facts() {
+        let os = os_info();
+        assert!(os.product.starts_with("Windows"), "{os:?}");
+        assert!(os.build > 10000);
+        assert!(local_hour() < 24);
+        assert_eq!(colorref(0x112233), 0x332211);
+    }
+}

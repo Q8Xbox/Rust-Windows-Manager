@@ -1,0 +1,11 @@
+//! Platform-independent types shared by every Rust Windows Manager crate:
+//! registry addressing, the change journal and the broker protocol.
+
+pub mod ipc;
+pub mod journal;
+pub mod junk;
+pub mod policy;
+pub mod reg;
+pub mod update;
+
+pub use reg::{Hive, RegData, RegTarget};

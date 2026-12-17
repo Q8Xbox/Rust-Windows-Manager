@@ -1,0 +1,83 @@
+# Ready-made profiles: sets of catalog tweaks applied together.
+# Only "safe" tweaks belong here (checked by tests): a profile is one click,
+# so nothing in it may need the judgement an "advanced" tweak asks for.
+
+[[profile]]
+id = "quiet"
+icon = "notify"
+title = { ar = "Windows أهدأ", en = "A quieter Windows" }
+desc = { ar = "دون إعلانات واقتراحات ونصائح، ودون Copilot وRecall والأدوات (Widgets)، ودون إعادة تشغيل مفاجئة للتحديث.", en = "No ads, suggestions or tips, no Copilot, Recall or Widgets, and no surprise restarts for updates." }
+on = [
+    "taskbar.hide_widgets",
+    "taskbar.hide_copilot",
+    "privacy.copilot_off",
+    "privacy.recall_off",
+    "start.no_tips",
+    "start.no_account_notices",
+    "privacy.suggestions_off",
+    "privacy.tips_off",
+    "privacy.silent_installs_off",
+    "privacy.lock_screen_tips_off",
+    "privacy.welcome_off",
+    "privacy.setup_nag_off",
+    "privacy.search_web_off",
+    "privacy.feedback_prompts_off",
+    "privacy.advertising_id_off",
+    "updates.no_auto_restart",
+]
+
+[[profile]]
+id = "privacy"
+icon = "eye_off"
+title = { ar = "الخصوصية", en = "Privacy" }
+desc = { ar = "أقل ما يمكن من بيانات الاستخدام إلى Microsoft، ودون سجل نشاط أو تتبّع للتطبيقات والملفات.", en = "As little usage data to Microsoft as possible, and no activity history or tracking of apps and files." }
+on = [
+    "privacy.activity_history_off",
+    "privacy.advertising_id_off",
+    "privacy.tailored_off",
+    "privacy.language_list_off",
+    "privacy.telemetry_required",
+    "privacy.feedback_prompts_off",
+    "privacy.inking_off",
+    "privacy.typing_insights_off",
+    "privacy.search_web_off",
+    "privacy.cloud_search_off",
+    "privacy.search_history_off",
+    "privacy.recall_off",
+    "privacy.copilot_off",
+    "start.no_track_apps",
+    "start.no_recent_docs",
+    "explorer.no_recent",
+    "explorer.no_frequent",
+    "security.lock_notifications_off",
+]
+
+[[profile]]
+id = "performance"
+icon = "game"
+title = { ar = "الأداء والألعاب", en = "Performance and games" }
+desc = { ar = "استجابة أسرع للقوائم والنوافذ، وبرامج بدء التشغيل دون انتظار، ودون تسجيل الألعاب في الخلفية.", en = "Faster menus and windows, startup apps without waiting, and no background game recording." }
+on = [
+    "startup.no_delay",
+    "response.menu_delay",
+    "response.hover_time",
+    "response.minimize_animation_off",
+    "response.taskbar_animations_off",
+    "background.game_dvr_off",
+    "shutdown.app_timeout_fast",
+]
+
+[[profile]]
+id = "laptop"
+icon = "battery"
+title = { ar = "الحاسوب المحمول", en = "Laptop battery" }
+desc = { ar = "أقل عمل في الخلفية لبطارية أطول: دون شفافية وحركات، ودون مشاركة التحديثات أو تنزيل الخرائط.", en = "Less background work for longer battery life: no transparency or animations, no update sharing or map downloads." }
+on = [
+    "appearance.transparency_off",
+    "response.minimize_animation_off",
+    "response.taskbar_animations_off",
+    "background.game_dvr_off",
+    "privacy.recall_off",
+    "updates.no_p2p",
+    "updates.no_maps_update",
+]

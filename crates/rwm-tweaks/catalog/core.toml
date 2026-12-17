@@ -1,0 +1,1642 @@
+# Rust Windows Manager tweak catalog.
+# Each [[tweak]] lists the registry values that make up one setting.
+#   on            value written when the setting is turned on
+#   off           the Windows default; omit it when the default is "value absent"
+#   absent_is_off a fresh Windows may lack the value; absent then also counts as the default
+# Values: { dword = 0 } | { qword = 0 } | { sz = "x" } | { expand_sz = "x" } | { multi_sz = ["a"] }
+# Pages: speed, explorer, taskbar, appearance, privacy, security, updates.
+# Every default here is checked on a clean Windows by `rwm verify` inside Windows Sandbox.
+
+[[tweak]]
+id = "boot.fast_startup_off"
+icon = "power"
+page = "speed"
+section = { ar = "الإقلاع والإيقاف", en = "Startup and shutdown" }
+title = { ar = "إيقاف بدء التشغيل السريع", en = "Turn off Fast Startup" }
+desc = { ar = "يُجري إيقافًا كاملًا بدل الإسبات الجزئي. مفيد عند تعدد أنظمة التشغيل أو مشكلات التعريفات بعد الإقلاع.", en = "Shut down fully instead of hibernating the kernel. Helps with dual boot and driver issues after startup." }
+risk = "safe"
+effect = "next_boot"
+[[tweak.set]]
+key = 'HKLM\SYSTEM\CurrentControlSet\Control\Session Manager\Power'
+value = "HiberbootEnabled"
+on = { dword = 0 }
+off = { dword = 1 }
+
+[[tweak]]
+id = "shutdown.service_timeout_fast"
+icon = "timer"
+page = "speed"
+section = { ar = "الإقلاع والإيقاف", en = "Startup and shutdown" }
+title = { ar = "تسريع إيقاف الخدمات عند الإغلاق", en = "Stop services faster at shutdown" }
+desc = { ar = "ينتظر Windows ثانيتين بدل خمس ثوانٍ قبل إنهاء الخدمات التي لا تستجيب.", en = "Wait 2 seconds instead of 5 before ending unresponsive services." }
+risk = "advanced"
+effect = "next_boot"
+[[tweak.set]]
+key = 'HKLM\SYSTEM\CurrentControlSet\Control'
+value = "WaitToKillServiceTimeout"
+on = { sz = "2000" }
+off = { sz = "5000" }
+
+[[tweak]]
+id = "shutdown.app_timeout_fast"
+icon = "timer"
+page = "speed"
+section = { ar = "الإقلاع والإيقاف", en = "Startup and shutdown" }
+title = { ar = "إغلاق البرامج المعلّقة أسرع", en = "Close hung apps sooner" }
+desc = { ar = "عند الإيقاف أو تسجيل الخروج ينتظر Windows ثانيتين قبل إنهاء برنامج لا يستجيب، بدل 20 ثانية.", en = "At shutdown or sign-out, wait 2 seconds instead of 20 before ending an app that does not respond." }
+risk = "safe"
+effect = "signout"
+[[tweak.set]]
+key = 'HKCU\Control Panel\Desktop'
+value = "WaitToKillAppTimeout"
+on = { sz = "2000" }
+off = { sz = "20000" }
+absent_is_off = true
+[[tweak.set]]
+key = 'HKCU\Control Panel\Desktop'
+value = "HungAppTimeout"
+on = { sz = "2000" }
+off = { sz = "5000" }
+absent_is_off = true
+
+[[tweak]]
+id = "shutdown.auto_end_tasks"
+icon = "cancel"
+page = "speed"
+section = { ar = "الإقلاع والإيقاف", en = "Startup and shutdown" }
+title = { ar = "إنهاء البرامج تلقائيًا عند الإيقاف", en = "End apps automatically at shutdown" }
+desc = { ar = "لا تظهر شاشة «هذا التطبيق يمنع إيقاف التشغيل». قد تضيع التغييرات غير المحفوظة في البرامج المفتوحة.", en = "Skip the \"this app is preventing shutdown\" screen. Unsaved work in open apps can be lost." }
+risk = "advanced"
+effect = "signout"
+[[tweak.set]]
+key = 'HKCU\Control Panel\Desktop'
+value = "AutoEndTasks"
+on = { sz = "1" }
+off = { sz = "0" }
+absent_is_off = true
+
+[[tweak]]
+id = "startup.no_delay"
+icon = "apps"
+page = "speed"
+section = { ar = "الإقلاع والإيقاف", en = "Startup and shutdown" }
+title = { ar = "تشغيل برامج بدء التشغيل دون انتظار", en = "Start startup apps without delay" }
+desc = { ar = "يلغي التأخير الذي يضعه Windows قبل تشغيل برامج بدء التشغيل بعد الدخول.", en = "Remove the delay Windows adds before starting startup apps after sign-in." }
+risk = "safe"
+effect = "signout"
+[[tweak.set]]
+key = 'HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\Serialize'
+value = "StartupDelayInMSec"
+on = { dword = 0 }
+
+[[tweak]]
+id = "boot.verbose_status"
+icon = "list"
+page = "speed"
+section = { ar = "الإقلاع والإيقاف", en = "Startup and shutdown" }
+title = { ar = "رسائل مفصّلة عند الإقلاع والإيقاف", en = "Detailed startup and shutdown messages" }
+desc = { ar = "يعرض ما يفعله Windows أثناء البدء والإيقاف بدل «يرجى الانتظار»، فيسهل معرفة سبب البطء.", en = "Show what Windows is doing during startup and shutdown instead of \"Please wait\"." }
+risk = "safe"
+effect = "next_boot"
+[[tweak.set]]
+key = 'HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System'
+value = "VerboseStatus"
+on = { dword = 1 }
+off = { dword = 0 }
+absent_is_off = true
+
+[[tweak]]
+id = "response.menu_delay"
+icon = "menu"
+page = "speed"
+section = { ar = "الاستجابة", en = "Responsiveness" }
+title = { ar = "فتح القوائم الفرعية أسرع", en = "Open submenus faster" }
+desc = { ar = "تظهر القوائم الفرعية بعد عُشر ثانية من مرور المؤشر، بدل 0.4 ثانية.", en = "Submenus open 0.1 seconds after the pointer rests on them instead of 0.4." }
+risk = "safe"
+effect = "signout"
+[[tweak.set]]
+key = 'HKCU\Control Panel\Desktop'
+value = "MenuShowDelay"
+on = { sz = "100" }
+off = { sz = "400" }
+absent_is_off = true
+
+[[tweak]]
+id = "response.hover_time"
+icon = "mouse"
+page = "speed"
+section = { ar = "الاستجابة", en = "Responsiveness" }
+title = { ar = "تلميحات أسرع عند مرور المؤشر", en = "Faster hover tips" }
+desc = { ar = "تظهر التلميحات ومعاينات شريط المهام بعد عُشر ثانية بدل 0.4 ثانية.", en = "Tooltips and taskbar previews appear after 0.1 seconds instead of 0.4." }
+risk = "safe"
+effect = "signout"
+[[tweak.set]]
+key = 'HKCU\Control Panel\Mouse'
+value = "MouseHoverTime"
+on = { sz = "100" }
+off = { sz = "400" }
+absent_is_off = true
+
+[[tweak]]
+id = "response.minimize_animation_off"
+icon = "window"
+page = "speed"
+section = { ar = "الاستجابة", en = "Responsiveness" }
+title = { ar = "إيقاف حركة تصغير النوافذ وتكبيرها", en = "Turn off minimise and maximise animation" }
+desc = { ar = "تختفي النوافذ وتظهر فورًا دون حركة، فيبدو الجهاز أسرع خصوصًا على الأجهزة الضعيفة.", en = "Windows appear and disappear instantly, which feels faster on modest hardware." }
+risk = "safe"
+effect = "signout"
+[[tweak.set]]
+key = 'HKCU\Control Panel\Desktop\WindowMetrics'
+value = "MinAnimate"
+on = { sz = "0" }
+off = { sz = "1" }
+absent_is_off = true
+
+[[tweak]]
+id = "response.taskbar_animations_off"
+icon = "apps"
+page = "speed"
+section = { ar = "الاستجابة", en = "Responsiveness" }
+title = { ar = "إيقاف حركات شريط المهام", en = "Turn off taskbar animations" }
+desc = { ar = "تفتح معاينات شريط المهام وتُغلق دون حركة.", en = "Taskbar previews open and close without animation." }
+risk = "safe"
+effect = "explorer"
+[[tweak.set]]
+key = 'HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced'
+value = "TaskbarAnimations"
+on = { dword = 0 }
+off = { dword = 1 }
+absent_is_off = true
+
+[[tweak]]
+id = "response.throttling_off"
+icon = "battery"
+page = "speed"
+section = { ar = "الاستجابة", en = "Responsiveness" }
+title = { ar = "إيقاف خنق البرامج في الخلفية", en = "Turn off background power throttling" }
+desc = { ar = "يمنع Windows من إبطاء البرامج غير الظاهرة لتوفير الطاقة. يفيد الأجهزة المكتبية ويقلّل عمر بطارية المحمول.", en = "Stop Windows slowing down background apps to save power. Good for desktops, costs battery on laptops." }
+risk = "advanced"
+effect = "next_boot"
+[[tweak.set]]
+key = 'HKLM\SYSTEM\CurrentControlSet\Control\Power\PowerThrottling'
+value = "PowerThrottlingOff"
+on = { dword = 1 }
+
+[[tweak]]
+id = "services.sysmain_off"
+icon = "service"
+page = "speed"
+section = { ar = "الخلفية والتخزين", en = "Background and storage" }
+title = { ar = "إيقاف خدمة SysMain", en = "Turn off the SysMain service" }
+desc = { ar = "يوقف تحميل البرامج مسبقًا في الذاكرة. قد يخفّف نشاط القرص الصلب التقليدي، ولا فائدة منه غالبًا مع أقراص SSD.", en = "Stop preloading apps into memory. Can calm a busy hard disk; rarely matters on an SSD." }
+risk = "advanced"
+effect = "next_boot"
+[[tweak.set]]
+key = 'HKLM\SYSTEM\CurrentControlSet\Services\SysMain'
+value = "Start"
+on = { dword = 4 }
+off = { dword = 2 }
+
+[[tweak]]
+id = "services.search_index_off"
+icon = "search"
+page = "speed"
+section = { ar = "الخلفية والتخزين", en = "Background and storage" }
+title = { ar = "إيقاف فهرسة البحث", en = "Turn off search indexing" }
+desc = { ar = "يوقف خدمة الفهرسة فيقلّ نشاط القرص، لكن البحث في ابدأ والمستكشف يصبح أبطأ بكثير.", en = "Stop the indexing service. Less disk activity, but searching Start and Explorer becomes much slower." }
+risk = "expert"
+effect = "next_boot"
+[[tweak.set]]
+key = 'HKLM\SYSTEM\CurrentControlSet\Services\WSearch'
+value = "Start"
+on = { dword = 4 }
+off = { dword = 2 }
+
+[[tweak]]
+id = "background.game_dvr_off"
+icon = "game"
+page = "speed"
+section = { ar = "الخلفية والتخزين", en = "Background and storage" }
+title = { ar = "إيقاف تسجيل الألعاب في الخلفية", en = "Turn off background game recording" }
+desc = { ar = "يوقف Game DVR الذي يسجّل اللعب باستمرار، فيخفّ الحمل على المعالج والرسوميات.", en = "Turn off Game DVR, which keeps recording gameplay in the background." }
+risk = "safe"
+effect = "signout"
+[[tweak.set]]
+key = 'HKLM\SOFTWARE\Policies\Microsoft\Windows\GameDVR'
+value = "AllowGameDVR"
+on = { dword = 0 }
+
+[[tweak]]
+id = "background.apps_off"
+icon = "store"
+page = "speed"
+section = { ar = "الخلفية والتخزين", en = "Background and storage" }
+title = { ar = "منع تطبيقات المتجر من العمل في الخلفية", en = "Keep Store apps from running in the background" }
+desc = { ar = "لا تعمل تطبيقات Microsoft Store إلا عند فتحها. قد تتأخر إشعارات بعضها، مثل البريد والتقويم.", en = "Store apps run only while open. Notifications from apps like Mail and Calendar may be delayed." }
+risk = "advanced"
+effect = "signout"
+[[tweak.set]]
+key = 'HKLM\SOFTWARE\Policies\Microsoft\Windows\AppPrivacy'
+value = "LetAppsRunInBackground"
+on = { dword = 2 }
+
+[[tweak]]
+id = "storage.last_access_off"
+icon = "disk"
+page = "speed"
+section = { ar = "الخلفية والتخزين", en = "Background and storage" }
+title = { ar = "إيقاف تسجيل وقت آخر فتح للملفات", en = "Stop recording last-access times" }
+desc = { ar = "لا يكتب نظام الملفات وقت الوصول عند كل قراءة، فتقلّ الكتابة على القرص. بعض أدوات النسخ الاحتياطي تعتمد على هذا الوقت.", en = "NTFS stops writing an access time on every read. Some backup tools rely on it." }
+risk = "advanced"
+effect = "next_boot"
+[[tweak.set]]
+key = 'HKLM\SYSTEM\CurrentControlSet\Control\FileSystem'
+value = "NtfsDisableLastAccessUpdate"
+on = { dword = 2147483649 }
+off = { dword = 2147483650 }
+absent_is_off = true
+
+[[tweak]]
+id = "explorer.show_extensions"
+icon = "file"
+page = "explorer"
+section = { ar = "الملفات", en = "Files" }
+title = { ar = "إظهار امتدادات الملفات", en = "Show file extensions" }
+desc = { ar = "يعرض الامتداد مثل ‎.exe و‎.pdf في نهاية اسم الملف، فيصعب خداعك بملف متنكّر.", en = "Show extensions such as .exe and .pdf, so disguised files are easy to spot." }
+risk = "safe"
+effect = "explorer"
+[[tweak.set]]
+key = 'HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced'
+value = "HideFileExt"
+on = { dword = 0 }
+off = { dword = 1 }
+absent_is_off = true
+
+[[tweak]]
+id = "explorer.show_hidden"
+icon = "eye"
+page = "explorer"
+section = { ar = "الملفات", en = "Files" }
+title = { ar = "إظهار الملفات المخفية", en = "Show hidden files" }
+desc = { ar = "يعرض الملفات والمجلدات التي تحمل خاصية الإخفاء، دون ملفات النظام المحمية.", en = "Show files and folders marked hidden; protected system files stay hidden." }
+risk = "safe"
+effect = "explorer"
+[[tweak.set]]
+key = 'HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced'
+value = "Hidden"
+on = { dword = 1 }
+off = { dword = 2 }
+absent_is_off = true
+
+[[tweak]]
+id = "explorer.show_protected"
+icon = "lock"
+page = "explorer"
+section = { ar = "الملفات", en = "Files" }
+title = { ar = "إظهار ملفات النظام المحمية", en = "Show protected system files" }
+desc = { ar = "يعرض ملفات Windows الحساسة المخفية. حذفها أو نقلها قد يعطّل النظام.", en = "Show sensitive Windows files. Deleting or moving them can break the system." }
+risk = "expert"
+effect = "explorer"
+[[tweak.set]]
+key = 'HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced'
+value = "ShowSuperHidden"
+on = { dword = 1 }
+off = { dword = 0 }
+absent_is_off = true
+
+[[tweak]]
+id = "explorer.checkboxes"
+icon = "check"
+page = "explorer"
+section = { ar = "الملفات", en = "Files" }
+title = { ar = "مربعات اختيار بجانب الملفات", en = "Item check boxes" }
+desc = { ar = "يسهّل تحديد عدة ملفات بالفأرة أو باللمس دون الضغط على Ctrl.", en = "Select several files with mouse or touch without holding Ctrl." }
+risk = "safe"
+effect = "explorer"
+[[tweak.set]]
+key = 'HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced'
+value = "AutoCheckSelect"
+on = { dword = 1 }
+off = { dword = 0 }
+absent_is_off = true
+
+[[tweak]]
+id = "explorer.show_empty_drives"
+icon = "disk"
+page = "explorer"
+section = { ar = "الملفات", en = "Files" }
+title = { ar = "إظهار محركات الأقراص الفارغة", en = "Show empty drives" }
+desc = { ar = "يعرض قارئات البطاقات ومحركات الأقراص حتى إن لم يكن فيها وسيط.", en = "Show card readers and drives even when nothing is inserted." }
+risk = "safe"
+effect = "explorer"
+[[tweak.set]]
+key = 'HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced'
+value = "HideDrivesWithNoMedia"
+on = { dword = 0 }
+off = { dword = 1 }
+absent_is_off = true
+
+[[tweak]]
+id = "explorer.full_path"
+icon = "folder"
+page = "explorer"
+section = { ar = "الملفات", en = "Files" }
+title = { ar = "المسار الكامل في عنوان النافذة", en = "Full path in the title bar" }
+desc = { ar = "يعرض مسار المجلد كاملًا في شريط عنوان نافذة المستكشف.", en = "Show the full folder path in the Explorer title bar." }
+risk = "safe"
+effect = "explorer"
+[[tweak.set]]
+key = 'HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\CabinetState'
+value = "FullPath"
+on = { dword = 1 }
+off = { dword = 0 }
+absent_is_off = true
+
+[[tweak]]
+id = "explorer.open_this_pc"
+icon = "pc"
+page = "explorer"
+section = { ar = "النوافذ والتنقل", en = "Windows and navigation" }
+title = { ar = "فتح المستكشف على «هذا الكمبيوتر»", en = "Open Explorer to This PC" }
+desc = { ar = "يفتح المستكشف على الأقراص والمجلدات الرئيسية بدل «الصفحة الرئيسية».", en = "Open Explorer on your drives and main folders instead of Home." }
+risk = "safe"
+effect = "explorer"
+[[tweak.set]]
+key = 'HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced'
+value = "LaunchTo"
+on = { dword = 1 }
+off = { dword = 2 }
+absent_is_off = true
+
+[[tweak]]
+id = "explorer.compact"
+icon = "list"
+page = "explorer"
+section = { ar = "النوافذ والتنقل", en = "Windows and navigation" }
+title = { ar = "عرض مضغوط", en = "Compact view" }
+desc = { ar = "يقلّل المسافات بين العناصر فيظهر عدد أكبر من الملفات في النافذة.", en = "Tighter spacing, so more files fit in the window." }
+risk = "safe"
+effect = "explorer"
+[[tweak.set]]
+key = 'HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced'
+value = "UseCompactMode"
+on = { dword = 1 }
+off = { dword = 0 }
+absent_is_off = true
+
+[[tweak]]
+id = "explorer.separate_process"
+icon = "window"
+page = "explorer"
+section = { ar = "النوافذ والتنقل", en = "Windows and navigation" }
+title = { ar = "فتح نوافذ المجلدات في عملية منفصلة", en = "Open folder windows in a separate process" }
+desc = { ar = "إذا تعطّلت نافذة مجلد لا ينهار شريط المهام وسطح المكتب معها. يستهلك ذاكرة أكثر قليلًا.", en = "A crashing folder window no longer takes the taskbar and desktop with it. Uses a little more memory." }
+risk = "advanced"
+effect = "signout"
+[[tweak.set]]
+key = 'HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced'
+value = "SeparateProcess"
+on = { dword = 1 }
+off = { dword = 0 }
+absent_is_off = true
+
+[[tweak]]
+id = "explorer.restore_folders"
+icon = "restore"
+page = "explorer"
+section = { ar = "النوافذ والتنقل", en = "Windows and navigation" }
+title = { ar = "إعادة فتح المجلدات السابقة عند الدخول", en = "Reopen previous folders at sign-in" }
+desc = { ar = "يفتح نوافذ المجلدات التي كانت مفتوحة عند تسجيل الخروج.", en = "Reopen the folder windows that were open when you signed out." }
+risk = "safe"
+effect = "signout"
+[[tweak.set]]
+key = 'HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced'
+value = "PersistBrowsers"
+on = { dword = 1 }
+off = { dword = 0 }
+absent_is_off = true
+
+[[tweak]]
+id = "explorer.no_recent"
+icon = "history"
+page = "explorer"
+section = { ar = "النوافذ والتنقل", en = "Windows and navigation" }
+title = { ar = "إخفاء الملفات الأخيرة في الصفحة الرئيسية", en = "Hide recent files in Home" }
+desc = { ar = "لا يعرض المستكشف الملفات التي فتحتها مؤخرًا.", en = "Explorer stops listing files you opened recently." }
+risk = "safe"
+effect = "explorer"
+[[tweak.set]]
+key = 'HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer'
+value = "ShowRecent"
+on = { dword = 0 }
+off = { dword = 1 }
+absent_is_off = true
+
+[[tweak]]
+id = "explorer.no_frequent"
+icon = "folder"
+page = "explorer"
+section = { ar = "النوافذ والتنقل", en = "Windows and navigation" }
+title = { ar = "إخفاء المجلدات المتكررة", en = "Hide frequent folders" }
+desc = { ar = "لا يضيف المستكشف المجلدات التي تفتحها كثيرًا إلى الوصول السريع.", en = "Explorer stops adding often-used folders to Quick access." }
+risk = "safe"
+effect = "explorer"
+[[tweak.set]]
+key = 'HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer'
+value = "ShowFrequent"
+on = { dword = 0 }
+off = { dword = 1 }
+absent_is_off = true
+
+[[tweak]]
+id = "explorer.classic_menu"
+icon = "menu"
+page = "explorer"
+section = { ar = "قائمة الزر الأيمن", en = "Right-click menu" }
+title = { ar = "القائمة الكاملة مباشرة في Windows 11", en = "Full right-click menu in Windows 11" }
+desc = { ar = "يفتح الزر الأيمن القائمة الكاملة بكل أوامر البرامج، بدل القائمة المختصرة وزر «عرض مزيد من الخيارات».", en = "Right-click opens the full menu with every program's commands, instead of the short menu and its Show more options button." }
+risk = "safe"
+effect = "explorer"
+[[tweak.set]]
+key = 'HKCU\Software\Classes\CLSID\{86ca1aa0-34aa-4e8b-a509-50c905bae2a2}\InprocServer32'
+value = ""
+on = { sz = "" }
+
+[[tweak]]
+id = "explorer.nav_no_home"
+icon = "folder"
+page = "explorer"
+section = { ar = "جزء التنقل", en = "Navigation pane" }
+title = { ar = "إخفاء «الصفحة الرئيسية»", en = "Hide Home" }
+desc = { ar = "يزيل «الصفحة الرئيسية» من أعلى جزء التنقل.", en = "Remove Home from the top of the navigation pane." }
+risk = "safe"
+effect = "explorer"
+[[tweak.set]]
+key = 'HKCU\Software\Classes\CLSID\{f874310e-b6b7-47dc-bc84-b9e6b38f5903}'
+value = "System.IsPinnedToNameSpaceTree"
+on = { dword = 0 }
+
+[[tweak]]
+id = "explorer.nav_no_gallery"
+icon = "image"
+page = "explorer"
+section = { ar = "جزء التنقل", en = "Navigation pane" }
+title = { ar = "إخفاء «المعرض»", en = "Hide Gallery" }
+desc = { ar = "يزيل «المعرض» من جزء التنقل. تبقى صورك في مجلد «الصور» كما هي.", en = "Remove Gallery from the navigation pane. Your photos stay in Pictures." }
+risk = "safe"
+effect = "explorer"
+[[tweak.set]]
+key = 'HKCU\Software\Classes\CLSID\{e88865ea-0e1c-4e20-9aa6-edcd0212c87c}'
+value = "System.IsPinnedToNameSpaceTree"
+on = { dword = 0 }
+
+[[tweak]]
+id = "explorer.nav_no_onedrive"
+icon = "cloud"
+page = "explorer"
+section = { ar = "جزء التنقل", en = "Navigation pane" }
+title = { ar = "إخفاء OneDrive", en = "Hide OneDrive" }
+desc = { ar = "يزيل OneDrive من جزء التنقل دون أن يوقف المزامنة.", en = "Remove OneDrive from the navigation pane without stopping sync." }
+risk = "safe"
+effect = "explorer"
+[[tweak.set]]
+key = 'HKCU\Software\Classes\CLSID\{018D5C66-4533-4307-9B53-224DE2ED1FE6}'
+value = "System.IsPinnedToNameSpaceTree"
+on = { dword = 0 }
+off = { dword = 1 }
+absent_is_off = true
+
+[[tweak]]
+id = "explorer.nav_no_network"
+icon = "network"
+page = "explorer"
+section = { ar = "جزء التنقل", en = "Navigation pane" }
+title = { ar = "إخفاء «الشبكة»", en = "Hide Network" }
+desc = { ar = "يزيل «الشبكة» من جزء التنقل. تبقى المجلدات المشتركة متاحة بكتابة عنوانها.", en = "Remove Network from the navigation pane. Shared folders still open by typing their address." }
+risk = "safe"
+effect = "explorer"
+[[tweak.set]]
+key = 'HKCU\Software\Classes\CLSID\{F02C1A0D-BE21-4350-88B0-7367FC96EF3C}'
+value = "System.IsPinnedToNameSpaceTree"
+on = { dword = 0 }
+
+[[tweak]]
+id = "explorer.nav_libraries"
+icon = "folder"
+page = "explorer"
+section = { ar = "جزء التنقل", en = "Navigation pane" }
+title = { ar = "إظهار المكتبات", en = "Show Libraries" }
+desc = { ar = "يضيف «المكتبات» إلى جزء التنقل: المستندات والصور والموسيقى ومقاطع الفيديو في مكان واحد.", en = "Add Libraries to the navigation pane: Documents, Pictures, Music and Videos in one place." }
+risk = "safe"
+effect = "explorer"
+[[tweak.set]]
+key = 'HKCU\Software\Classes\CLSID\{031E4825-7B94-4dc3-B131-E946B44C8DD5}'
+value = "System.IsPinnedToNameSpaceTree"
+on = { dword = 1 }
+
+[[tweak]]
+id = "explorer.nav_expand"
+icon = "list"
+page = "explorer"
+section = { ar = "جزء التنقل", en = "Navigation pane" }
+title = { ar = "توسيع جزء التنقل إلى المجلد المفتوح", en = "Expand to the open folder" }
+desc = { ar = "يفتح جزء التنقل الفروع تلقائيًا حتى يظهر المجلد الذي تتصفحه.", en = "The navigation pane opens its branches to show the folder you are in." }
+risk = "safe"
+effect = "explorer"
+[[tweak.set]]
+key = 'HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced'
+value = "NavPaneExpandToCurrentFolder"
+on = { dword = 1 }
+off = { dword = 0 }
+absent_is_off = true
+
+[[tweak]]
+id = "explorer.thispc_no_desktop"
+icon = "pc"
+page = "explorer"
+section = { ar = "هذا الكمبيوتر", en = "This PC" }
+title = { ar = "إخفاء «سطح المكتب» من هذا الكمبيوتر", en = "Hide Desktop from This PC" }
+desc = { ar = "يبقى المجلد في مكانه وفي جزء التنقل، ويختفي من صفحة «هذا الكمبيوتر» ومن مربعات الفتح والحفظ.", en = "The folder stays where it is and in the navigation pane; it no longer shows in This PC or in open and save dialogs." }
+risk = "safe"
+effect = "explorer"
+[[tweak.set]]
+key = 'HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer\FolderDescriptions\{B4BFCC3A-DB2C-424C-B029-7FE99A87C641}\PropertyBag'
+value = "ThisPCPolicy"
+on = { sz = "Hide" }
+[[tweak.set]]
+key = 'HKLM\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Explorer\FolderDescriptions\{B4BFCC3A-DB2C-424C-B029-7FE99A87C641}\PropertyBag'
+value = "ThisPCPolicy"
+on = { sz = "Hide" }
+
+[[tweak]]
+id = "explorer.thispc_no_documents"
+icon = "pc"
+page = "explorer"
+section = { ar = "هذا الكمبيوتر", en = "This PC" }
+title = { ar = "إخفاء «المستندات» من هذا الكمبيوتر", en = "Hide Documents from This PC" }
+desc = { ar = "يبقى المجلد في مكانه وفي جزء التنقل، ويختفي من صفحة «هذا الكمبيوتر» ومن مربعات الفتح والحفظ.", en = "The folder stays where it is and in the navigation pane; it no longer shows in This PC or in open and save dialogs." }
+risk = "safe"
+effect = "explorer"
+[[tweak.set]]
+key = 'HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer\FolderDescriptions\{f42ee2d3-909f-4907-8871-4c22fc0bf756}\PropertyBag'
+value = "ThisPCPolicy"
+on = { sz = "Hide" }
+off = { sz = "Show" }
+absent_is_off = true
+[[tweak.set]]
+key = 'HKLM\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Explorer\FolderDescriptions\{f42ee2d3-909f-4907-8871-4c22fc0bf756}\PropertyBag'
+value = "ThisPCPolicy"
+on = { sz = "Hide" }
+off = { sz = "Show" }
+absent_is_off = true
+
+[[tweak]]
+id = "explorer.thispc_no_downloads"
+icon = "pc"
+page = "explorer"
+section = { ar = "هذا الكمبيوتر", en = "This PC" }
+title = { ar = "إخفاء «التنزيلات» من هذا الكمبيوتر", en = "Hide Downloads from This PC" }
+desc = { ar = "يبقى المجلد في مكانه وفي جزء التنقل، ويختفي من صفحة «هذا الكمبيوتر» ومن مربعات الفتح والحفظ.", en = "The folder stays where it is and in the navigation pane; it no longer shows in This PC or in open and save dialogs." }
+risk = "safe"
+effect = "explorer"
+[[tweak.set]]
+key = 'HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer\FolderDescriptions\{7d83ee9b-2244-4e70-b1f5-5393042af1e4}\PropertyBag'
+value = "ThisPCPolicy"
+on = { sz = "Hide" }
+off = { sz = "Show" }
+absent_is_off = true
+[[tweak.set]]
+key = 'HKLM\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Explorer\FolderDescriptions\{7d83ee9b-2244-4e70-b1f5-5393042af1e4}\PropertyBag'
+value = "ThisPCPolicy"
+on = { sz = "Hide" }
+off = { sz = "Show" }
+absent_is_off = true
+
+[[tweak]]
+id = "explorer.thispc_no_music"
+icon = "pc"
+page = "explorer"
+section = { ar = "هذا الكمبيوتر", en = "This PC" }
+title = { ar = "إخفاء «الموسيقى» من هذا الكمبيوتر", en = "Hide Music from This PC" }
+desc = { ar = "يبقى المجلد في مكانه وفي جزء التنقل، ويختفي من صفحة «هذا الكمبيوتر» ومن مربعات الفتح والحفظ.", en = "The folder stays where it is and in the navigation pane; it no longer shows in This PC or in open and save dialogs." }
+risk = "safe"
+effect = "explorer"
+[[tweak.set]]
+key = 'HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer\FolderDescriptions\{a0c69a99-21c8-4671-8703-7934162fcf1d}\PropertyBag'
+value = "ThisPCPolicy"
+on = { sz = "Hide" }
+off = { sz = "Show" }
+absent_is_off = true
+[[tweak.set]]
+key = 'HKLM\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Explorer\FolderDescriptions\{a0c69a99-21c8-4671-8703-7934162fcf1d}\PropertyBag'
+value = "ThisPCPolicy"
+on = { sz = "Hide" }
+off = { sz = "Show" }
+absent_is_off = true
+
+[[tweak]]
+id = "explorer.thispc_no_pictures"
+icon = "pc"
+page = "explorer"
+section = { ar = "هذا الكمبيوتر", en = "This PC" }
+title = { ar = "إخفاء «الصور» من هذا الكمبيوتر", en = "Hide Pictures from This PC" }
+desc = { ar = "يبقى المجلد في مكانه وفي جزء التنقل، ويختفي من صفحة «هذا الكمبيوتر» ومن مربعات الفتح والحفظ.", en = "The folder stays where it is and in the navigation pane; it no longer shows in This PC or in open and save dialogs." }
+risk = "safe"
+effect = "explorer"
+[[tweak.set]]
+key = 'HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer\FolderDescriptions\{0ddd015d-b06c-45d5-8c4c-f59713854639}\PropertyBag'
+value = "ThisPCPolicy"
+on = { sz = "Hide" }
+off = { sz = "Show" }
+absent_is_off = true
+[[tweak.set]]
+key = 'HKLM\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Explorer\FolderDescriptions\{0ddd015d-b06c-45d5-8c4c-f59713854639}\PropertyBag'
+value = "ThisPCPolicy"
+on = { sz = "Hide" }
+off = { sz = "Show" }
+absent_is_off = true
+
+[[tweak]]
+id = "explorer.thispc_no_videos"
+icon = "pc"
+page = "explorer"
+section = { ar = "هذا الكمبيوتر", en = "This PC" }
+title = { ar = "إخفاء «مقاطع الفيديو» من هذا الكمبيوتر", en = "Hide Videos from This PC" }
+desc = { ar = "يبقى المجلد في مكانه وفي جزء التنقل، ويختفي من صفحة «هذا الكمبيوتر» ومن مربعات الفتح والحفظ.", en = "The folder stays where it is and in the navigation pane; it no longer shows in This PC or in open and save dialogs." }
+risk = "safe"
+effect = "explorer"
+[[tweak.set]]
+key = 'HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer\FolderDescriptions\{35286a68-3c57-41a1-bbb1-0eae73d76c95}\PropertyBag'
+value = "ThisPCPolicy"
+on = { sz = "Hide" }
+off = { sz = "Show" }
+absent_is_off = true
+[[tweak.set]]
+key = 'HKLM\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Explorer\FolderDescriptions\{35286a68-3c57-41a1-bbb1-0eae73d76c95}\PropertyBag'
+value = "ThisPCPolicy"
+on = { sz = "Hide" }
+off = { sz = "Show" }
+absent_is_off = true
+
+[[tweak]]
+id = "taskbar.align_start"
+icon = "apps"
+page = "taskbar"
+section = { ar = "شريط المهام", en = "Taskbar" }
+title = { ar = "أيقونات شريط المهام في البداية", en = "Taskbar icons at the start" }
+desc = { ar = "ينقل زر ابدأ والأيقونات إلى طرف الشاشة بدل المنتصف، كما في الإصدارات السابقة.", en = "Move Start and the app icons to the edge of the screen instead of the centre." }
+risk = "safe"
+effect = "explorer"
+[[tweak.set]]
+key = 'HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced'
+value = "TaskbarAl"
+on = { dword = 0 }
+off = { dword = 1 }
+absent_is_off = true
+
+[[tweak]]
+id = "taskbar.hide_widgets"
+icon = "cloud"
+page = "taskbar"
+section = { ar = "شريط المهام", en = "Taskbar" }
+title = { ar = "إزالة الأدوات (الطقس والأخبار)", en = "Remove Widgets (weather and news)" }
+desc = { ar = "يزيل زر الأدوات ولوحة الأخبار من شريط المهام.", en = "Remove the Widgets button and news board from the taskbar." }
+risk = "safe"
+effect = "explorer"
+[[tweak.set]]
+key = 'HKLM\SOFTWARE\Policies\Microsoft\Dsh'
+value = "AllowNewsAndInterests"
+on = { dword = 0 }
+
+[[tweak]]
+id = "taskbar.hide_task_view"
+icon = "window"
+page = "taskbar"
+section = { ar = "شريط المهام", en = "Taskbar" }
+title = { ar = "إخفاء زر عرض المهام", en = "Hide the Task view button" }
+desc = { ar = "يزيل الزر من شريط المهام، ويبقى عرض المهام متاحًا بالاختصار Win+Tab.", en = "Remove the button; Task view stays available with Win+Tab." }
+risk = "safe"
+effect = "explorer"
+[[tweak.set]]
+key = 'HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced'
+value = "ShowTaskViewButton"
+on = { dword = 0 }
+off = { dword = 1 }
+absent_is_off = true
+
+[[tweak]]
+id = "taskbar.search_icon_only"
+icon = "search"
+page = "taskbar"
+section = { ar = "شريط المهام", en = "Taskbar" }
+title = { ar = "البحث أيقونة فقط في شريط المهام", en = "Search as an icon only" }
+desc = { ar = "يستبدل مربع البحث العريض بأيقونة صغيرة فيتسع المكان للتطبيقات.", en = "Replace the wide search box with a small icon to make room for apps." }
+risk = "safe"
+effect = "explorer"
+[[tweak.set]]
+key = 'HKCU\Software\Microsoft\Windows\CurrentVersion\Search'
+value = "SearchboxTaskbarMode"
+on = { dword = 1 }
+off = { dword = 2 }
+absent_is_off = true
+
+[[tweak]]
+id = "taskbar.seconds"
+icon = "timer"
+page = "taskbar"
+section = { ar = "شريط المهام", en = "Taskbar" }
+title = { ar = "إظهار الثواني في الساعة", en = "Show seconds in the clock" }
+desc = { ar = "تعرض ساعة شريط المهام الثواني. يستهلك قليلًا من الطاقة الإضافية.", en = "The taskbar clock shows seconds. Uses slightly more power." }
+risk = "safe"
+effect = "explorer"
+[[tweak.set]]
+key = 'HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced'
+value = "ShowSecondsInSystemClock"
+on = { dword = 1 }
+off = { dword = 0 }
+absent_is_off = true
+
+[[tweak]]
+id = "taskbar.end_task"
+icon = "cancel"
+page = "taskbar"
+section = { ar = "شريط المهام", en = "Taskbar" }
+title = { ar = "«إنهاء المهمة» في قائمة شريط المهام", en = "End task in the taskbar menu" }
+desc = { ar = "يضيف خيار إنهاء البرنامج المعلّق عند النقر بزر الفأرة الأيمن على أيقونته، دون فتح إدارة المهام.", en = "Right-click an app on the taskbar to end it, without opening Task Manager." }
+risk = "safe"
+effect = "explorer"
+[[tweak.set]]
+key = 'HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced\TaskbarDeveloperSettings'
+value = "TaskbarEndTask"
+on = { dword = 1 }
+off = { dword = 0 }
+absent_is_off = true
+
+[[tweak]]
+id = "taskbar.never_combine"
+icon = "grid"
+page = "taskbar"
+section = { ar = "شريط المهام", en = "Taskbar" }
+title = { ar = "عدم دمج أزرار شريط المهام", en = "Never combine taskbar buttons" }
+desc = { ar = "تظهر كل نافذة زرًا مستقلًا مع عنوانها بدل تجميع نوافذ البرنامج الواحد.", en = "Each window gets its own labelled button instead of being grouped." }
+risk = "safe"
+effect = "explorer"
+[[tweak.set]]
+key = 'HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced'
+value = "TaskbarGlomLevel"
+on = { dword = 2 }
+off = { dword = 0 }
+absent_is_off = true
+
+[[tweak]]
+id = "taskbar.hide_copilot"
+icon = "chat"
+page = "taskbar"
+section = { ar = "شريط المهام", en = "Taskbar" }
+title = { ar = "إخفاء زر Copilot", en = "Hide the Copilot button" }
+desc = { ar = "يزيل زر Copilot من شريط المهام إن كان ظاهرًا.", en = "Remove the Copilot button from the taskbar if it is shown." }
+risk = "safe"
+effect = "explorer"
+[[tweak.set]]
+key = 'HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced'
+value = "ShowCopilotButton"
+on = { dword = 0 }
+off = { dword = 1 }
+absent_is_off = true
+
+[[tweak]]
+id = "start.no_track_apps"
+icon = "apps"
+page = "taskbar"
+section = { ar = "قائمة ابدأ", en = "Start menu" }
+title = { ar = "عدم تتبّع التطبيقات الأكثر استخدامًا", en = "Stop tracking most-used apps" }
+desc = { ar = "لا يسجّل Windows التطبيقات التي تفتحها لعرضها في ابدأ والبحث.", en = "Windows stops recording which apps you open for Start and search." }
+risk = "safe"
+effect = "explorer"
+[[tweak.set]]
+key = 'HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced'
+value = "Start_TrackProgs"
+on = { dword = 0 }
+off = { dword = 1 }
+absent_is_off = true
+
+[[tweak]]
+id = "start.no_recent_docs"
+icon = "file"
+page = "taskbar"
+section = { ar = "قائمة ابدأ", en = "Start menu" }
+title = { ar = "إخفاء الملفات الأخيرة في ابدأ", en = "Hide recent files in Start" }
+desc = { ar = "لا تعرض قائمة ابدأ وقوائم الانتقال الملفات التي فتحتها مؤخرًا.", en = "Start and jump lists stop showing recently opened files." }
+risk = "safe"
+effect = "explorer"
+[[tweak.set]]
+key = 'HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced'
+value = "Start_TrackDocs"
+on = { dword = 0 }
+off = { dword = 1 }
+absent_is_off = true
+
+[[tweak]]
+id = "start.no_tips"
+icon = "bulb"
+page = "taskbar"
+section = { ar = "قائمة ابدأ", en = "Start menu" }
+title = { ar = "إيقاف توصيات النصائح في ابدأ", en = "Turn off tips in Start" }
+desc = { ar = "لا تقترح قائمة ابدأ نصائح وتطبيقات جديدة واختصارات.", en = "Start stops recommending tips, new apps and shortcuts." }
+risk = "safe"
+effect = "explorer"
+[[tweak.set]]
+key = 'HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced'
+value = "Start_IrisRecommendations"
+on = { dword = 0 }
+off = { dword = 1 }
+absent_is_off = true
+
+[[tweak]]
+id = "start.more_pins"
+icon = "pin"
+page = "taskbar"
+section = { ar = "قائمة ابدأ", en = "Start menu" }
+title = { ar = "مساحة أكبر للتطبيقات المثبّتة", en = "More room for pinned apps" }
+desc = { ar = "تعرض قائمة ابدأ صفًا إضافيًا من التطبيقات المثبّتة وتقلّص قسم التوصيات.", en = "Start shows an extra row of pinned apps and a smaller recommendations area." }
+risk = "safe"
+effect = "explorer"
+[[tweak.set]]
+key = 'HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced'
+value = "Start_Layout"
+on = { dword = 1 }
+off = { dword = 0 }
+absent_is_off = true
+
+[[tweak]]
+id = "start.no_account_notices"
+icon = "user"
+page = "taskbar"
+section = { ar = "قائمة ابدأ", en = "Start menu" }
+title = { ar = "إيقاف تنبيهات الحساب في ابدأ", en = "Turn off account notices in Start" }
+desc = { ar = "لا تعرض قائمة ابدأ تنبيهات حساب Microsoft، مثل التذكير بالنسخ الاحتياطي.", en = "Start stops showing Microsoft account notices such as backup reminders." }
+risk = "safe"
+effect = "explorer"
+[[tweak.set]]
+key = 'HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced'
+value = "Start_AccountNotifications"
+on = { dword = 0 }
+off = { dword = 1 }
+absent_is_off = true
+
+[[tweak]]
+id = "appearance.dark_apps"
+icon = "moon"
+page = "appearance"
+section = { ar = "الألوان", en = "Colours" }
+title = { ar = "الوضع الداكن للتطبيقات", en = "Dark mode for apps" }
+desc = { ar = "تستعمل التطبيقات التي تدعمه خلفيات داكنة.", en = "Apps that support it use dark backgrounds." }
+risk = "safe"
+effect = "immediate"
+[[tweak.set]]
+key = 'HKCU\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize'
+value = "AppsUseLightTheme"
+on = { dword = 0 }
+off = { dword = 1 }
+absent_is_off = true
+
+[[tweak]]
+id = "appearance.dark_system"
+icon = "moon"
+page = "appearance"
+section = { ar = "الألوان", en = "Colours" }
+title = { ar = "الوضع الداكن لشريط المهام وابدأ", en = "Dark mode for the taskbar and Start" }
+desc = { ar = "يصبح شريط المهام وقائمة ابدأ ومركز الإشعارات داكنًا.", en = "The taskbar, Start and the notification centre turn dark." }
+risk = "safe"
+effect = "immediate"
+[[tweak.set]]
+key = 'HKCU\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize'
+value = "SystemUsesLightTheme"
+on = { dword = 0 }
+off = { dword = 1 }
+absent_is_off = true
+
+[[tweak]]
+id = "appearance.transparency_off"
+icon = "color"
+page = "appearance"
+section = { ar = "الألوان", en = "Colours" }
+title = { ar = "إيقاف الشفافية", en = "Turn off transparency" }
+desc = { ar = "تصبح خلفيات ابدأ وشريط المهام والنوافذ مصمتة. يخفّف الحمل على الرسوميات قليلًا.", en = "Start, the taskbar and windows use solid backgrounds. Slightly lighter on graphics." }
+risk = "safe"
+effect = "immediate"
+[[tweak.set]]
+key = 'HKCU\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize'
+value = "EnableTransparency"
+on = { dword = 0 }
+off = { dword = 1 }
+absent_is_off = true
+
+[[tweak]]
+id = "appearance.accent_title_bars"
+icon = "color"
+page = "appearance"
+section = { ar = "الألوان", en = "Colours" }
+title = { ar = "لون التمييز في أشرطة العنوان", en = "Accent colour on title bars" }
+desc = { ar = "تأخذ أشرطة عناوين النوافذ وحدودها لون التمييز الذي اخترته في Windows.", en = "Window title bars and borders take your accent colour." }
+risk = "safe"
+effect = "immediate"
+[[tweak.set]]
+key = 'HKCU\Software\Microsoft\Windows\DWM'
+value = "ColorPrevalence"
+on = { dword = 1 }
+off = { dword = 0 }
+absent_is_off = true
+
+[[tweak]]
+id = "appearance.accent_taskbar"
+icon = "color"
+page = "appearance"
+section = { ar = "الألوان", en = "Colours" }
+title = { ar = "لون التمييز في ابدأ وشريط المهام", en = "Accent colour on Start and the taskbar" }
+desc = { ar = "يعمل مع الوضع الداكن لشريط المهام وابدأ فقط.", en = "Works only when the taskbar and Start are in dark mode." }
+risk = "safe"
+effect = "immediate"
+[[tweak.set]]
+key = 'HKCU\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize'
+value = "ColorPrevalence"
+on = { dword = 1 }
+off = { dword = 0 }
+absent_is_off = true
+
+[[tweak]]
+id = "appearance.wallpaper_quality"
+icon = "image"
+page = "appearance"
+section = { ar = "سطح المكتب والنوافذ", en = "Desktop and windows" }
+title = { ar = "خلفية سطح المكتب بجودتها الكاملة", en = "Full-quality wallpaper" }
+desc = { ar = "يمنع Windows من ضغط صور الخلفية فتظهر دون تشوّه. يسري على الخلفية التي تختارها بعد التطبيق.", en = "Windows stops recompressing wallpapers. Applies to wallpapers you choose afterwards." }
+risk = "safe"
+effect = "signout"
+[[tweak.set]]
+key = 'HKCU\Control Panel\Desktop'
+value = "JPEGImportQuality"
+on = { dword = 100 }
+
+[[tweak]]
+id = "appearance.snap_flyout_off"
+icon = "grid"
+page = "appearance"
+section = { ar = "سطح المكتب والنوافذ", en = "Desktop and windows" }
+title = { ar = "إخفاء تخطيطات الالتصاق عند زر التكبير", en = "Hide snap layouts on the maximise button" }
+desc = { ar = "لا تظهر قائمة التخطيطات عند مرور المؤشر على زر التكبير. يبقى الاختصار Win+Z متاحًا.", en = "The layout menu no longer pops up over the maximise button. Win+Z still works." }
+risk = "safe"
+effect = "explorer"
+[[tweak.set]]
+key = 'HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced'
+value = "EnableSnapAssistFlyout"
+on = { dword = 0 }
+off = { dword = 1 }
+absent_is_off = true
+
+[[tweak]]
+id = "appearance.lock_blur_off"
+icon = "image"
+page = "appearance"
+section = { ar = "سطح المكتب والنوافذ", en = "Desktop and windows" }
+title = { ar = "خلفية شاشة الدخول دون تمويه", en = "Sharp sign-in background" }
+desc = { ar = "تظهر صورة شاشة الدخول واضحة بدل التمويه.", en = "The sign-in screen shows its picture without the blur." }
+risk = "safe"
+effect = "signout"
+[[tweak.set]]
+key = 'HKLM\SOFTWARE\Policies\Microsoft\Windows\System'
+value = "DisableAcrylicBackgroundOnLogon"
+on = { dword = 1 }
+
+[[tweak]]
+id = "appearance.startup_sound_off"
+icon = "sound"
+page = "appearance"
+section = { ar = "سطح المكتب والنوافذ", en = "Desktop and windows" }
+title = { ar = "إيقاف صوت بدء Windows", en = "Turn off the startup sound" }
+desc = { ar = "لا يُسمع صوت الترحيب عند بدء الجهاز.", en = "No welcome sound when the computer starts." }
+risk = "safe"
+effect = "next_boot"
+[[tweak.set]]
+key = 'HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Authentication\LogonUI\BootAnimation'
+value = "DisableStartupSound"
+on = { dword = 1 }
+off = { dword = 0 }
+absent_is_off = true
+
+[[tweak]]
+id = "privacy.activity_history_off"
+icon = "history"
+page = "privacy"
+section = { ar = "النشاط والإعلانات", en = "Activity and ads" }
+title = { ar = "إيقاف سجل النشاط", en = "Turn off activity history" }
+desc = { ar = "يمنع Windows من تسجيل التطبيقات والملفات التي تفتحها في سجل النشاط.", en = "Stop Windows from recording the apps and files you open in activity history." }
+risk = "safe"
+effect = "immediate"
+[[tweak.set]]
+key = 'HKLM\SOFTWARE\Policies\Microsoft\Windows\System'
+value = "PublishUserActivities"
+on = { dword = 0 }
+
+[[tweak]]
+id = "privacy.advertising_id_off"
+icon = "ad"
+page = "privacy"
+section = { ar = "النشاط والإعلانات", en = "Activity and ads" }
+title = { ar = "إيقاف معرّف الإعلانات", en = "Turn off the advertising ID" }
+desc = { ar = "لا تستعمل التطبيقات معرّفًا خاصًا بك لعرض إعلانات مخصّصة.", en = "Apps cannot use a personal ID to show you tailored ads." }
+risk = "safe"
+effect = "immediate"
+[[tweak.set]]
+key = 'HKCU\Software\Microsoft\Windows\CurrentVersion\AdvertisingInfo'
+value = "Enabled"
+on = { dword = 0 }
+off = { dword = 1 }
+absent_is_off = true
+
+[[tweak]]
+id = "privacy.tailored_off"
+icon = "user"
+page = "privacy"
+section = { ar = "النشاط والإعلانات", en = "Activity and ads" }
+title = { ar = "إيقاف التجارب المخصّصة", en = "Turn off tailored experiences" }
+desc = { ar = "لا تستعمل Microsoft بيانات التشخيص لعرض نصائح وإعلانات مخصّصة لك.", en = "Microsoft stops using diagnostic data to tailor tips and ads for you." }
+risk = "safe"
+effect = "immediate"
+[[tweak.set]]
+key = 'HKCU\Software\Microsoft\Windows\CurrentVersion\Privacy'
+value = "TailoredExperiencesWithDiagnosticDataEnabled"
+on = { dword = 0 }
+off = { dword = 1 }
+absent_is_off = true
+
+[[tweak]]
+id = "privacy.language_list_off"
+icon = "globe"
+page = "privacy"
+section = { ar = "النشاط والإعلانات", en = "Activity and ads" }
+title = { ar = "عدم مشاركة قائمة لغاتك مع المواقع", en = "Do not share your language list with websites" }
+desc = { ar = "لا تعرف المواقع اللغات المثبّتة في جهازك لتخصيص المحتوى.", en = "Websites cannot read your installed languages to tailor content." }
+risk = "safe"
+effect = "signout"
+[[tweak.set]]
+key = 'HKCU\Control Panel\International\User Profile'
+value = "HttpAcceptLanguageOptOut"
+on = { dword = 1 }
+
+[[tweak]]
+id = "privacy.suggestions_off"
+icon = "bulb"
+page = "privacy"
+section = { ar = "النشاط والإعلانات", en = "Activity and ads" }
+title = { ar = "إيقاف المحتوى المقترح في الإعدادات", en = "Turn off suggested content in Settings" }
+desc = { ar = "لا يعرض تطبيق الإعدادات اقتراحات ومحتوى ترويجيًا.", en = "The Settings app stops showing suggestions and promotions." }
+risk = "safe"
+effect = "immediate"
+[[tweak.set]]
+key = 'HKCU\Software\Microsoft\Windows\CurrentVersion\ContentDeliveryManager'
+value = "SubscribedContent-338393Enabled"
+on = { dword = 0 }
+off = { dword = 1 }
+absent_is_off = true
+[[tweak.set]]
+key = 'HKCU\Software\Microsoft\Windows\CurrentVersion\ContentDeliveryManager'
+value = "SubscribedContent-353694Enabled"
+on = { dword = 0 }
+off = { dword = 1 }
+absent_is_off = true
+[[tweak.set]]
+key = 'HKCU\Software\Microsoft\Windows\CurrentVersion\ContentDeliveryManager'
+value = "SubscribedContent-353696Enabled"
+on = { dword = 0 }
+off = { dword = 1 }
+absent_is_off = true
+
+[[tweak]]
+id = "privacy.tips_off"
+icon = "bulb"
+page = "privacy"
+section = { ar = "النشاط والإعلانات", en = "Activity and ads" }
+title = { ar = "إيقاف النصائح والاقتراحات", en = "Turn off tips and suggestions" }
+desc = { ar = "لا يعرض Windows إشعارات النصائح والاقتراحات أثناء الاستخدام.", en = "Windows stops showing tip and suggestion notifications." }
+risk = "safe"
+effect = "immediate"
+[[tweak.set]]
+key = 'HKCU\Software\Microsoft\Windows\CurrentVersion\ContentDeliveryManager'
+value = "SubscribedContent-338389Enabled"
+on = { dword = 0 }
+off = { dword = 1 }
+absent_is_off = true
+[[tweak.set]]
+key = 'HKCU\Software\Microsoft\Windows\CurrentVersion\ContentDeliveryManager'
+value = "SoftLandingEnabled"
+on = { dword = 0 }
+off = { dword = 1 }
+absent_is_off = true
+
+[[tweak]]
+id = "privacy.silent_installs_off"
+icon = "store"
+page = "privacy"
+section = { ar = "النشاط والإعلانات", en = "Activity and ads" }
+title = { ar = "منع تثبيت التطبيقات المقترحة تلقائيًا", en = "Stop automatic installs of suggested apps" }
+desc = { ar = "لا يثبّت Windows تطبيقات وألعابًا ترويجية دون أن تطلبها.", en = "Windows stops installing promoted apps and games on its own." }
+risk = "safe"
+effect = "immediate"
+[[tweak.set]]
+key = 'HKCU\Software\Microsoft\Windows\CurrentVersion\ContentDeliveryManager'
+value = "SilentInstalledAppsEnabled"
+on = { dword = 0 }
+off = { dword = 1 }
+absent_is_off = true
+
+[[tweak]]
+id = "privacy.lock_screen_tips_off"
+icon = "lock"
+page = "privacy"
+section = { ar = "النشاط والإعلانات", en = "Activity and ads" }
+title = { ar = "إيقاف الحقائق والنصائح على شاشة القفل", en = "Turn off fun facts and tips on the lock screen" }
+desc = { ar = "تظهر شاشة القفل دون نصوص وروابط ترويجية.", en = "The lock screen shows no promotional text or links." }
+risk = "safe"
+effect = "immediate"
+[[tweak.set]]
+key = 'HKCU\Software\Microsoft\Windows\CurrentVersion\ContentDeliveryManager'
+value = "RotatingLockScreenOverlayEnabled"
+on = { dword = 0 }
+off = { dword = 1 }
+absent_is_off = true
+[[tweak.set]]
+key = 'HKCU\Software\Microsoft\Windows\CurrentVersion\ContentDeliveryManager'
+value = "SubscribedContent-338387Enabled"
+on = { dword = 0 }
+off = { dword = 1 }
+absent_is_off = true
+
+[[tweak]]
+id = "privacy.welcome_off"
+icon = "info"
+page = "privacy"
+section = { ar = "النشاط والإعلانات", en = "Activity and ads" }
+title = { ar = "إيقاف شاشة الترحيب بعد التحديثات", en = "Turn off the welcome experience after updates" }
+desc = { ar = "لا يعرض Windows صفحة «ما الجديد» بعد التحديثات الكبيرة.", en = "Windows stops showing what's-new pages after major updates." }
+risk = "safe"
+effect = "immediate"
+[[tweak.set]]
+key = 'HKCU\Software\Microsoft\Windows\CurrentVersion\ContentDeliveryManager'
+value = "SubscribedContent-310093Enabled"
+on = { dword = 0 }
+off = { dword = 1 }
+absent_is_off = true
+
+[[tweak]]
+id = "privacy.setup_nag_off"
+icon = "user"
+page = "privacy"
+section = { ar = "النشاط والإعلانات", en = "Activity and ads" }
+title = { ar = "إيقاف تذكير «لننتهِ من إعداد جهازك»", en = "Turn off the \"finish setting up\" reminder" }
+desc = { ar = "لا يعرض Windows شاشة إكمال الإعداد التي تقترح خدمات Microsoft.", en = "Windows stops showing the screen that suggests Microsoft services." }
+risk = "safe"
+effect = "immediate"
+[[tweak.set]]
+key = 'HKCU\Software\Microsoft\Windows\CurrentVersion\UserProfileEngagement'
+value = "ScoobeSystemSettingEnabled"
+on = { dword = 0 }
+off = { dword = 1 }
+absent_is_off = true
+
+[[tweak]]
+id = "privacy.telemetry_required"
+icon = "bug"
+page = "privacy"
+section = { ar = "البيانات التشخيصية", en = "Diagnostic data" }
+title = { ar = "إرسال البيانات التشخيصية المطلوبة فقط", en = "Send required diagnostic data only" }
+desc = { ar = "يكتفي Windows بالحد الأدنى اللازم لعمل النظام وتحديثه، ولا يرسل البيانات الاختيارية.", en = "Windows sends only what it needs to stay working and updated, no optional data." }
+risk = "safe"
+effect = "next_boot"
+[[tweak.set]]
+key = 'HKLM\SOFTWARE\Policies\Microsoft\Windows\DataCollection'
+value = "AllowTelemetry"
+on = { dword = 1 }
+
+[[tweak]]
+id = "privacy.feedback_prompts_off"
+icon = "chat"
+page = "privacy"
+section = { ar = "البيانات التشخيصية", en = "Diagnostic data" }
+title = { ar = "إيقاف طلبات الملاحظات", en = "Turn off feedback requests" }
+desc = { ar = "لا يسألك Windows عن رأيك في ميزاته.", en = "Windows stops asking for your feedback." }
+risk = "safe"
+effect = "signout"
+[[tweak.set]]
+key = 'HKLM\SOFTWARE\Policies\Microsoft\Windows\DataCollection'
+value = "DoNotShowFeedbackNotifications"
+on = { dword = 1 }
+
+[[tweak]]
+id = "privacy.diagtrack_off"
+icon = "service"
+page = "privacy"
+section = { ar = "البيانات التشخيصية", en = "Diagnostic data" }
+title = { ar = "إيقاف خدمة تتبّع التشخيص", en = "Turn off the diagnostics tracking service" }
+desc = { ar = "يوقف خدمة «تجارب المستخدم المتصلة وبيانات تتبع الاستخدام» التي ترسل بيانات التشخيص.", en = "Stop the Connected User Experiences and Telemetry service." }
+risk = "advanced"
+effect = "next_boot"
+[[tweak.set]]
+key = 'HKLM\SYSTEM\CurrentControlSet\Services\DiagTrack'
+value = "Start"
+on = { dword = 4 }
+off = { dword = 2 }
+
+[[tweak]]
+id = "privacy.error_reporting_off"
+icon = "bug"
+page = "privacy"
+section = { ar = "البيانات التشخيصية", en = "Diagnostic data" }
+title = { ar = "إيقاف الإبلاغ عن الأخطاء", en = "Turn off error reporting" }
+desc = { ar = "لا تُرسل تقارير أعطال البرامج إلى Microsoft، فلا تصلك حلول مقترحة لها أيضًا.", en = "Crash reports are not sent to Microsoft, so no suggested fixes come back either." }
+risk = "advanced"
+effect = "immediate"
+[[tweak.set]]
+key = 'HKLM\SOFTWARE\Microsoft\Windows\Windows Error Reporting'
+value = "Disabled"
+on = { dword = 1 }
+off = { dword = 0 }
+absent_is_off = true
+
+[[tweak]]
+id = "privacy.inking_off"
+icon = "keyboard"
+page = "privacy"
+section = { ar = "البيانات التشخيصية", en = "Diagnostic data" }
+title = { ar = "إيقاف تخصيص الكتابة والحبر", en = "Turn off inking and typing personalisation" }
+desc = { ar = "لا يجمع Windows ما تكتبه بلوحة المفاتيح أو القلم لتحسين التعرّف على كتابتك.", en = "Windows stops collecting what you type or write to improve recognition." }
+risk = "safe"
+effect = "immediate"
+[[tweak.set]]
+key = 'HKCU\Software\Microsoft\InputPersonalization'
+value = "RestrictImplicitInkCollection"
+on = { dword = 1 }
+off = { dword = 0 }
+absent_is_off = true
+[[tweak.set]]
+key = 'HKCU\Software\Microsoft\InputPersonalization'
+value = "RestrictImplicitTextCollection"
+on = { dword = 1 }
+off = { dword = 0 }
+absent_is_off = true
+[[tweak.set]]
+key = 'HKCU\Software\Microsoft\InputPersonalization\TrainedDataStore'
+value = "HarvestContacts"
+on = { dword = 0 }
+off = { dword = 1 }
+absent_is_off = true
+
+[[tweak]]
+id = "privacy.typing_insights_off"
+icon = "keyboard"
+page = "privacy"
+section = { ar = "البيانات التشخيصية", en = "Diagnostic data" }
+title = { ar = "إيقاف إرسال بيانات الكتابة", en = "Stop sending typing data" }
+desc = { ar = "لا تُرسل بيانات الكتابة إلى Microsoft لتحسين الاقتراحات.", en = "Typing data is not sent to Microsoft to improve suggestions." }
+risk = "safe"
+effect = "immediate"
+[[tweak.set]]
+key = 'HKCU\Software\Microsoft\Input\TIPC'
+value = "Enabled"
+on = { dword = 0 }
+off = { dword = 1 }
+absent_is_off = true
+
+[[tweak]]
+id = "privacy.search_web_off"
+icon = "globe"
+page = "privacy"
+section = { ar = "البحث والذكاء الاصطناعي", en = "Search and AI" }
+title = { ar = "إيقاف نتائج الويب في بحث قائمة ابدأ", en = "Turn off web results in Start search" }
+desc = { ar = "يقتصر البحث على ملفاتك وتطبيقاتك، دون اقتراحات Bing.", en = "Search only your files and apps, without Bing suggestions." }
+risk = "safe"
+effect = "signout"
+[[tweak.set]]
+key = 'HKCU\Software\Policies\Microsoft\Windows\Explorer'
+value = "DisableSearchBoxSuggestions"
+on = { dword = 1 }
+
+[[tweak]]
+id = "privacy.cloud_search_off"
+icon = "cloud"
+page = "privacy"
+section = { ar = "البحث والذكاء الاصطناعي", en = "Search and AI" }
+title = { ar = "عدم البحث في محتوى حساباتك السحابية", en = "Do not search your cloud content" }
+desc = { ar = "لا يعرض بحث Windows نتائج من OneDrive وOutlook وحسابات العمل.", en = "Windows search stops showing results from OneDrive, Outlook and work accounts." }
+risk = "safe"
+effect = "immediate"
+[[tweak.set]]
+key = 'HKCU\Software\Microsoft\Windows\CurrentVersion\SearchSettings'
+value = "IsMSACloudSearchEnabled"
+on = { dword = 0 }
+off = { dword = 1 }
+absent_is_off = true
+[[tweak.set]]
+key = 'HKCU\Software\Microsoft\Windows\CurrentVersion\SearchSettings'
+value = "IsAADCloudSearchEnabled"
+on = { dword = 0 }
+off = { dword = 1 }
+absent_is_off = true
+
+[[tweak]]
+id = "privacy.search_history_off"
+icon = "history"
+page = "privacy"
+section = { ar = "البحث والذكاء الاصطناعي", en = "Search and AI" }
+title = { ar = "إيقاف سجل البحث على الجهاز", en = "Turn off search history on this device" }
+desc = { ar = "لا يحفظ Windows عمليات البحث السابقة لتحسين النتائج.", en = "Windows stops keeping past searches to improve results." }
+risk = "safe"
+effect = "immediate"
+[[tweak.set]]
+key = 'HKCU\Software\Microsoft\Windows\CurrentVersion\SearchSettings'
+value = "IsDeviceSearchHistoryEnabled"
+on = { dword = 0 }
+off = { dword = 1 }
+absent_is_off = true
+
+[[tweak]]
+id = "privacy.recall_off"
+icon = "eye_off"
+page = "privacy"
+section = { ar = "البحث والذكاء الاصطناعي", en = "Search and AI" }
+title = { ar = "إيقاف لقطات Recall", en = "Turn off Recall snapshots" }
+desc = { ar = "لا تحفظ ميزة Recall لقطات لما يظهر على شاشتك، في الأجهزة التي تدعمها.", en = "Recall stops saving snapshots of your screen on devices that support it." }
+risk = "safe"
+effect = "signout"
+[[tweak.set]]
+key = 'HKCU\Software\Policies\Microsoft\Windows\WindowsAI'
+value = "DisableAIDataAnalysis"
+on = { dword = 1 }
+
+[[tweak]]
+id = "privacy.copilot_off"
+icon = "chat"
+page = "privacy"
+section = { ar = "البحث والذكاء الاصطناعي", en = "Search and AI" }
+title = { ar = "إيقاف Copilot في Windows", en = "Turn off Copilot in Windows" }
+desc = { ar = "يعطّل Copilot المدمج في النظام. لا يؤثر في تطبيق Copilot إن ثبّتّه من المتجر.", en = "Turn off the built-in Copilot. A Copilot app installed from the Store is not affected." }
+risk = "safe"
+effect = "signout"
+[[tweak.set]]
+key = 'HKCU\Software\Policies\Microsoft\Windows\WindowsCopilot'
+value = "TurnOffWindowsCopilot"
+on = { dword = 1 }
+
+[[tweak]]
+id = "privacy.location_off"
+icon = "location"
+page = "privacy"
+section = { ar = "البحث والذكاء الاصطناعي", en = "Search and AI" }
+title = { ar = "إيقاف خدمات الموقع للجهاز كله", en = "Turn off location for the whole device" }
+desc = { ar = "لا تستطيع التطبيقات ولا Windows معرفة موقعك. يتوقف معه «العثور على جهازي» وضبط المنطقة الزمنية تلقائيًا.", en = "Apps and Windows cannot get your location. Find my device and automatic time zone stop too." }
+risk = "advanced"
+effect = "immediate"
+[[tweak.set]]
+key = 'HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\location'
+value = "Value"
+on = { sz = "Deny" }
+off = { sz = "Allow" }
+
+[[tweak]]
+id = "security.autorun_off"
+icon = "usb"
+page = "security"
+section = { ar = "الأقراص والأجهزة", en = "Drives and devices" }
+title = { ar = "منع التشغيل التلقائي من كل الأقراص", en = "Block AutoRun on all drives" }
+desc = { ar = "لا يشغّل Windows أي برنامج تلقائيًا من فلاش أو قرص عند توصيله، وهي طريقة شائعة لانتشار البرمجيات الخبيثة.", en = "Windows never starts programs from a plugged-in drive, a common way for malware to spread." }
+risk = "safe"
+effect = "signout"
+[[tweak.set]]
+key = 'HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\Explorer'
+value = "NoDriveTypeAutoRun"
+on = { dword = 255 }
+off = { dword = 145 }
+absent_is_off = true
+
+[[tweak]]
+id = "security.autoplay_off"
+icon = "usb"
+page = "security"
+section = { ar = "الأقراص والأجهزة", en = "Drives and devices" }
+title = { ar = "إيقاف التشغيل التلقائي للوسائط", en = "Turn off AutoPlay" }
+desc = { ar = "لا تظهر نافذة «ماذا تريد أن تفعل؟» عند توصيل جهاز أو بطاقة ذاكرة.", en = "No \"what do you want to do?\" prompt when you plug in a device or memory card." }
+risk = "safe"
+effect = "immediate"
+[[tweak.set]]
+key = 'HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\AutoplayHandlers'
+value = "DisableAutoplay"
+on = { dword = 1 }
+off = { dword = 0 }
+absent_is_off = true
+
+[[tweak]]
+id = "security.ctrl_alt_del"
+icon = "keyboard"
+page = "security"
+section = { ar = "تسجيل الدخول", en = "Sign-in" }
+title = { ar = "طلب Ctrl+Alt+Del قبل تسجيل الدخول", en = "Require Ctrl+Alt+Del to sign in" }
+desc = { ar = "يضمن أن شاشة الدخول حقيقية وليست برنامجًا يقلّدها لسرقة كلمة المرور.", en = "Makes sure the sign-in screen is real and not a program imitating it." }
+risk = "safe"
+effect = "next_boot"
+[[tweak.set]]
+key = 'HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System'
+value = "DisableCAD"
+on = { dword = 0 }
+off = { dword = 1 }
+absent_is_off = true
+
+[[tweak]]
+id = "security.hide_last_user"
+icon = "user"
+page = "security"
+section = { ar = "تسجيل الدخول", en = "Sign-in" }
+title = { ar = "عدم عرض اسم آخر مستخدم", en = "Do not show the last user name" }
+desc = { ar = "تطلب شاشة الدخول اسم المستخدم وكلمة المرور معًا. مفيد للأجهزة المشتركة.", en = "The sign-in screen asks for both user name and password. Useful on shared PCs." }
+risk = "advanced"
+effect = "next_boot"
+[[tweak.set]]
+key = 'HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System'
+value = "dontdisplaylastusername"
+on = { dword = 1 }
+off = { dword = 0 }
+absent_is_off = true
+
+[[tweak]]
+id = "security.lock_camera_off"
+icon = "camera"
+page = "security"
+section = { ar = "تسجيل الدخول", en = "Sign-in" }
+title = { ar = "تعطيل الكاميرا من شاشة القفل", en = "Turn off the camera on the lock screen" }
+desc = { ar = "لا يمكن تشغيل الكاميرا قبل فتح القفل.", en = "The camera cannot be started before the PC is unlocked." }
+risk = "safe"
+effect = "signout"
+[[tweak.set]]
+key = 'HKLM\SOFTWARE\Policies\Microsoft\Windows\Personalization'
+value = "NoLockScreenCamera"
+on = { dword = 1 }
+
+[[tweak]]
+id = "security.lock_notifications_off"
+icon = "notify"
+page = "security"
+section = { ar = "تسجيل الدخول", en = "Sign-in" }
+title = { ar = "إخفاء الإشعارات على شاشة القفل", en = "Hide notifications on the lock screen" }
+desc = { ar = "لا تظهر رسائلك وتنبيهاتك لمن ينظر إلى جهازك المقفل.", en = "Your messages and alerts are not shown on the locked screen." }
+risk = "safe"
+effect = "immediate"
+[[tweak.set]]
+key = 'HKCU\Software\Microsoft\Windows\CurrentVersion\PushNotifications'
+value = "LockScreenToastEnabled"
+on = { dword = 0 }
+off = { dword = 1 }
+absent_is_off = true
+
+[[tweak]]
+id = "security.remote_assistance_off"
+icon = "network"
+page = "security"
+section = { ar = "الشبكة والاتصال عن بُعد", en = "Network and remote access" }
+title = { ar = "إيقاف المساعدة عن بُعد", en = "Turn off Remote Assistance" }
+desc = { ar = "لا يستطيع أحد الاتصال بجهازك عبر «المساعدة عن بُعد» حتى لو دعوته.", en = "Nobody can connect to this PC through Remote Assistance, even by invitation." }
+risk = "safe"
+effect = "immediate"
+[[tweak.set]]
+key = 'HKLM\SYSTEM\CurrentControlSet\Control\Remote Assistance'
+value = "fAllowToGetHelp"
+on = { dword = 0 }
+off = { dword = 1 }
+absent_is_off = true
+
+[[tweak]]
+id = "security.llmnr_off"
+icon = "network"
+page = "security"
+section = { ar = "الشبكة والاتصال عن بُعد", en = "Network and remote access" }
+title = { ar = "إيقاف تحليل الأسماء المحلي LLMNR", en = "Turn off LLMNR name resolution" }
+desc = { ar = "يغلق طريقة قديمة لمعرفة أسماء الأجهزة في الشبكة يستغلها المهاجمون لالتقاط كلمات المرور.", en = "Close an old local name-lookup method that attackers abuse to capture passwords." }
+risk = "advanced"
+effect = "next_boot"
+[[tweak.set]]
+key = 'HKLM\SOFTWARE\Policies\Microsoft\Windows NT\DNSClient'
+value = "EnableMulticast"
+on = { dword = 0 }
+
+[[tweak]]
+id = "security.wdigest_off"
+icon = "lock"
+page = "security"
+section = { ar = "الشبكة والاتصال عن بُعد", en = "Network and remote access" }
+title = { ar = "عدم الاحتفاظ بكلمة المرور مقروءة في الذاكرة", en = "Keep passwords out of memory in plain text" }
+desc = { ar = "يمنع بروتوكول WDigest القديم من حفظ كلمة مرورك نصًا في الذاكرة. هذا هو السلوك الافتراضي، والإعداد يثبّته صراحة.", en = "Stop the legacy WDigest protocol from caching your password in clear text. Already the default; this pins it." }
+risk = "safe"
+effect = "next_boot"
+[[tweak.set]]
+key = 'HKLM\SYSTEM\CurrentControlSet\Control\SecurityProviders\WDigest'
+value = "UseLogonCredential"
+on = { dword = 0 }
+
+[[tweak]]
+id = "security.smb1_server_off"
+icon = "network"
+page = "security"
+section = { ar = "الشبكة والاتصال عن بُعد", en = "Network and remote access" }
+title = { ar = "تعطيل مشاركة الملفات ببروتوكول SMB1 القديم", en = "Turn off SMB1 file sharing" }
+desc = { ar = "يغلق نسخة SMB القديمة التي استغلّها فيروس WannaCry. لا تحتاجها إلا الأجهزة القديمة جدًا.", en = "Close the old SMB version exploited by WannaCry. Only very old devices need it." }
+risk = "safe"
+effect = "next_boot"
+[[tweak.set]]
+key = 'HKLM\SYSTEM\CurrentControlSet\Services\LanmanServer\Parameters'
+value = "SMB1"
+on = { dword = 0 }
+
+[[tweak]]
+id = "updates.no_auto_restart"
+icon = "update"
+page = "updates"
+section = { ar = "Windows Update", en = "Windows Update" }
+title = { ar = "عدم إعادة التشغيل تلقائيًا أثناء استخدامك", en = "No automatic restart while you are signed in" }
+desc = { ar = "لا يعيد Windows تشغيل الجهاز لإكمال التحديث ما دام أحد مسجّلًا للدخول.", en = "Windows does not restart to finish updates while someone is signed in." }
+risk = "safe"
+effect = "immediate"
+[[tweak.set]]
+key = 'HKLM\SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate\AU'
+value = "NoAutoRebootWithLoggedOnUsers"
+on = { dword = 1 }
+
+[[tweak]]
+id = "updates.no_drivers"
+icon = "download"
+page = "updates"
+section = { ar = "Windows Update", en = "Windows Update" }
+title = { ar = "عدم تثبيت التعريفات عبر Windows Update", en = "Do not install drivers through Windows Update" }
+desc = { ar = "يمنع استبدال تعريفات الرسوميات والأجهزة التي ثبّتّها بنفسك، وعليك تحديثها يدويًا.", en = "Keeps the graphics and device drivers you installed. You update them yourself." }
+risk = "advanced"
+effect = "immediate"
+[[tweak.set]]
+key = 'HKLM\SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate'
+value = "ExcludeWUDriversInQualityUpdate"
+on = { dword = 1 }
+
+[[tweak]]
+id = "updates.no_msrt"
+icon = "shield"
+page = "updates"
+section = { ar = "Windows Update", en = "Windows Update" }
+title = { ar = "عدم تنزيل أداة إزالة البرامج الضارة شهريًا", en = "Skip the monthly Malicious Software Removal Tool" }
+desc = { ar = "تتوقف أداة MSRT الشهرية. لا يؤثر ذلك في Microsoft Defender.", en = "The monthly MSRT stops. Microsoft Defender is not affected." }
+risk = "advanced"
+effect = "immediate"
+[[tweak.set]]
+key = 'HKLM\SOFTWARE\Policies\Microsoft\MRT'
+value = "DontOfferThroughWUAU"
+on = { dword = 1 }
+
+[[tweak]]
+id = "updates.no_p2p"
+icon = "network"
+page = "updates"
+section = { ar = "التنزيل والمتجر", en = "Downloads and Store" }
+title = { ar = "إيقاف مشاركة التحديثات مع أجهزة أخرى", en = "Stop sharing updates with other PCs" }
+desc = { ar = "ينزّل Windows التحديثات من Microsoft فقط، ولا يرسل أجزاء منها إلى أجهزة أخرى عبر الإنترنت.", en = "Windows downloads updates from Microsoft only and does not upload parts to other PCs." }
+risk = "safe"
+effect = "immediate"
+[[tweak.set]]
+key = 'HKLM\SOFTWARE\Policies\Microsoft\Windows\DeliveryOptimization'
+value = "DODownloadMode"
+on = { dword = 0 }
+
+[[tweak]]
+id = "updates.no_store_autoupdate"
+icon = "store"
+page = "updates"
+section = { ar = "التنزيل والمتجر", en = "Downloads and Store" }
+title = { ar = "إيقاف التحديث التلقائي لتطبيقات المتجر", en = "Turn off automatic Store app updates" }
+desc = { ar = "تُحدَّث تطبيقات Microsoft Store فقط عندما تطلب ذلك من المتجر.", en = "Store apps update only when you ask the Store to." }
+risk = "advanced"
+effect = "immediate"
+[[tweak.set]]
+key = 'HKLM\SOFTWARE\Policies\Microsoft\WindowsStore'
+value = "AutoDownload"
+on = { dword = 2 }
+
+[[tweak]]
+id = "updates.no_maps_update"
+icon = "location"
+page = "updates"
+section = { ar = "التنزيل والمتجر", en = "Downloads and Store" }
+title = { ar = "إيقاف التحديث التلقائي للخرائط", en = "Turn off automatic map updates" }
+desc = { ar = "لا تُنزَّل تحديثات الخرائط دون اتصال في الخلفية.", en = "Offline map updates are not downloaded in the background." }
+risk = "safe"
+effect = "immediate"
+[[tweak.set]]
+key = 'HKLM\SYSTEM\Maps'
+value = "AutoUpdateEnabled"
+on = { dword = 0 }
+off = { dword = 1 }
+absent_is_off = true

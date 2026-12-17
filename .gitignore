@@ -1,0 +1,14 @@
+# Only the source tree is tracked: everything at the top level is ignored
+# unless it is listed below.
+/*
+!/.gitignore
+!/.cargo/
+!/Cargo.toml
+!/Cargo.lock
+!/README.md
+!/crates/
+!/docs/
+!/tools/
+
+# Build output
+**/target/

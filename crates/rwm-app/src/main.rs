@@ -1,0 +1,60 @@
+#![windows_subsystem = "windows"]
+
+//! Rust Windows Manager: one executable, three roles.
+//!   rwm.exe                     the window (runs as the signed-in user)
+//!   rwm.exe <command> …         command line (list, apply, revert, undo, history, selftest)
+//!   rwm.exe --broker …          elevated helper, started by the app through UAC
+//!   rwm.exe --blocked <program> started by Windows instead of a program blocked on the Protection page
+
+mod broker;
+mod cleaner;
+mod cli;
+mod custom;
+mod manage;
+mod menus;
+mod network;
+mod programs;
+mod protect;
+mod router;
+mod tools;
+mod ui;
+mod update;
+mod verify;
+
+use std::process::ExitCode;
+
+fn main() -> ExitCode {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    match args.first().map(String::as_str) {
+        Some("--broker") => broker::run(&args[1..]),
+        Some(rwm_core::policy::BLOCKED_ARG) => protect::blocked_start(&args[1..]),
+        #[cfg(feature = "shots")]
+        Some("--shots") => ui::shots(std::path::Path::new(args.get(1).map(String::as_str).unwrap_or("shots"))),
+        Some(_) => cli::run(&args),
+        None => ui::run(),
+    }
+}
+
+/// Where the change journal lives: %LOCALAPPDATA%\RustWindowsManager\journal, or, for a
+/// portable copy (a file named `portable` beside rwm.exe), `RustWindowsManager-data\journal`
+/// beside it, so the history travels with the program on a USB stick.
+pub fn journal_dir() -> std::path::PathBuf {
+    if let Some(dir) = portable_dir() {
+        return dir.join("journal");
+    }
+    let base = std::env::var_os("LOCALAPPDATA").map(std::path::PathBuf::from).unwrap_or_else(std::env::temp_dir);
+    let dir = base.join("RustWindowsManager");
+    // Keep the history recorded under the program's earlier working name.
+    let old = base.join("Sanad");
+    if !dir.exists() && old.is_dir() {
+        let _ = std::fs::rename(&old, &dir);
+    }
+    dir.join("journal")
+}
+
+/// The data folder of a portable copy, when this is one.
+pub fn portable_dir() -> Option<std::path::PathBuf> {
+    let exe = std::env::current_exe().ok()?;
+    let here = exe.parent()?;
+    here.join("portable").is_file().then(|| here.join("RustWindowsManager-data"))
+}

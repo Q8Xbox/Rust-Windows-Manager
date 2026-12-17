@@ -1,0 +1,31 @@
+//! Thin, safe wrappers over the Windows APIs the app needs.
+
+pub mod apps;
+pub mod appx;
+pub mod clean;
+pub mod diskscan;
+pub mod dupes;
+pub mod events;
+pub mod files;
+pub mod hardware;
+pub mod hosts;
+pub mod locks;
+pub mod net;
+pub mod pipe;
+pub mod process;
+pub mod procs;
+pub mod protect;
+pub mod registry;
+pub mod services;
+pub mod setting;
+pub mod shellmenu;
+pub mod shellnew;
+pub mod shortcuts;
+pub mod apppaths;
+pub mod startup;
+pub mod system;
+pub mod tasks;
+pub mod traces;
+pub mod update;
+pub mod wifi;
+pub mod winsxs;
