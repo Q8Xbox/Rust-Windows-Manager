@@ -5,7 +5,7 @@ members = ["crates/rwm-core", "crates/rwm-win", "crates/rwm-tweaks", "crates/rwm
 [workspace.package]
 version = "0.6.0"
 edition = "2024"
-license = "UNLICENSED"
+license = "MIT"
 
 [workspace.dependencies]
 rwm-core = { path = "crates/rwm-core" }

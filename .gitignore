@@ -6,6 +6,7 @@
 !/Cargo.toml
 !/Cargo.lock
 !/README.md
+!/LICENSE
 !/crates/
 !/docs/
 !/tools/

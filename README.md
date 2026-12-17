@@ -13,6 +13,7 @@
   <a href="https://apps.fsworx.com/rwm/rwm-0.6.0.exe"><b>تنزيل الإصدار 0.6.0</b></a>
   &nbsp;·&nbsp; Windows 10 و11 (64-bit)
   &nbsp;·&nbsp; 14.7 ميغابايت
+  &nbsp;·&nbsp; <a href="LICENSE">MIT</a>
   &nbsp;·&nbsp; <a href="#english">English</a>
 </p>
 
@@ -173,9 +174,10 @@ cargo test --workspace
 
 ## الترخيص
 
-© 2026 فهد سعد الظفيري. جميع الحقوق محفوظة.
+مرخّص بـ [MIT](LICENSE). © 2026 فهد سعد الظفيري.
 
-- الشيفرة منشورة للاطلاع. لا يُسمح بإعادة توزيعها أو بيع نسخ معدّلة منها دون إذن مكتوب.
+- يحق لك استعمال الشيفرة ونسخها وتعديلها ونشرها وبيعها، بشرط إبقاء نص الترخيص واسم صاحب الحقوق مع كل نسخة.
+- البرنامج مقدَّم «كما هو» دون أي ضمان.
 - خط IBM Plex Sans Arabic مرخّص بـ [SIL Open Font License](crates/rwm-app/ui/fonts/OFL.txt).
 - Windows علامة تجارية لشركة Microsoft، والبرنامج غير تابع لها.
 - عدّل إعدادات نظامك على مسؤوليتك. البرنامج يحفظ ما يغيّره لتتراجع عنه، لكنه لا يغني عن نسخة احتياطية.
@@ -200,4 +202,4 @@ cargo test --workspace
 - **Least privilege.** The app runs as the signed-in user. Administrator writes go through a small elevated helper that accepts only targets from the built-in catalog.
 - **Signed updates.** The executable is Authenticode-signed. Each update manifest must verify against the app's pinned key, and the download is checked by size and SHA-256. A release older than the running copy is never installed.
 
-Build with `cargo build --release -p rwm-app` (Rust 1.100+, MSVC toolchain). Developer: **Fahad S. Aldhafeeri** ([@fahadsaldaferi](https://www.instagram.com/fahadsaldaferi/)). © 2026, all rights reserved.
+Build with `cargo build --release -p rwm-app` (Rust 1.100+, MSVC toolchain). Developer: **Fahad S. Aldhafeeri** ([@fahadsaldaferi](https://www.instagram.com/fahadsaldaferi/)). Licensed under the [MIT License](LICENSE).
