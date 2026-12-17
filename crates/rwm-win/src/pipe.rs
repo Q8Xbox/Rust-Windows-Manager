@@ -44,7 +44,8 @@ pub fn random_name() -> String {
     format!("rwm-broker-{}-{a:016x}{b:016x}", std::process::id())
 }
 
-fn current_user_sid() -> io::Result<String> {
+/// The SID of the account this process runs as, e.g. `S-1-5-21-…`.
+pub fn current_user_sid() -> io::Result<String> {
     unsafe {
         let mut token = HANDLE::default();
         OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &mut token).map_err(io::Error::other)?;

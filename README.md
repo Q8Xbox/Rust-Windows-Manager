@@ -5,155 +5,161 @@
 <h1 align="center">Rust Windows Manager</h1>
 
 <p align="center">
-  أداة عربية خفيفة لضبط Windows وتنظيفه وحمايته، في ملف exe واحد.<br>
-  لا يتغيّر شيء قبل أن تراجعه، وكل تغيير يُسجَّل ويمكن التراجع عنه.
+  A lightweight tool to tune, clean and protect Windows, in a single exe.<br>
+  Nothing changes until you review it, and every change is recorded so you can undo it.
 </p>
 
 <p align="center">
-  <a href="https://apps.fsworx.com/rwm/rwm-0.6.1.exe"><b>تنزيل الإصدار 0.6.1</b></a>
-  &nbsp;·&nbsp; Windows 10 و11 (64-bit)
-  &nbsp;·&nbsp; 15.1 ميغابايت
+  <a href="https://apps.fsworx.com/rwm/rwm-0.7.1.exe"><b>Download 0.7.1</b></a>
+  &nbsp;·&nbsp; Windows 10 and 11 (64-bit)
+  &nbsp;·&nbsp; 15.7 MB
   &nbsp;·&nbsp; <a href="LICENSE">MIT</a>
-  &nbsp;·&nbsp; <a href="#english">English</a>
+  &nbsp;·&nbsp; <a href="README.ar.md">العربية</a>
 </p>
 
 <p align="center">
-  <img src="docs/screenshots/tweaks.png" width="860" alt="صفحة السرعة: تعديلان بانتظار التطبيق، والدرج العائم في الأسفل">
+  <img src="docs/screenshots/en/tweaks.png" width="860" alt="The Speed page with two changes waiting to be applied, and the floating tray at the bottom">
 </p>
 
 ---
 
-## لماذا هذا البرنامج
+## Why this app
 
-- **عربي من الأساس.** الواجهة مصمّمة من اليمين إلى اليسار، وليست ترجمة لواجهة إنجليزية. وكل تعديل مشروح بجملة تقول ما يفعله وما أثره.
-- **بالإنجليزية أيضًا.** زر في أعلى القائمة الجانبية يبدّل الواجهة كلها إلى الإنجليزية من اليسار إلى اليمين، ويتذكّر البرنامج اختيارك.
-- **لا مفاجآت.** المفاتيح لا تغيّر شيئًا فورًا. تتجمع التغييرات في درج عائم، فتراجع كل قيمة قبل الكتابة وبعدها، ثم تطبّقها مرة واحدة.
-- **كل شيء يمكن التراجع عنه.** كل جلسة تطبيق تُحفظ في سجل، وزر «تراجع» يعيد القيم السابقة كما كانت بالضبط.
-- **خفيف.** ملف واحد، دون تثبيت ولا خدمات تعمل في الخلفية ولا مكتبات .NET.
-- **لا يرسل بياناتك.** لا قياسات استخدام ولا إعلانات. الاتصال الوحيد هو التحقق من وجود إصدار أحدث، ويمكن إيقافه.
+- **No surprises.** Switches don't change anything right away. Changes collect in a floating tray, where you can review each value before and after, then apply them all at once.
+- **Everything can be undone.** Each apply is saved in History, and Undo puts the previous values back exactly as they were.
+- **Light.** One file. No background services, no .NET, no installer required.
+- **Doesn't send your data.** No usage tracking and no ads. The only connection is the check for a newer version, and you can turn it off.
+- **English and Arabic.** The interface starts in English. The button at the top of the sidebar switches the whole app to Arabic, laid out right to left and written for Arabic readers rather than machine-translated. The app remembers your choice.
+- **Plain language.** Every tweak says what it does and what it affects.
 
-## المميزات
+## Features
 
-### ضبط Windows
-101 تعديل في سبع فئات: السرعة، ومستكشف الملفات، وشريط المهام وابدأ، والمظهر، والخصوصية، والأمان، والتحديثات. ولكل تعديل:
+### Tune Windows
+101 tweaks in seven categories: speed, File Explorer, taskbar and Start, appearance, privacy, security, and updates. Each tweak shows:
 
-- **درجة أمان:** آمن، أو «متقدم»، أو «للخبراء».
-- **متى يظهر أثره:** فورًا، أو بعد إعادة فتح المستكشف، أو بعد تسجيل الخروج، أو بعد إعادة التشغيل.
-- **حالته الآن:** مفعّل، أو على الافتراضي في Windows، أو مضبوط على قيمة أخرى.
+- **A safety level:** safe, advanced, or expert.
+- **When it takes effect:** right away, after reopening File Explorer, after signing out, or after a restart.
+- **Its current state:** on, at the Windows default, or set to some other value.
 
-### ملفات تعريف جاهزة
-أربعة ملفات تجمع ما تحتاجه لغرض واحد بضغطة واحدة:
+### Ready-made profiles
+Four profiles that each apply what you need for one goal in a single click:
 
-- **Windows أهدأ:** دون إعلانات واقتراحات.
-- **الخصوصية.**
-- **الأداء والألعاب.**
-- **الحاسوب المحمول.**
+- **Quieter Windows:** no ads or suggestions.
+- **Privacy.**
+- **Performance and gaming.**
+- **Laptop.**
 
-ويمكنك تصدير إعداداتك في ملف صغير واستيراده على جهاز آخر. وإن أعاد تحديثٌ لـ Windows تعديلًا فعّلته إلى حاله، تنبّهك الرئيسية وتعرض إعادة تطبيقه.
-
-<p align="center">
-  <img src="docs/screenshots/profiles.png" width="860" alt="ملفات التعريف الجاهزة على الرئيسية">
-</p>
-
-### أدوات النظام
-- **النظام:** المعالج والذاكرة والأقراص وبطاقة الرسوم.
-- **العمليات:** ما يعمل الآن واستهلاكه، مع إنهاء البرنامج المعلّق.
-- **بدء التشغيل:** إيقاف البرامج التي تبدأ مع Windows دون حذفها.
-- **الخدمات:** اختيار متى تبدأ كل خدمة. الخدمات الأساسية مقفلة لحمايتك.
-- **المهام المجدولة:** تعطيل مهام البرامج الأخرى أو تفعيلها.
-- **الأحداث:** أخطاء آخر سبعة أيام وتحذيراتها، مجمّعة حسب المصدر.
-
-### التنظيف والمساحة
-- **التنظيف:** الملفات المؤقتة، وذاكرات المتصفحات والصور المصغّرة، وملفات التحديثات، وتقارير الأخطاء، وسلة المحذوفات. مع حجم كل فئة قبل الحذف.
-- **مساحة القرص:** ما يشغل كل مجلد، وأكبر الملفات.
-- **الملفات المكررة:** يطابق المحتوى بايتًا ببايت، لا الاسم فقط.
-- **إزالة البرامج وتطبيقات Store:** ثم البحث عما تتركه خلفها.
-- **مخزن مكونات Windows (WinSxS):** تحليله وتنظيفه.
-
-ما تحذفه من مساحة القرص والملفات المكررة يذهب إلى سلة المحذوفات، ولا يُلمس أي ملف شخصي أو مجلد نظام.
-
-وفي الرئيسية بطاقة **«تنظيف بنقرة»**: تحسب ما يمكن حذفه بأمان، ثم تطلب موافقتك قبل الحذف.
-
-### الإصلاح
-- **فحص ملفات النظام (SFC)** و**إصلاح صورة Windows (DISM)**، مع نسبة التقدّم وما وجده كل فحص.
-- **فحص القرص (CHKDSK)** وأنت تعمل، أو فحص كامل عند إعادة التشغيل إن احتاج القرص إليه.
-- **إعادة ضبط الشبكة**، و**مسح ذاكرة DNS**، و**إعادة تشغيل المستكشف**، و**إعادة بناء ذاكرة الأيقونات**.
-- **نقطة استعادة** بضغطة، أو تلقائيًا قبل تطبيق تغييرات تحتاج إذن المسؤول.
-
-كلها أدوات Windows نفسها بأوامر ثابتة، ويعمل إصلاح واحد في كل مرة.
-
-### القوائم والاختصارات
-- قائمة الزر الأيمن، وقائمة Win+X، وقائمة «جديد»، و«إرسال إلى».
-- اختصارات قائمة ابدأ، وأوامر نافذة التشغيل.
-
-كل إخفاء أو حذف يمكن التراجع عنه من السجل.
-
-### الشبكة
-- بطاقات الشبكة وحركة بياناتها.
-- خوادم DNS بضغطة: Cloudflare أو Google أو Quad9 أو AdGuard.
-- ملف HOSTS، وشبكات Wi-Fi المحفوظة.
-- البرامج المتصلة بالإنترنت الآن.
-
-### الحماية
-- **آثار نشاطك على الجهاز:** الملفات الأخيرة، والبرامج التي شغّلتها، وقوائم الانتقال، والمجلدات التي فتحتها. تعرض ما يسجّله Windows، ثم تمسحه.
-- **منع برامج بعينها** من العمل.
-- **إخفاء الأقراص أو منع فتحها.**
-- **إخفاء صفحات من تطبيق الإعدادات.**
-- **معرفة البرنامج الذي يمنعك من حذف ملف.**
+You can export your own settings to a small file and import it on another PC. If a Windows update turns one of your tweaks back, Home tells you and offers to apply it again.
 
 <p align="center">
-  <img src="docs/screenshots/protection.png" width="860" alt="صفحة الحماية: آثار النشاط (بيانات مثال)">
+  <img src="docs/screenshots/en/profiles.png" width="860" alt="Ready-made profiles on Home">
 </p>
 
-## كيف يحمي جهازك
+### Full scan and security check
+- **Full scan** on Home, in one press: security, unneeded files, startup programs, system drive space, and tweaks that changed back after you applied them. Each area gets one line and one button. "Fix all" gets the changes ready for review and asks before deleting any file.
+- **Security check:**
+  - Reads **antivirus**, **firewall**, **updates**, **User Account Control** and **SmartScreen** as Windows Security Center sees them, including protection products from other companies.
+  - Checks **memory integrity**, **Secure Boot**, **SMB1**, **password storage**, the **Guest account** and **remote access**.
+  - If every registered antivirus is turned off, it names them. Leftovers of a removed product can keep Microsoft Defender from turning back on.
+- **Fixing:** fixes go through review and History like any other change. What only Windows itself can change opens on its page in Windows Security or Settings. Reading changes nothing and needs no administrator permission.
+
+### System tools
+- **System:** processor, memory, drives and graphics card.
+- **Processes:** what is running and what it uses, with a way to end a program that stopped responding.
+- **Startup apps:** turn off programs that start with Windows without deleting them.
+- **Services:** choose when each service starts. Services Windows depends on are locked to protect you.
+- **Scheduled tasks:** turn other programs' tasks off or on.
+- **Events:** errors and warnings from the last seven days, grouped by source.
+- **Game and work modes:** one click switches to the power plan you choose and stops the services you pick. Services Windows depends on are never offered. Another click puts the plan back and starts the services again. If the app closes or the PC restarts while a mode is on, Home offers to restore everything. Each mode is saved in History like any other change.
+
+### Cleanup and disk space
+- **Cleanup:** temporary files, browser and thumbnail caches, update files, error reports and the Recycle Bin, with the size of each category before deleting.
+- **Disk space:** what fills each folder, and the largest files.
+- **Duplicate files:** matched byte by byte, not just by name.
+- **Uninstall programs and Store apps,** then find what they left behind.
+- **Windows component store (WinSxS):** analyze and clean it up.
+- **Weekly cleanup:** off until you turn it on. A Task Scheduler task runs once a week, only while the PC is idle and not on battery, and cleans temporary files, thumbnails, and shader and browser caches. It never touches the Recycle Bin or memory dumps. "Windows files too" adds Windows' temporary files and error reports. That part asks for administrator permission once, and it runs from a copy in Program Files that only administrators can change. Uninstalling the app removes both tasks.
+
+What you delete from Disk space and Duplicate files goes to the Recycle Bin. Personal files and system folders are never touched.
+
+### Repair
+- **System file check (SFC)** and **Windows image repair (DISM)**, with progress and what each check found.
+- **Disk check (CHKDSK)** while you work, or a full check at the next restart if the disk needs it.
+- **Network reset**, **DNS cache flush**, **File Explorer restart** and **icon cache rebuild**.
+- **A restore point** in one click, or automatically before applying changes that need administrator permission.
+
+All of these are Windows' own tools with fixed commands, and one repair runs at a time.
+
+### Menus and shortcuts
+- The right-click menu, the Win+X menu, the New menu and Send to.
+- Start menu shortcuts and Run commands.
+
+You can undo any hide or delete from History.
+
+### Network
+- Network adapters and their traffic.
+- DNS servers in one click: Cloudflare, Google, Quad9 or AdGuard.
+- The HOSTS file and saved Wi-Fi networks.
+- The programs connected to the internet right now.
+
+### Protection
+- **Activity traces:** recent files, programs you ran, jump lists and folders you opened. See what Windows records, then clear it.
+- **Block specific programs** from running.
+- **Hide drives** or block opening them.
+- **Hide pages** in the Settings app.
+- **Find which program** is stopping you from deleting a file.
 
 <p align="center">
-  <img src="docs/screenshots/review.png" width="860" alt="مراجعة التغييرات قبل تطبيقها">
+  <img src="docs/screenshots/en/protection.png" width="860" alt="The Protection page: activity traces (sample data)">
 </p>
 
-- **مراجعة قبل الكتابة.** نافذة المراجعة تعرض لكل تغيير مفتاحه في الريجستري، وقيمته الحالية، والقيمة الجديدة.
-- **سجل وتراجع.** كل كتابة تحفظ القيمة التي كانت قبلها، حتى لو كانت «غير موجودة». والتراجع يعيدها كما كانت.
-- **صلاحيات المسؤول عند الحاجة فقط.**
-  - البرنامج يعمل بصلاحيات المستخدم العادية.
-  - ما يحتاج صلاحيات المسؤول يمر عبر وسيط صغير يبدأ بطلب إذن واحد من Windows.
-  - الوسيط لا يقبل إلا مفاتيح موجودة في كتالوج البرنامج. فلا يستطيع أحد أن يطلب منه كتابة شيء آخر.
-- **ملف واحد بأدوار متعددة.** النافذة، وسطر الأوامر، والوسيط المرفوع كلها `rwm.exe` نفسه، دون ملفات إضافية.
-- **تحديث موقّع.** البرنامج موقّع رقميًا، ويتحقق من كل إصدار جديد قبل تثبيته:
-  - توقيع ملف الإصدار بمفتاح البرنامج المدمج فيه.
-  - حجم الملف المنزَّل وبصمته SHA-256.
-  - أن رقم الإصدار أحدث من النسخة الحالية.
+## How it keeps your PC safe
 
-  أي ملف لا يطابق يُرفض، وتبقى النسخة الحالية كما هي.
+<p align="center">
+  <img src="docs/screenshots/en/review.png" width="860" alt="Reviewing changes before applying them">
+</p>
 
-## التنزيل والتشغيل
+- **Review before writing.** The review window shows each change's registry key, its current value and its new value.
+- **History and undo.** Every write keeps the value that was there before, even "not present", and undo puts it back exactly.
+- **Administrator rights only when needed.**
+  - The app runs with your normal user rights.
+  - Anything that needs administrator rights goes through a small helper that starts with a single Windows permission prompt.
+  - The helper accepts only targets in the app's built-in catalog, so nothing can ask it to write anything else.
+- **One file, several roles.** The window, the command line and the elevated helper are all the same `rwm.exe`, with no extra files.
+- **Signed updates.** The app is digitally signed, and it checks every new release before installing it:
+  - the release manifest's signature, against the key built into the app,
+  - the downloaded file's size and SHA-256 hash,
+  - that the version is newer than the copy you have.
 
-1. نزّل [`rwm-0.6.1.exe`](https://apps.fsworx.com/rwm/rwm-0.6.1.exe) وشغّله مباشرة، فهو لا يحتاج إلى تثبيت.
-2. **للتثبيت:** شغّل `rwm.exe install` مرة واحدة. ينسخ البرنامج نفسه إلى `%LOCALAPPDATA%\Programs\Rust Windows Manager`، ويضيف اختصارًا في قائمة ابدأ وعلى سطح المكتب، ويظهر في «الإعدادات» ثم «التطبيقات المثبّتة». ولا يحتاج إلى صلاحيات المسؤول.
-3. **للإزالة:** من «التطبيقات المثبّتة» في الإعدادات. يسأل البرنامج قبل الإزالة. التغييرات التي طبّقتها على Windows تبقى، وسجلها يبقى ما لم تختر حذفه.
-4. يحفظ البرنامج سجل التغييرات في `%LOCALAPPDATA%\RustWindowsManager`.
-5. **النسخة المحمولة:** ضع ملفًا فارغًا اسمه `portable` بجانب `rwm.exe`، فيُحفظ السجل في مجلد بجانبه وينتقل معه على ذاكرة USB.
-6. **التحديثات:** من صفحة «عن البرنامج» بزر «تحديث البرنامج»، أو تلقائيًا مرة في اليوم.
+  Any file that doesn't match is refused, and your current copy stays as it is.
 
-> البرنامج موقّع بشهادة خاصة بالمطوّر لا تصدرها جهة تجارية، لذلك قد يعرض SmartScreen تحذيرًا عند أول تشغيل. أمان التحديثات لا يعتمد على ذلك، لأن البرنامج يثق بمفتاحه المدمج فقط.
+## Download and run
 
-## سطر الأوامر
+1. Download [`rwm-0.7.1.exe`](https://apps.fsworx.com/rwm/rwm-0.7.1.exe) and run it. No installation is needed.
+2. **To install:** run `rwm.exe install` once. The app copies itself to `%LOCALAPPDATA%\Programs\Rust Windows Manager`, adds Start menu and desktop shortcuts, and appears in Settings > Installed apps. No administrator rights are needed.
+3. **To uninstall:** use Installed apps in Settings. The app asks before removing itself. Changes you applied to Windows stay, and so does their History unless you choose to delete it.
+4. History is kept in `%LOCALAPPDATA%\RustWindowsManager`.
+5. **Portable copy:** put an empty file named `portable` next to `rwm.exe`. History is then kept in a folder beside it and travels with it on a USB drive.
+6. **Updates:** use "Update the app" on the About page, or let the app check once a day.
+
+> The app is signed with the developer's own certificate, not one issued by a commercial authority, so SmartScreen may show a warning the first time you run it. Update security doesn't depend on that: the app trusts only its built-in key.
+
+## Command line
 
 ```text
-rwm list                          كل التعديلات وحالتها
-rwm apply <id>... / revert <id>   تفعيل تعديلات أو إعادتها إلى الافتراضي
-rwm history / undo [session]      السجل والتراجع
-rwm profile apply quiet --dry-run عرض ما سيغيّره ملف تعريف دون كتابة
-rwm changed                       ما أعاده شيء إلى حاله بعد أن فعّلته
-rwm update [check|install]        التحقق من التحديثات وتثبيتها
-rwm install / uninstall           التثبيت لحسابك والإزالة
-rwm help                          كل الأوامر
+rwm list                          every tweak and its state
+rwm apply <id>... / revert <id>   turn tweaks on, or back to the default
+rwm history / undo [session]      History and undo
+rwm profile apply quiet --dry-run show what a profile would change, without writing
+rwm changed                       tweaks something turned back after you applied them
+rwm update [check|install]        check for and install updates
+rwm install / uninstall           install for your account, and remove
+rwm help                          every command
 ```
 
-مخرجات سطر الأوامر بالإنجليزية، لأن الطرفية لا تعرض العربية بترتيب صحيح.
+## Build from source
 
-## البناء من المصدر
-
-المتطلبات: Windows 10 أو 11، و[Rust](https://rustup.rs) 1.100 أو أحدث، و[Visual Studio Build Tools](https://visualstudio.microsoft.com/visual-cpp-build-tools/) (أداة C++).
+Requirements: Windows 10 or 11, [Rust](https://rustup.rs) 1.100 or later, and [Visual Studio Build Tools](https://visualstudio.microsoft.com/visual-cpp-build-tools/) (the C++ workload).
 
 ```powershell
 git clone https://github.com/Q8Xbox/Rust-Windows-Manager.git
@@ -162,62 +168,37 @@ cargo build --release -p rwm-app      # target\release\rwm.exe
 cargo test --workspace
 ```
 
-- **اختبار كل التعديلات:** `tools\sandbox\verify.ps1` يشغّل `rwm verify` داخل Windows Sandbox. يطبّق كل تعديل، ثم يتحقق منه، ثم يتراجع عنه، ثم يقارن القيم بما كانت عليه. يحتاج إلى تفعيل ميزة Windows Sandbox، ولا يلمس جهازك.
-- **لقطات الشاشة دون فتح نافذة:** `cargo run -p rwm-app --features shots -- --shots <مجلد>`.
+- **Test every tweak:** `tools\sandbox\verify.ps1` runs `rwm verify` inside Windows Sandbox. It applies each tweak, checks it, undoes it, and compares the values with what they were before. It needs the Windows Sandbox feature and doesn't touch your PC.
+- **Test on Windows 10:** run `tools\vm\win10.ps1 -Iso <ISO file>` from an elevated PowerShell. It creates a temporary Hyper-V machine with no window and no setup screens, runs `rwm verify` there under a signed-in user, then brings back the report and deletes the machine.
+- **Screenshots without opening a window:** `cargo run -p rwm-app --features shots -- --shots <folder> [en]`.
 
-### بنية المستودع
+### Repository layout
 
-| المجلد | المحتوى |
+| Folder | Contents |
 |---|---|
-| `crates/rwm-core` | أنواع مشتركة: عناوين الريجستري، وسجل التغييرات، وبروتوكول الوسيط، وسياسة ما يُسمح بكتابته، وصيغة ملف التحديث |
-| `crates/rwm-win` | كل ما يخص Windows: الريجستري، والخدمات، والمهام، والعمليات، والأقراص، والشبكة، والتنزيل والتحقق من التوقيعات |
-| `crates/rwm-tweaks` | كتالوج التعديلات (`catalog/core.toml`)، وملفات التعريف، والمحرّك الذي يخطط ويطبّق ويتراجع |
-| `crates/rwm-app` | البرنامج: الواجهة (Slint)، وسطر الأوامر، والوسيط المرفوع، والتحديث |
-| `docs/` | دليل التصميم ولقطات الشاشة |
-| `tools/` | اختبار Windows Sandbox، وسكربت نشر الإصدارات |
+| `crates/rwm-core` | Shared types: registry targets, the change journal, the helper protocol, the policy for what may be written, and the update manifest format |
+| `crates/rwm-win` | Everything Windows-specific: registry, services, tasks, processes, drives, network, Security Center, downloads and signature checks |
+| `crates/rwm-tweaks` | The tweak catalog (`catalog/core.toml`), profiles, and the engine that plans, applies and undoes |
+| `crates/rwm-app` | The app: the interface (Slint), the command line, the elevated helper, and updates |
+| `docs/` | The design guide and screenshots |
+| `tools/` | Windows Sandbox and Windows 10 tests, and the release script |
 
-**التقنيات:**
+**Built with:**
 - [Rust](https://www.rust-lang.org).
-- [Slint](https://slint.dev) بالرسم البرمجي، أي دون WebView ولا متصفح.
-- حزمة [`windows`](https://github.com/microsoft/windows-rs) من Microsoft للوصول إلى واجهات النظام.
-- خط [IBM Plex Sans Arabic](https://github.com/IBM/plex).
+- [Slint](https://slint.dev), drawn natively, with no WebView or browser.
+- Microsoft's [`windows`](https://github.com/microsoft/windows-rs) crate for the system APIs.
+- The [IBM Plex Sans Arabic](https://github.com/IBM/plex) font.
 
-## المطوّر
+## Developer
 
-**فهد سعد الظفيري**، وحسابه على إنستغرام [@fahadsaldaferi](https://www.instagram.com/fahadsaldaferi/).
+**Fahad S. Aldhafeeri** ([@fahadsaldaferi](https://www.instagram.com/fahadsaldaferi/) on Instagram).
 
-## الترخيص
+## License
 
-مرخّص بـ [MIT](LICENSE). © 2026 فهد سعد الظفيري.
+Licensed under the [MIT License](LICENSE). © 2026 Fahad S. Aldhafeeri.
 
-- يحق لك استعمال الشيفرة ونسخها وتعديلها ونشرها وبيعها، بشرط إبقاء نص الترخيص واسم صاحب الحقوق مع كل نسخة.
-- البرنامج مقدَّم «كما هو» دون أي ضمان.
-- خط IBM Plex Sans Arabic مرخّص بـ [SIL Open Font License](crates/rwm-app/ui/fonts/OFL.txt).
-- Windows علامة تجارية لشركة Microsoft، والبرنامج غير تابع لها.
-- عدّل إعدادات نظامك على مسؤوليتك. البرنامج يحفظ ما يغيّره لتتراجع عنه، لكنه لا يغني عن نسخة احتياطية.
-
----
-
-<a id="english"></a>
-
-## English
-
-**Rust Windows Manager** is a lightweight, Arabic-first Windows utility for tuning, cleaning and protecting Windows 10 and 11. It ships as a single 15.1 MB executable, written in Rust with a native Slint UI.
-
-- **Arabic and English.** The interface starts in Arabic (right to left). The button at the top of the sidebar switches the whole app to English (left to right), and the choice is remembered.
-
-- **101 tweaks** across speed, File Explorer, taskbar and Start, appearance, privacy, security and Windows Update. Each one carries a safety level and states when it takes effect.
-- **Review before apply.** Changes are staged, shown with their before and after values, and applied in one batch. Every session is journaled and can be undone exactly.
-- **Ready-made profiles:** quieter Windows, privacy, performance, and laptop. You can also export and import your own. The app notices when an update turns a tweak back.
-- **Tools:**
-  - System information, processes, startup apps, services, scheduled tasks and the event log.
-  - Junk cleaner, disk space analyzer, duplicate finder, uninstaller with leftover scan, and WinSxS cleanup.
-  - Context menu, Win+X, New, Send to and Start menu editors.
-  - DNS, HOSTS, Wi-Fi and connection views.
-  - Activity-trace cleaner, program blocking, drive hiding, Settings page hiding, and finding which program locks a file.
-  - Repair: system file check (SFC), Windows image repair (DISM), disk check (CHKDSK), network reset, DNS cache, File Explorer restart and icon cache rebuild, with restore points on demand or before applying administrator changes.
-- **One-click cleanup** on Home: it measures what is safe to delete, then asks before deleting.
-- **Least privilege.** The app runs as the signed-in user. Administrator writes go through a small elevated helper that accepts only targets from the built-in catalog.
-- **Signed updates.** The executable is Authenticode-signed. Each update manifest must verify against the app's pinned key, and the download is checked by size and SHA-256. A release older than the running copy is never installed.
-
-Build with `cargo build --release -p rwm-app` (Rust 1.100+, MSVC toolchain). Developer: **Fahad S. Aldhafeeri** ([@fahadsaldaferi](https://www.instagram.com/fahadsaldaferi/)). Licensed under the [MIT License](LICENSE).
+- You may use, copy, change, publish and sell the code, as long as the license text and the copyright holder's name stay with every copy.
+- The software is provided "as is", without any warranty.
+- The IBM Plex Sans Arabic font is licensed under the [SIL Open Font License](crates/rwm-app/ui/fonts/OFL.txt).
+- Windows is a trademark of Microsoft. This app is not affiliated with Microsoft.
+- Change your system settings at your own risk. The app records what it changes so you can undo it, but it is not a substitute for a backup.

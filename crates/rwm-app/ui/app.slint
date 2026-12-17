@@ -3,7 +3,7 @@
 // Visual language: Windows 11 Fluent (layered surfaces, setting cards, Segoe Fluent Icons),
 // plus one signature element of our own: the floating change tray.
 
-import { ListView, ScrollView, Palette, Spinner } from "std-widgets.slint";
+import { ListView as StdListView, ScrollView as StdScrollView, Palette, Spinner } from "std-widgets.slint";
 import "fonts/IBMPlexSansArabic-Regular.ttf";
 import "fonts/IBMPlexSansArabic-Medium.ttf";
 import "fonts/IBMPlexSansArabic-SemiBold.ttf";
@@ -14,7 +14,7 @@ import "fonts/IBMPlexSansArabic-SemiBold.ttf";
 // the right); for English each row reverses its children with layout-order and swaps its
 // left/right padding, so the start side moves to the left.
 export global L {
-    in-out property <bool> en: false;
+    in-out property <bool> en: true;
 }
 
 // ------------------------------------------------------------------ tokens
@@ -138,6 +138,11 @@ export struct NetItem { kind: int, id: string, icon: string, title: string, sub:
 export struct ConnItem { kind: int, title: string, detail: string, sub: string, tag: string }
 export struct LeftoverItem { index: int, path: string, size: string, checked: bool, note: string }
 // Repair page row. tone: 0 plain, 1 good, 2 needs attention, 3 failed; percent < 0: no figure yet.
+export struct ModeChip { id: string, label: string, selected: bool }
+export struct ModeCard { kind: int, title: string, desc: string, glyph: string, on: bool, status: string, action: string, admin: bool, plans: [ModeChip], services: string, service-count: int, picking: bool, enabled: bool, can-toggle: bool }
+export struct PickRow { name: string, label: string, detail: string, on: bool }
+export struct ScanRow { key: string, title: string, detail: string, glyph: string, tone: int, pending: bool, action: string, enabled: bool }
+export struct CheckItem { key: string, heading: string, title: string, detail: string, glyph: string, tone: int, action: string, admin: bool, staged: bool, note: string, enabled: bool }
 export struct RepairItem { key: string, title: string, desc: string, glyph: string, admin: bool, running: bool, percent: float, status: string, tone: int, action: string, enabled: bool, extra: string, heading: string }
 export struct ServiceItem { kind: int, id: string, display: string, desc: string, status: int, mode: int, staged: bool, locked: bool, lock-text: string, note: string }
 
@@ -150,6 +155,77 @@ component Icon inherits Text {
     horizontal-alignment: center;
     vertical-alignment: center;
     accessible-role: none;
+}
+
+// ------------------------------------------------------------------ scrolling
+
+// Room kept at the bottom of the pages while the floating tray is up.
+global Scrolling {
+    in-out property <length> inset: 0px;
+}
+
+// Says a scrolling area has more than it shows: a fade at the bottom with an arrow that moves
+// one screen down, and a lighter fade at the top once the start is out of sight. It covers the
+// area but only the arrow takes clicks; the wheel and dragging still reach the list below.
+component MoreHint inherits Rectangle {
+    in property <length> visible-h;
+    in property <length> viewport-h;
+    in property <length> viewport-y;
+    in property <color> bg: Theme.layer;
+    in property <length> inset;
+    callback page-down();
+    out property <bool> more: root.viewport-h + root.viewport-y > root.visible-h + 6px;
+    out property <bool> above: root.viewport-y < -6px;
+
+    Rectangle {
+        y: 0;
+        height: 18px;
+        background: @linear-gradient(180deg, root.bg 0%, root.bg.with-alpha(0) 100%);
+        opacity: root.above ? 1 : 0;
+        animate opacity { duration: Theme.quick; }
+    }
+    Rectangle {
+        y: root.height - self.height - root.inset;
+        height: 64px;
+        background: @linear-gradient(180deg, root.bg.with-alpha(0) 0%, root.bg 100%);
+        opacity: root.more ? 1 : 0;
+        animate opacity { duration: Theme.quick; }
+    }
+    if root.more: Rectangle {
+        width: 32px;
+        height: 32px;
+        x: (root.width - self.width) / 2;
+        y: root.height - self.height - 10px - root.inset;
+        border-radius: self.width / 2;
+        background: ta.pressed ? Theme.subtle-strong : ta.has-hover ? Theme.card-hover : Theme.card;
+        border-width: 1px;
+        border-color: Theme.control-stroke;
+        drop-shadow-blur: 8px;
+        drop-shadow-offset-y: 2px;
+        drop-shadow-color: Theme.shadow;
+        accessible-role: button;
+        accessible-label: L.en ? "Show more" : "اعرض المزيد";
+        accessible-action-default => { root.page-down(); }
+        Icon { text: "\u{E70D}"; font-size: 12px; color: Theme.muted; }
+        ta := TouchArea { mouse-cursor: pointer; clicked => { root.page-down(); } }
+    }
+}
+
+// The std ScrollView with the hint on top. Same name, so every page gets it. A ListView keeps
+// its rows virtual only as a direct child of its own, so each one sits in a HintedList instead.
+component ScrollView inherits Rectangle {
+    sv := StdScrollView {
+        width: 100%;
+        height: 100%;
+        @children
+    }
+    MoreHint {
+        visible-h: sv.visible-height;
+        viewport-h: sv.content-height;
+        viewport-y: sv.content-y;
+        inset: Scrolling.inset;
+        page-down => { sv.content-y = max(sv.visible-height - sv.content-height, sv.content-y - sv.visible-height * 0.8); }
+    }
 }
 
 component FocusRing inherits Rectangle {
@@ -2209,6 +2285,49 @@ component RepairCard inherits Rectangle {
     }
 }
 
+// One finding of the Security check: a status mark, what was found, and its fix.
+component CheckRow inherits Rectangle {
+    in property <CheckItem> it;
+    callback fix(string);
+    border-radius: 8px;
+    background: Theme.card;
+    border-width: 1px;
+    border-color: root.it.staged ? Theme.staged : Theme.card-stroke;
+    HorizontalLayout {
+        padding-top: 12px;
+        padding-bottom: 12px;
+        padding-left: L.en ? 16px : 14px;
+        padding-right: L.en ? 14px : 16px;
+        spacing: 14px;
+        if root.it.action != "": VerticalLayout {
+            alignment: center;
+            Btn { kind: root.it.staged ? 2 : 1; text: root.it.action; icon: root.it.admin ? "\u{EA18}" : ""; enabled: root.it.enabled; clicked => { root.fix(root.it.key); } }
+        }
+        VerticalLayout { layout-order: L.en ? -1 : 0;
+            horizontal-stretch: 1;
+            alignment: center;
+            spacing: 2px;
+            Text { text: root.it.title; color: Theme.ink; font-weight: 600; horizontal-alignment: Theme.start; wrap: word-wrap; }
+            Text {
+                text: root.it.detail;
+                color: root.it.tone == 3 ? Theme.danger : Theme.muted;
+                font-size: Theme.fs-caption;
+                horizontal-alignment: Theme.start;
+                wrap: word-wrap;
+            }
+            if root.it.note != "": Text { text: root.it.note; color: Theme.staged; font-size: Theme.fs-caption; font-weight: 500; horizontal-alignment: Theme.start; }
+        }
+        VerticalLayout { layout-order: L.en ? -2 : 0;
+            alignment: center;
+            GlyphTile {
+                glyph: root.it.glyph;
+                tone: root.it.tone == 1 ? Theme.success : root.it.tone == 2 ? Theme.staged : root.it.tone == 3 ? Theme.danger : Theme.accent;
+                wash: root.it.tone == 1 ? Theme.success-wash : root.it.tone == 2 ? Theme.staged-wash : root.it.tone == 3 ? Theme.danger-wash : Theme.accent-wash;
+            }
+        }
+    }
+}
+
 export component AppWindow inherits Window {
     title: "Rust Windows Manager";
     icon: @image-url("../assets/app-64.png");
@@ -2238,6 +2357,9 @@ export component AppWindow inherits Window {
     in property <[PreviewItem]> preview;
     in property <bool> needs-admin;
     in property <int> tray-mode;
+    // keep the "more below" arrow above the floating tray
+    property <length> tray-inset: root.tray-mode == 0 ? 0px : 100px;
+    changed tray-inset => { Scrolling.inset = self.tray-inset; }
     in property <string> tray-text;
     in property <string> tray-detail;
     in-out property <bool> show-preview;
@@ -2275,6 +2397,10 @@ export component AppWindow inherits Window {
     in property <string> sxs-head;
     in property <string> sxs-detail;
     in property <bool> sxs-busy;
+    in property <bool> maint-on;
+    in property <bool> maint-system;
+    in property <bool> maint-busy;
+    in property <string> maint-status;
     in property <bool> sxs-can-clean;
     in property <[CategoryItem]> dup-places;
     in property <string> dup-where;         // "" your folders, else a drive letter
@@ -2325,8 +2451,25 @@ export component AppWindow inherits Window {
     in property <[InfoLine]> about-lines;
     in property <string> update-banner;     // empty: no new version to mention on Home
     in property <[RepairItem]> repair-items;
-    in property <string> quick-clean-text;  // Home: what one-click cleanup would do
-    in property <bool> quick-clean-busy;
+    in property <[CheckItem]> check-items;
+    in property <string> check-head;
+    in property <string> check-sub;
+    in property <int> check-tone;          // 0 checking, 1 good, 2 things to look at, 3 at risk
+    in property <int> check-fixable;       // problems "Fix all" would stage
+    in property <bool> check-probing;
+    in property <[ModeCard]> mode-cards;
+    in property <[PickRow]> pick-rows;
+    in property <bool> pick-loading;
+    in property <string> mode-banner;       // Home: a mode was still on when the app started
+    in property <string> mode-banner-detail;
+    in property <[ScanRow]> scan-rows;      // Home: the full scan, one row per area
+    in property <string> scan-head;
+    in property <string> scan-sub;
+    in property <int> scan-tone;            // 0 not run or running, 1 good, 2 things to look at, 3 at risk
+    in property <bool> scan-started;
+    in property <bool> scan-running;
+    in property <bool> scan-can-fix;
+    in property <bool> scan-busy;
     in property <string> rp-status;         // the restore point line
     in property <int> rp-tone;              // as RepairItem.tone
     in property <bool> rp-busy;
@@ -2374,6 +2517,8 @@ export component AppWindow inherits Window {
     callback disk-delete(string);
     callback analyze-sxs();
     callback clean-sxs();
+    callback maint-toggle();
+    callback maint-system-toggle();
     callback pick-dup-place(string);
     callback find-dups();
     callback cancel-dups();
@@ -2417,7 +2562,18 @@ export component AppWindow inherits Window {
     callback restart-app();
     callback auto-update-changed(bool);
     callback run-repair(string);
-    callback quick-clean();
+    callback check-fix(string);
+    callback check-fix-all();
+    callback check-refresh();
+    callback mode-toggle(int);
+    callback mode-plan(int, string);
+    callback mode-pick-open(int);
+    callback mode-pick(string);
+    callback mode-restore();
+    callback mode-keep();
+    callback start-scan();
+    callback scan-action(string);
+    callback scan-fix-all();
     callback repair-extra(string);
     callback make-restore-point();
     callback restore-before-changed(bool);
@@ -2548,46 +2704,129 @@ export component AppWindow inherits Window {
                                 }
                             }
 
-                            // one-click cleanup: measure, then the same confirmation as the Cleanup page
+                            // the full scan: one press reads every area below, each row with its own fix
                             Card {
                                 hoverable: false;
-                                HorizontalLayout {
-                                    padding-top: 14px;
-                                    padding-bottom: 14px;
+                                VerticalLayout {
+                                    padding-top: 16px;
+                                    padding-bottom: root.scan-rows.length > 0 ? 8px : 16px;
                                     padding-left: L.en ? 20px : 16px;
                                     padding-right: L.en ? 16px : 20px;
+                                    spacing: 10px;
+                                    HorizontalLayout {
+                                        spacing: 14px;
+                                        VerticalLayout {
+                                            alignment: center;
+                                            HorizontalLayout {
+                                                spacing: 8px;
+                                                if root.scan-started && !root.scan-running: Btn {
+                                                    kind: 2;
+                                                    text: L.en ? "Scan again" : "افحص من جديد";
+                                                    icon: "\u{E72C}";
+                                                    clicked => { root.start-scan(); }
+                                                }
+                                                if root.scan-can-fix: Btn { layout-order: L.en ? -1 : 0;
+                                                    kind: 0;
+                                                    text: L.en ? "Fix all" : "أصلح الكل";
+                                                    icon: "\u{E90F}";
+                                                    enabled: !root.scan-busy;
+                                                    clicked => { root.scan-fix-all(); }
+                                                }
+                                                if !root.scan-started: Btn {
+                                                    kind: 0;
+                                                    text: L.en ? "Scan now" : "افحص الآن";
+                                                    icon: "\u{E721}";
+                                                    clicked => { root.start-scan(); }
+                                                }
+                                            }
+                                        }
+                                        VerticalLayout { layout-order: L.en ? -1 : 0;
+                                            horizontal-stretch: 1;
+                                            alignment: center;
+                                            spacing: 2px;
+                                            Text { text: root.scan-head; color: Theme.ink; font-size: Theme.fs-card; font-weight: 600; horizontal-alignment: Theme.start; wrap: word-wrap; }
+                                            Text { text: root.scan-sub; color: Theme.muted; font-size: Theme.fs-caption; horizontal-alignment: Theme.start; wrap: word-wrap; }
+                                        }
+                                        VerticalLayout { layout-order: L.en ? -2 : 0;
+                                            alignment: center;
+                                            GlyphTile {
+                                                width: 44px;
+                                                height: 44px;
+                                                glyph-size: 20px;
+                                                glyph: root.scan-tone == 3 ? "\u{EA39}" : root.scan-tone == 2 ? "\u{E7BA}" : root.scan-tone == 1 ? "\u{E73E}" : "\u{E721}";
+                                                tone: root.scan-tone == 1 ? Theme.success : root.scan-tone == 2 ? Theme.staged : root.scan-tone == 3 ? Theme.danger : Theme.accent;
+                                                wash: root.scan-tone == 1 ? Theme.success-wash : root.scan-tone == 2 ? Theme.staged-wash : root.scan-tone == 3 ? Theme.danger-wash : Theme.accent-wash;
+                                            }
+                                        }
+                                    }
+                                    for r in root.scan-rows: VerticalLayout {
+                                        Rectangle { height: 1px; background: Theme.control-stroke; }
+                                        HorizontalLayout {
+                                            padding-top: 8px;
+                                            padding-bottom: 8px;
+                                            spacing: 14px;
+                                            if r.action != "": VerticalLayout {
+                                                alignment: center;
+                                                Btn { kind: 1; text: r.action; enabled: r.enabled; clicked => { root.scan-action(r.key); } }
+                                            }
+                                            VerticalLayout { layout-order: L.en ? -1 : 0;
+                                                horizontal-stretch: 1;
+                                                alignment: center;
+                                                spacing: 1px;
+                                                Text { text: r.title; color: Theme.ink; font-weight: 500; horizontal-alignment: Theme.start; }
+                                                Text {
+                                                    text: r.detail;
+                                                    color: r.tone == 3 ? Theme.danger : Theme.muted;
+                                                    font-size: Theme.fs-caption;
+                                                    horizontal-alignment: Theme.start;
+                                                    wrap: word-wrap;
+                                                }
+                                            }
+                                            VerticalLayout { layout-order: L.en ? -2 : 0;
+                                                width: 44px;
+                                                alignment: center;
+                                                HorizontalLayout {
+                                                    alignment: center;
+                                                    if r.pending: Spinner { width: 16px; height: 16px; indeterminate: true; }
+                                                    if !r.pending: Icon {
+                                                        text: r.glyph;
+                                                        color: r.tone == 1 ? Theme.success : r.tone == 2 ? Theme.staged : r.tone == 3 ? Theme.danger : Theme.muted;
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+
+                            // a mode was left on (the app closed or the PC restarted): offer to put everything back
+                            if root.mode-banner != "": Rectangle {
+                                border-radius: 8px;
+                                background: Theme.accent-wash;
+                                border-width: 1px;
+                                border-color: Theme.accent.with-alpha(0.45);
+                                HorizontalLayout { padding-right: L.en ? 18px : 16px;
+                                    padding: 16px;
+                                    padding-left: L.en ? 16px : 18px;
                                     spacing: 14px;
                                     VerticalLayout {
                                         alignment: center;
                                         HorizontalLayout {
                                             spacing: 8px;
-                                            Btn { kind: 2; text: L.en ? "Details" : "التفاصيل"; clicked => { root.select-page("cleaner"); } }
-                                            Btn { layout-order: L.en ? -1 : 0;
-                                                kind: 1;
-                                                text: L.en ? "Clean up now" : "نظّف الآن";
-                                                icon: "\u{E74D}";
-                                                enabled: !root.quick-clean-busy;
-                                                clicked => { root.quick-clean(); }
-                                            }
+                                            Btn { kind: 2; text: L.en ? "Keep it on" : "أبقِه يعمل"; clicked => { root.mode-keep(); } }
+                                            Btn { layout-order: L.en ? -1 : 0; kind: 0; text: L.en ? "Restore everything" : "أعد كل شيء"; icon: "\u{E777}"; enabled: !root.scan-busy; clicked => { root.mode-restore(); } }
                                         }
                                     }
                                     VerticalLayout { layout-order: L.en ? -1 : 0;
                                         horizontal-stretch: 1;
                                         alignment: center;
                                         spacing: 2px;
-                                        Text { text: L.en ? "One-click cleanup" : "تنظيف بنقرة"; color: Theme.ink; font-weight: 600; horizontal-alignment: Theme.start; }
-                                        HorizontalLayout {
-                                            spacing: 8px;
-                                            Text { horizontal-stretch: 1; text: root.quick-clean-text; color: Theme.muted; font-size: Theme.fs-caption; horizontal-alignment: Theme.start; vertical-alignment: center; wrap: word-wrap; }
-                                            if root.quick-clean-busy: VerticalLayout { layout-order: L.en ? -1 : 0;
-                                                alignment: center;
-                                                Spinner { width: 14px; height: 14px; indeterminate: true; }
-                                            }
-                                        }
+                                        Text { wrap: word-wrap; text: root.mode-banner; color: Theme.ink; font-weight: 600; horizontal-alignment: Theme.start; }
+                                        Text { text: root.mode-banner-detail; color: Theme.muted; font-size: Theme.fs-caption; horizontal-alignment: Theme.start; wrap: word-wrap; }
                                     }
                                     VerticalLayout { layout-order: L.en ? -2 : 0;
                                         alignment: center;
-                                        GlyphTile { glyph: "\u{E74D}"; }
+                                        GlyphTile { glyph: "\u{E7FC}"; }
                                     }
                                 }
                             }
@@ -2747,14 +2986,26 @@ export component AppWindow inherits Window {
                                 wrap: word-wrap;
                             }
                         }
-                        ListView {
-                            for it in root.items: VerticalLayout {
-                                padding-left: Theme.pad;
-                                padding-right: Theme.pad;
-                                padding-bottom: it.kind == 1 ? 4px : 0px;
-                                if it.kind == 0: SectionHeading { text: it.title; }
-                                if it.kind == 1: TweakCard { it: it; toggle(id) => { root.toggle(id); } }
-                                if it.kind == 2: Rectangle { height: 104px; }
+                        Rectangle {
+                            vertical-stretch: 1;
+                            list1 := StdListView {
+                                width: 100%;
+                                height: 100%;
+                                for it in root.items: VerticalLayout {
+                                    padding-left: Theme.pad;
+                                    padding-right: Theme.pad;
+                                    padding-bottom: it.kind == 1 ? 4px : 0px;
+                                    if it.kind == 0: SectionHeading { text: it.title; }
+                                    if it.kind == 1: TweakCard { it: it; toggle(id) => { root.toggle(id); } }
+                                    if it.kind == 2: Rectangle { height: 104px; }
+                                }
+                            }
+                            MoreHint {
+                                visible-h: list1.visible-height;
+                                viewport-h: list1.content-height;
+                                viewport-y: list1.content-y;
+                                inset: Scrolling.inset;
+                                page-down => { list1.content-y = max(list1.visible-height - list1.content-height, list1.content-y - list1.visible-height * 0.8); }
                             }
                         }
                     }
@@ -2773,55 +3024,67 @@ export component AppWindow inherits Window {
                                 wrap: word-wrap;
                             }
                         }
-                        ListView {
-                            for s in root.sessions: VerticalLayout {
-                                padding-left: Theme.pad;
-                                padding-right: Theme.pad;
-                                padding-top: 4px;
-                                if s.status == 3: Rectangle { height: 100px; }
-                                if s.status != 3: Card {
-                                    hoverable: false;
-                                    min-height: 68px;
-                                    HorizontalLayout {
-                                        padding-left: 18px;
-                                        padding-right: 18px;
-                                        padding-top: 12px;
-                                        padding-bottom: 12px;
-                                        spacing: 16px;
-                                        VerticalLayout {
-                                            alignment: center;
-                                            width: 110px;
-                                            if s.status == 0: Btn { text: L.en ? "Undo" : "تراجع"; icon: "\u{E7A7}"; clicked => { root.undo-session(s.id); } }
-                                            if s.status == 1: Text { text: L.en ? "Undone" : "تم التراجع عنه"; color: Theme.faint; font-size: Theme.fs-caption; horizontal-alignment: Theme.end; }
-                                        }
-                                        VerticalLayout { layout-order: L.en ? -1 : 0;
-                                            horizontal-stretch: 1;
-                                            alignment: center;
-                                            spacing: 2px;
-                                            Text {
-                                                text: s.label;
-                                                color: s.status == 1 ? Theme.muted : Theme.ink;
-                                                font-weight: 500;
-                                                horizontal-alignment: Theme.start;
-                                                wrap: word-wrap;
+                        Rectangle {
+                            vertical-stretch: 1;
+                            list2 := StdListView {
+                                width: 100%;
+                                height: 100%;
+                                for s in root.sessions: VerticalLayout {
+                                    padding-left: Theme.pad;
+                                    padding-right: Theme.pad;
+                                    padding-top: 4px;
+                                    if s.status == 3: Rectangle { height: 100px; }
+                                    if s.status != 3: Card {
+                                        hoverable: false;
+                                        min-height: 68px;
+                                        HorizontalLayout {
+                                            padding-left: 18px;
+                                            padding-right: 18px;
+                                            padding-top: 12px;
+                                            padding-bottom: 12px;
+                                            spacing: 16px;
+                                            VerticalLayout {
+                                                alignment: center;
+                                                width: 110px;
+                                                if s.status == 0: Btn { text: L.en ? "Undo" : "تراجع"; icon: "\u{E7A7}"; clicked => { root.undo-session(s.id); } }
+                                                if s.status == 1: Text { text: L.en ? "Undone" : "تم التراجع عنه"; color: Theme.faint; font-size: Theme.fs-caption; horizontal-alignment: Theme.end; }
                                             }
-                                            Text {
-                                                text: s.count + (L.en ? ", " : "، ") + s.when;
-                                                color: Theme.muted;
-                                                font-size: Theme.fs-caption;
-                                                horizontal-alignment: Theme.start;
+                                            VerticalLayout { layout-order: L.en ? -1 : 0;
+                                                horizontal-stretch: 1;
+                                                alignment: center;
+                                                spacing: 2px;
+                                                Text {
+                                                    text: s.label;
+                                                    color: s.status == 1 ? Theme.muted : Theme.ink;
+                                                    font-weight: 500;
+                                                    horizontal-alignment: Theme.start;
+                                                    wrap: word-wrap;
+                                                }
+                                                Text {
+                                                    text: s.count + (L.en ? ", " : "، ") + s.when;
+                                                    color: Theme.muted;
+                                                    font-size: Theme.fs-caption;
+                                                    horizontal-alignment: Theme.start;
+                                                }
                                             }
-                                        }
-                                        VerticalLayout { layout-order: L.en ? -2 : 0;
-                                            alignment: center;
-                                            GlyphTile {
-                                                glyph: s.status == 0 ? "\u{E73E}" : "\u{E7A7}";
-                                                tone: s.status == 0 ? Theme.success : s.status == 2 ? Theme.accent : Theme.faint;
-                                                wash: s.status == 0 ? Theme.success-wash : s.status == 2 ? Theme.accent-wash : Theme.subtle;
+                                            VerticalLayout { layout-order: L.en ? -2 : 0;
+                                                alignment: center;
+                                                GlyphTile {
+                                                    glyph: s.status == 0 ? "\u{E73E}" : "\u{E7A7}";
+                                                    tone: s.status == 0 ? Theme.success : s.status == 2 ? Theme.accent : Theme.faint;
+                                                    wash: s.status == 0 ? Theme.success-wash : s.status == 2 ? Theme.accent-wash : Theme.subtle;
+                                                }
                                             }
                                         }
                                     }
                                 }
+                            }
+                            MoreHint {
+                                visible-h: list2.visible-height;
+                                viewport-h: list2.content-height;
+                                viewport-y: list2.content-y;
+                                inset: Scrolling.inset;
+                                page-down => { list2.content-y = max(list2.visible-height - list2.content-height, list2.content-y - list2.visible-height * 0.8); }
                             }
                         }
                     }
@@ -2884,18 +3147,30 @@ export component AppWindow inherits Window {
                             height: 1px;
                             Rectangle { x: Theme.pad; width: parent.width - 2 * Theme.pad; background: Theme.card-stroke; }
                         }
-                        ListView {
+                        Rectangle {
                             vertical-stretch: 1;
-                            for p in root.procs: HorizontalLayout {
-                                padding-left: Theme.pad;
-                                padding-right: Theme.pad;
-                                ProcRow {
-                                    horizontal-stretch: 1;
-                                    p: p;
-                                    selected: p.pid == root.selected-pid;
-                                    select(pid) => { root.selected-pid = pid; }
-                                    end(pid, name) => { root.end-process(pid, name); }
+                            list3 := StdListView {
+                                width: 100%;
+                                height: 100%;
+                                vertical-stretch: 1;
+                                for p in root.procs: HorizontalLayout {
+                                    padding-left: Theme.pad;
+                                    padding-right: Theme.pad;
+                                    ProcRow {
+                                        horizontal-stretch: 1;
+                                        p: p;
+                                        selected: p.pid == root.selected-pid;
+                                        select(pid) => { root.selected-pid = pid; }
+                                        end(pid, name) => { root.end-process(pid, name); }
+                                    }
                                 }
+                            }
+                            MoreHint {
+                                visible-h: list3.visible-height;
+                                viewport-h: list3.content-height;
+                                viewport-y: list3.content-y;
+                                inset: Scrolling.inset;
+                                page-down => { list3.content-y = max(list3.visible-height - list3.content-height, list3.content-y - list3.visible-height * 0.8); }
                             }
                         }
                     }
@@ -2909,14 +3184,26 @@ export component AppWindow inherits Window {
                             Icon { text: "\u{E7E8}"; font-size: 40px; color: Theme.faint; }
                             Text { text: L.en ? "No apps start with Windows." : "لا يبدأ أي برنامج مع Windows."; color: Theme.muted; horizontal-alignment: center; }
                         }
-                        ListView {
-                            for it in root.startup-items: VerticalLayout {
-                                padding-left: Theme.pad;
-                                padding-right: Theme.pad;
-                                padding-bottom: it.kind == 1 ? 4px : 0px;
-                                if it.kind == 0: SectionHeading { text: it.name; }
-                                if it.kind == 1: StartupCard { it: it; toggle(id) => { root.toggle-startup(id); } }
-                                if it.kind == 2: Rectangle { height: 104px; }
+                        Rectangle {
+                            vertical-stretch: 1;
+                            list4 := StdListView {
+                                width: 100%;
+                                height: 100%;
+                                for it in root.startup-items: VerticalLayout {
+                                    padding-left: Theme.pad;
+                                    padding-right: Theme.pad;
+                                    padding-bottom: it.kind == 1 ? 4px : 0px;
+                                    if it.kind == 0: SectionHeading { text: it.name; }
+                                    if it.kind == 1: StartupCard { it: it; toggle(id) => { root.toggle-startup(id); } }
+                                    if it.kind == 2: Rectangle { height: 104px; }
+                                }
+                            }
+                            MoreHint {
+                                visible-h: list4.visible-height;
+                                viewport-h: list4.content-height;
+                                viewport-y: list4.content-y;
+                                inset: Scrolling.inset;
+                                page-down => { list4.content-y = max(list4.visible-height - list4.content-height, list4.content-y - list4.visible-height * 0.8); }
                             }
                         }
                     }
@@ -2965,13 +3252,25 @@ export component AppWindow inherits Window {
                                 Icon { text: "\u{E721}"; font-size: 40px; color: Theme.faint; }
                                 Text { text: L.en ? "No services match your search." : "لا توجد خدمات تطابق البحث."; color: Theme.muted; horizontal-alignment: center; }
                             }
-                            if !root.services-loading: ListView {
-                                for it in root.services: VerticalLayout {
-                                    padding-left: Theme.pad;
-                                    padding-right: Theme.pad;
-                                    padding-top: 4px;
-                                    if it.kind == 1: ServiceRow { it: it; pick(id, m) => { root.pick-service(id, m); } }
-                                    if it.kind == 2: Rectangle { height: 100px; }
+                            if !root.services-loading: Rectangle {
+                                vertical-stretch: 1;
+                                list5 := StdListView {
+                                    width: 100%;
+                                    height: 100%;
+                                    for it in root.services: VerticalLayout {
+                                        padding-left: Theme.pad;
+                                        padding-right: Theme.pad;
+                                        padding-top: 4px;
+                                        if it.kind == 1: ServiceRow { it: it; pick(id, m) => { root.pick-service(id, m); } }
+                                        if it.kind == 2: Rectangle { height: 100px; }
+                                    }
+                                }
+                                MoreHint {
+                                    visible-h: list5.visible-height;
+                                    viewport-h: list5.content-height;
+                                    viewport-y: list5.content-y;
+                                    inset: Scrolling.inset;
+                                    page-down => { list5.content-y = max(list5.visible-height - list5.content-height, list5.content-y - list5.visible-height * 0.8); }
                                 }
                             }
                         }
@@ -3020,13 +3319,25 @@ export component AppWindow inherits Window {
                                     horizontal-alignment: center;
                                 }
                             }
-                            if !root.tasks-loading: ListView {
-                                for it in root.tasks: VerticalLayout {
-                                    padding-left: Theme.pad;
-                                    padding-right: Theme.pad;
-                                    padding-top: 4px;
-                                    if it.kind == 1: TaskCard { it: it; toggle(id) => { root.toggle-task(id); } }
-                                    if it.kind == 2: Rectangle { height: 100px; }
+                            if !root.tasks-loading: Rectangle {
+                                vertical-stretch: 1;
+                                list6 := StdListView {
+                                    width: 100%;
+                                    height: 100%;
+                                    for it in root.tasks: VerticalLayout {
+                                        padding-left: Theme.pad;
+                                        padding-right: Theme.pad;
+                                        padding-top: 4px;
+                                        if it.kind == 1: TaskCard { it: it; toggle(id) => { root.toggle-task(id); } }
+                                        if it.kind == 2: Rectangle { height: 100px; }
+                                    }
+                                }
+                                MoreHint {
+                                    visible-h: list6.visible-height;
+                                    viewport-h: list6.content-height;
+                                    viewport-y: list6.content-y;
+                                    inset: Scrolling.inset;
+                                    page-down => { list6.content-y = max(list6.visible-height - list6.content-height, list6.content-y - list6.visible-height * 0.8); }
                                 }
                             }
                         }
@@ -3082,48 +3393,131 @@ export component AppWindow inherits Window {
                                 }
                             }
                         }
-                        ListView {
+                        Rectangle {
                             vertical-stretch: 1;
-                            for it in root.junk: VerticalLayout {
-                                padding-left: Theme.pad;
-                                padding-right: Theme.pad;
-                                padding-bottom: it.kind == 1 ? 4px : 0px;
-                                if it.kind == 0: SectionHeading { text: it.title; }
-                                if it.kind == 1: JunkRow { it: it; toggle(id) => { root.toggle-junk(id); } }
-                                if it.kind == 3: Card {
-                                    hoverable: false;
-                                    min-height: 84px;
-                                    HorizontalLayout {
-                                        padding-left: L.en ? 20px : 18px;
-                                        padding-right: L.en ? 18px : 20px;
-                                        padding-top: 12px;
-                                        padding-bottom: 12px;
-                                        spacing: 10px;
-                                        if root.sxs-busy: VerticalLayout { alignment: center; Spinner { width: 24px; height: 24px; indeterminate: true; } }
-                                        if !root.sxs-busy: VerticalLayout { layout-order: L.en ? -1 : 0;
-                                            alignment: center;
-                                            Btn { kind: 0; text: L.en ? "Clean up" : "نظّف المخزن"; enabled: root.sxs-can-clean; clicked => { root.clean-sxs(); } }
-                                        }
-                                        if !root.sxs-busy: VerticalLayout { layout-order: L.en ? -2 : 0;
-                                            alignment: center;
-                                            Btn { kind: 1; text: L.en ? "Analyze" : "حلّل"; clicked => { root.analyze-sxs(); } }
-                                        }
-                                        VerticalLayout { layout-order: L.en ? -3 : 0;
-                                            horizontal-stretch: 1;
-                                            alignment: center;
-                                            spacing: 2px;
-                                            HorizontalLayout {
-                                                alignment: L.en ? LayoutAlignment.start : LayoutAlignment.end;
-                                                spacing: 8px;
-                                                VerticalLayout { alignment: center; Tag { text: L.en ? "Needs administrator" : "بإذن المسؤول"; tone: Theme.muted; wash: Theme.subtle-strong; } }
-                                                Text { layout-order: L.en ? -1 : 0; text: root.sxs-head; font-size: Theme.fs-card; font-weight: 500; color: Theme.ink; vertical-alignment: center; overflow: elide; }
+                            list7 := StdListView {
+                                width: 100%;
+                                height: 100%;
+                                vertical-stretch: 1;
+                                for it in root.junk: VerticalLayout {
+                                    padding-left: Theme.pad;
+                                    padding-right: Theme.pad;
+                                    padding-bottom: it.kind == 1 ? 4px : 0px;
+                                    if it.kind == 0: SectionHeading { text: it.title; }
+                                    if it.kind == 1: JunkRow { it: it; toggle(id) => { root.toggle-junk(id); } }
+                                    if it.kind == 3: Card {
+                                        hoverable: false;
+                                        min-height: 84px;
+                                        HorizontalLayout {
+                                            padding-left: L.en ? 20px : 18px;
+                                            padding-right: L.en ? 18px : 20px;
+                                            padding-top: 12px;
+                                            padding-bottom: 12px;
+                                            spacing: 10px;
+                                            if root.sxs-busy: VerticalLayout { alignment: center; Spinner { width: 24px; height: 24px; indeterminate: true; } }
+                                            if !root.sxs-busy: VerticalLayout { layout-order: L.en ? -1 : 0;
+                                                alignment: center;
+                                                Btn { kind: 0; text: L.en ? "Clean up" : "نظّف المخزن"; enabled: root.sxs-can-clean; clicked => { root.clean-sxs(); } }
                                             }
-                                            Text { text: root.sxs-detail; color: Theme.muted; font-size: 12.5px; horizontal-alignment: Theme.start; wrap: word-wrap; }
+                                            if !root.sxs-busy: VerticalLayout { layout-order: L.en ? -2 : 0;
+                                                alignment: center;
+                                                Btn { kind: 1; text: L.en ? "Analyze" : "حلّل"; clicked => { root.analyze-sxs(); } }
+                                            }
+                                            VerticalLayout { layout-order: L.en ? -3 : 0;
+                                                horizontal-stretch: 1;
+                                                alignment: center;
+                                                spacing: 2px;
+                                                HorizontalLayout {
+                                                    alignment: L.en ? LayoutAlignment.start : LayoutAlignment.end;
+                                                    spacing: 8px;
+                                                    VerticalLayout { alignment: center; Tag { text: L.en ? "Needs administrator" : "بإذن المسؤول"; tone: Theme.muted; wash: Theme.subtle-strong; } }
+                                                    Text { layout-order: L.en ? -1 : 0; text: root.sxs-head; font-size: Theme.fs-card; font-weight: 500; color: Theme.ink; vertical-alignment: center; overflow: elide; }
+                                                }
+                                                Text { text: root.sxs-detail; color: Theme.muted; font-size: 12.5px; horizontal-alignment: Theme.start; wrap: word-wrap; }
+                                            }
+                                            VerticalLayout { layout-order: L.en ? -4 : 0; alignment: center; GlyphTile { glyph: "\u{E7B8}"; } }
                                         }
-                                        VerticalLayout { layout-order: L.en ? -4 : 0; alignment: center; GlyphTile { glyph: "\u{E7B8}"; } }
                                     }
+                                    if it.kind == 4: Card {
+                                        hoverable: false;
+                                        VerticalLayout {
+                                            padding-left: L.en ? 20px : 18px;
+                                            padding-right: L.en ? 18px : 20px;
+                                            padding-top: 14px;
+                                            padding-bottom: 14px;
+                                            spacing: 12px;
+                                            HorizontalLayout {
+                                                spacing: 14px;
+                                                VerticalLayout {
+                                                    alignment: center;
+                                                    Toggle {
+                                                        on: root.maint-on;
+                                                        label: L.en ? "Weekly cleanup" : "تنظيف أسبوعي";
+                                                        toggled => { if !root.maint-busy { root.maint-toggle(); } }
+                                                    }
+                                                }
+                                                VerticalLayout { layout-order: L.en ? -1 : 0;
+                                                    horizontal-stretch: 1;
+                                                    alignment: center;
+                                                    spacing: 2px;
+                                                    Text { text: L.en ? "Weekly cleanup" : "تنظيف أسبوعي"; font-size: Theme.fs-card; font-weight: 500; color: Theme.ink; horizontal-alignment: Theme.start; }
+                                                    Text {
+                                                        text: L.en
+                                                            ? "Once a week, while the PC is idle, deletes temporary files, thumbnails, and shader and browser caches. Never the Recycle Bin or memory dumps."
+                                                            : "مرة كل أسبوع، والجهاز غير مستخدم، يحذف الملفات المؤقتة والصور المصغّرة وذاكرات التظليل والمتصفحات. لا يلمس سلة المحذوفات ولا ملفات تفريغ الذاكرة.";
+                                                        color: Theme.muted;
+                                                        font-size: 12.5px;
+                                                        horizontal-alignment: Theme.start;
+                                                        wrap: word-wrap;
+                                                    }
+                                                    Text { text: root.maint-status; color: root.maint-on ? Theme.success : Theme.faint; font-size: Theme.fs-caption; horizontal-alignment: Theme.start; wrap: word-wrap; }
+                                                }
+                                                VerticalLayout { layout-order: L.en ? -2 : 0; alignment: center; GlyphTile { glyph: "\u{E787}"; } }
+                                            }
+                                            if root.maint-on: Rectangle { height: 1px; background: Theme.control-stroke; }
+                                            if root.maint-on: HorizontalLayout {
+                                                spacing: 14px;
+                                                VerticalLayout {
+                                                    alignment: center;
+                                                    Toggle {
+                                                        on: root.maint-system;
+                                                        label: L.en ? "Windows files too" : "ملفات Windows أيضًا";
+                                                        toggled => { if !root.maint-busy { root.maint-system-toggle(); } }
+                                                    }
+                                                }
+                                                VerticalLayout { layout-order: L.en ? -1 : 0;
+                                                    horizontal-stretch: 1;
+                                                    alignment: center;
+                                                    spacing: 2px;
+                                                    HorizontalLayout {
+                                                        alignment: L.en ? LayoutAlignment.start : LayoutAlignment.end;
+                                                        spacing: 8px;
+                                                        VerticalLayout { alignment: center; Tag { text: L.en ? "Needs administrator" : "بإذن المسؤول"; tone: Theme.muted; wash: Theme.subtle-strong; } }
+                                                        Text { layout-order: L.en ? -1 : 0; text: L.en ? "Windows files too" : "ملفات Windows أيضًا"; font-weight: 500; color: Theme.ink; vertical-alignment: center; }
+                                                    }
+                                                    Text {
+                                                        text: L.en
+                                                            ? "Windows' temporary files and error reports, in a second task that runs as System. Windows asks for administrator permission when you turn it on or off."
+                                                            : "ملفات Windows المؤقتة وتقارير الأخطاء، بمهمة ثانية تعمل باسم النظام. يطلب Windows إذن المسؤول عند تشغيلها أو إيقافها.";
+                                                        color: Theme.muted;
+                                                        font-size: 12.5px;
+                                                        horizontal-alignment: Theme.start;
+                                                        wrap: word-wrap;
+                                                    }
+                                                }
+                                                Rectangle { layout-order: L.en ? -2 : 0; width: 40px; }
+                                            }
+                                        }
+                                    }
+                                    if it.kind == 2: Rectangle { height: 104px; }
                                 }
-                                if it.kind == 2: Rectangle { height: 104px; }
+                            }
+                            MoreHint {
+                                visible-h: list7.visible-height;
+                                viewport-h: list7.content-height;
+                                viewport-y: list7.content-y;
+                                inset: Scrolling.inset;
+                                page-down => { list7.content-y = max(list7.visible-height - list7.content-height, list7.content-y - list7.visible-height * 0.8); }
                             }
                         }
                     }
@@ -3217,19 +3611,31 @@ export component AppWindow inherits Window {
                             padding-bottom: 6px;
                             Text { text: root.list-summary; color: Theme.muted; font-size: Theme.fs-caption; horizontal-alignment: Theme.start; wrap: word-wrap; }
                         }
-                        if root.disk-state == 2: ListView {
+                        if root.disk-state == 2: Rectangle {
                             vertical-stretch: 1;
-                            for it in root.disk-items: VerticalLayout {
-                                padding-left: Theme.pad;
-                                padding-right: Theme.pad;
-                                padding-top: 4px;
-                                if it.kind != 4: DiskRow {
-                                    it: it;
-                                    open(k) => { root.disk-open(k); }
-                                    show(k) => { root.disk-show(k); }
-                                    delete(k) => { root.disk-delete(k); }
+                            list8 := StdListView {
+                                width: 100%;
+                                height: 100%;
+                                vertical-stretch: 1;
+                                for it in root.disk-items: VerticalLayout {
+                                    padding-left: Theme.pad;
+                                    padding-right: Theme.pad;
+                                    padding-top: 4px;
+                                    if it.kind != 4: DiskRow {
+                                        it: it;
+                                        open(k) => { root.disk-open(k); }
+                                        show(k) => { root.disk-show(k); }
+                                        delete(k) => { root.disk-delete(k); }
+                                    }
+                                    if it.kind == 4: Rectangle { height: 100px; }
                                 }
-                                if it.kind == 4: Rectangle { height: 100px; }
+                            }
+                            MoreHint {
+                                visible-h: list8.visible-height;
+                                viewport-h: list8.content-height;
+                                viewport-y: list8.content-y;
+                                inset: Scrolling.inset;
+                                page-down => { list8.content-y = max(list8.visible-height - list8.content-height, list8.content-y - list8.visible-height * 0.8); }
                             }
                         }
                     }
@@ -3311,25 +3717,37 @@ export component AppWindow inherits Window {
                             Icon { text: "\u{E73E}"; font-size: 40px; color: Theme.success; }
                             Text { text: L.en ? "No duplicates. Every file here is unique." : "كل ملف هنا نسخة وحيدة."; color: Theme.muted; horizontal-alignment: center; }
                         }
-                        if root.dup-state == 2 && root.dups.length > 0: ListView {
+                        if root.dup-state == 2 && root.dups.length > 0: Rectangle {
                             vertical-stretch: 1;
-                            for it in root.dups: VerticalLayout {
-                                padding-left: Theme.pad;
-                                padding-right: Theme.pad;
-                                padding-top: it.kind == 0 ? 14px : 4px;
-                                if it.kind == 0: HorizontalLayout { padding-left: L.en ? 4px : 0px;
-                                    padding-right: L.en ? 0px : 4px;
-                                    padding-bottom: 2px;
-                                    spacing: 10px;
-                                    Text { wrap: word-wrap; text: it.detail; color: Theme.muted; font-size: Theme.fs-caption; vertical-alignment: center; horizontal-alignment: Theme.end; horizontal-stretch: 1; }
-                                    Text { layout-order: L.en ? -1 : 0; text: it.title; font-weight: 600; color: Theme.ink; vertical-alignment: center; overflow: elide; }
+                            list9 := StdListView {
+                                width: 100%;
+                                height: 100%;
+                                vertical-stretch: 1;
+                                for it in root.dups: VerticalLayout {
+                                    padding-left: Theme.pad;
+                                    padding-right: Theme.pad;
+                                    padding-top: it.kind == 0 ? 14px : 4px;
+                                    if it.kind == 0: HorizontalLayout { padding-left: L.en ? 4px : 0px;
+                                        padding-right: L.en ? 0px : 4px;
+                                        padding-bottom: 2px;
+                                        spacing: 10px;
+                                        Text { wrap: word-wrap; text: it.detail; color: Theme.muted; font-size: Theme.fs-caption; vertical-alignment: center; horizontal-alignment: Theme.end; horizontal-stretch: 1; }
+                                        Text { layout-order: L.en ? -1 : 0; text: it.title; font-weight: 600; color: Theme.ink; vertical-alignment: center; overflow: elide; }
+                                    }
+                                    if it.kind == 1: DupRow {
+                                        it: it;
+                                        keep(k) => { root.keep-copy(k); }
+                                        show(k) => { root.dup-show(k); }
+                                    }
+                                    if it.kind == 2: Rectangle { height: 100px; }
                                 }
-                                if it.kind == 1: DupRow {
-                                    it: it;
-                                    keep(k) => { root.keep-copy(k); }
-                                    show(k) => { root.dup-show(k); }
-                                }
-                                if it.kind == 2: Rectangle { height: 100px; }
+                            }
+                            MoreHint {
+                                visible-h: list9.visible-height;
+                                viewport-h: list9.content-height;
+                                viewport-y: list9.content-y;
+                                inset: Scrolling.inset;
+                                page-down => { list9.content-y = max(list9.visible-height - list9.content-height, list9.content-y - list9.visible-height * 0.8); }
                             }
                         }
                     }
@@ -3406,18 +3824,30 @@ export component AppWindow inherits Window {
                                 Icon { text: "\u{E721}"; font-size: 40px; color: Theme.faint; }
                                 Text { text: L.en ? "Nothing matches your search." : "لا شيء يطابق البحث."; color: Theme.muted; horizontal-alignment: center; }
                             }
-                            if !root.apps-loading: ListView {
-                                for it in root.apps: VerticalLayout {
-                                    padding-left: Theme.pad;
-                                    padding-right: Theme.pad;
-                                    padding-top: 4px;
-                                    if it.kind == 1 || it.kind == 2: AppRow {
-                                        it: it;
-                                        remove(a) => {
-                                            if a.kind == 1 { root.uninstall-app(a.id); } else { root.remove-store-app(a.id); }
+                            if !root.apps-loading: Rectangle {
+                                vertical-stretch: 1;
+                                list10 := StdListView {
+                                    width: 100%;
+                                    height: 100%;
+                                    for it in root.apps: VerticalLayout {
+                                        padding-left: Theme.pad;
+                                        padding-right: Theme.pad;
+                                        padding-top: 4px;
+                                        if it.kind == 1 || it.kind == 2: AppRow {
+                                            it: it;
+                                            remove(a) => {
+                                                if a.kind == 1 { root.uninstall-app(a.id); } else { root.remove-store-app(a.id); }
+                                            }
                                         }
+                                        if it.kind == 3: Rectangle { height: 100px; }
                                     }
-                                    if it.kind == 3: Rectangle { height: 100px; }
+                                }
+                                MoreHint {
+                                    visible-h: list10.visible-height;
+                                    viewport-h: list10.content-height;
+                                    viewport-y: list10.content-y;
+                                    inset: Scrolling.inset;
+                                    page-down => { list10.content-y = max(list10.visible-height - list10.content-height, list10.content-y - list10.visible-height * 0.8); }
                                 }
                             }
                         }
@@ -3466,20 +3896,32 @@ export component AppWindow inherits Window {
                                     horizontal-alignment: center;
                                 }
                             }
-                            if !root.menus-loading: ListView {
-                                for it in root.menus: VerticalLayout {
-                                    padding-left: Theme.pad;
-                                    padding-right: Theme.pad;
-                                    padding-top: it.kind == 0 ? 14px : 4px;
-                                    if it.kind == 0: HorizontalLayout { padding-left: L.en ? 4px : 0px;
-                                        padding-right: L.en ? 0px : 4px;
-                                        padding-bottom: 2px;
-                                        spacing: 10px;
-                                        Text { wrap: word-wrap; text: it.detail; color: Theme.muted; font-size: Theme.fs-caption; vertical-alignment: center; horizontal-alignment: Theme.end; horizontal-stretch: 1; }
-                                        Text { layout-order: L.en ? -1 : 0; text: it.title; font-weight: 600; color: Theme.ink; vertical-alignment: center; overflow: elide; }
+                            if !root.menus-loading: Rectangle {
+                                vertical-stretch: 1;
+                                list11 := StdListView {
+                                    width: 100%;
+                                    height: 100%;
+                                    for it in root.menus: VerticalLayout {
+                                        padding-left: Theme.pad;
+                                        padding-right: Theme.pad;
+                                        padding-top: it.kind == 0 ? 14px : 4px;
+                                        if it.kind == 0: HorizontalLayout { padding-left: L.en ? 4px : 0px;
+                                            padding-right: L.en ? 0px : 4px;
+                                            padding-bottom: 2px;
+                                            spacing: 10px;
+                                            Text { wrap: word-wrap; text: it.detail; color: Theme.muted; font-size: Theme.fs-caption; vertical-alignment: center; horizontal-alignment: Theme.end; horizontal-stretch: 1; }
+                                            Text { layout-order: L.en ? -1 : 0; text: it.title; font-weight: 600; color: Theme.ink; vertical-alignment: center; overflow: elide; }
+                                        }
+                                        if it.kind == 1: MenuCard { it: it; toggle(id) => { root.toggle-menu(id); } }
+                                        if it.kind == 2: Rectangle { height: 100px; }
                                     }
-                                    if it.kind == 1: MenuCard { it: it; toggle(id) => { root.toggle-menu(id); } }
-                                    if it.kind == 2: Rectangle { height: 100px; }
+                                }
+                                MoreHint {
+                                    visible-h: list11.visible-height;
+                                    viewport-h: list11.content-height;
+                                    viewport-y: list11.content-y;
+                                    inset: Scrolling.inset;
+                                    page-down => { list11.content-y = max(list11.visible-height - list11.content-height, list11.content-y - list11.visible-height * 0.8); }
                                 }
                             }
                         }
@@ -3555,20 +3997,32 @@ export component AppWindow inherits Window {
                                     horizontal-alignment: center;
                                 }
                             }
-                            if !root.custom-loading: ListView {
-                                for it in root.custom-items: VerticalLayout {
-                                    padding-left: Theme.pad;
-                                    padding-right: Theme.pad;
-                                    padding-top: it.kind == 0 ? 14px : 4px;
-                                    if it.kind == 0: HorizontalLayout { padding-left: L.en ? 4px : 0px;
-                                        padding-right: L.en ? 0px : 4px;
-                                        padding-bottom: 2px;
-                                        spacing: 10px;
-                                        Text { wrap: word-wrap; text: it.detail; color: Theme.muted; font-size: Theme.fs-caption; vertical-alignment: center; horizontal-alignment: Theme.end; horizontal-stretch: 1; }
-                                        Text { layout-order: L.en ? -1 : 0; text: it.title; font-weight: 600; color: Theme.ink; vertical-alignment: center; overflow: elide; }
+                            if !root.custom-loading: Rectangle {
+                                vertical-stretch: 1;
+                                list12 := StdListView {
+                                    width: 100%;
+                                    height: 100%;
+                                    for it in root.custom-items: VerticalLayout {
+                                        padding-left: Theme.pad;
+                                        padding-right: Theme.pad;
+                                        padding-top: it.kind == 0 ? 14px : 4px;
+                                        if it.kind == 0: HorizontalLayout { padding-left: L.en ? 4px : 0px;
+                                            padding-right: L.en ? 0px : 4px;
+                                            padding-bottom: 2px;
+                                            spacing: 10px;
+                                            Text { wrap: word-wrap; text: it.detail; color: Theme.muted; font-size: Theme.fs-caption; vertical-alignment: center; horizontal-alignment: Theme.end; horizontal-stretch: 1; }
+                                            Text { layout-order: L.en ? -1 : 0; text: it.title; font-weight: 600; color: Theme.ink; vertical-alignment: center; overflow: elide; }
+                                        }
+                                        if it.kind == 1: MenuCard { it: it; toggle(id) => { root.toggle-custom(id); } }
+                                        if it.kind == 2: Rectangle { height: 100px; }
                                     }
-                                    if it.kind == 1: MenuCard { it: it; toggle(id) => { root.toggle-custom(id); } }
-                                    if it.kind == 2: Rectangle { height: 100px; }
+                                }
+                                MoreHint {
+                                    visible-h: list12.visible-height;
+                                    viewport-h: list12.content-height;
+                                    viewport-y: list12.content-y;
+                                    inset: Scrolling.inset;
+                                    page-down => { list12.content-y = max(list12.visible-height - list12.content-height, list12.content-y - list12.visible-height * 0.8); }
                                 }
                             }
                         }
@@ -3644,56 +4098,92 @@ export component AppWindow inherits Window {
                                     horizontal-alignment: center;
                                 }
                             }
-                            if !root.net-loading && root.net-tab == 0: ListView {
-                                for it in root.net-items: VerticalLayout {
-                                    padding-left: Theme.pad;
-                                    padding-right: Theme.pad;
-                                    padding-top: it.kind == 0 ? 14px : 6px;
-                                    if it.kind == 0: HorizontalLayout { padding-left: L.en ? 4px : 0px;
-                                        padding-right: L.en ? 0px : 4px;
-                                        padding-bottom: 2px;
-                                        spacing: 10px;
-                                        Text { text: it.sub; color: Theme.muted; font-size: Theme.fs-caption; vertical-alignment: center; horizontal-alignment: Theme.end; horizontal-stretch: 1; overflow: elide; }
-                                        Text { layout-order: L.en ? -1 : 0; text: it.title; font-weight: 600; color: Theme.ink; vertical-alignment: center; }
+                            if !root.net-loading && root.net-tab == 0: Rectangle {
+                                vertical-stretch: 1;
+                                list13 := StdListView {
+                                    width: 100%;
+                                    height: 100%;
+                                    for it in root.net-items: VerticalLayout {
+                                        padding-left: Theme.pad;
+                                        padding-right: Theme.pad;
+                                        padding-top: it.kind == 0 ? 14px : 6px;
+                                        if it.kind == 0: HorizontalLayout { padding-left: L.en ? 4px : 0px;
+                                            padding-right: L.en ? 0px : 4px;
+                                            padding-bottom: 2px;
+                                            spacing: 10px;
+                                            Text { text: it.sub; color: Theme.muted; font-size: Theme.fs-caption; vertical-alignment: center; horizontal-alignment: Theme.end; horizontal-stretch: 1; overflow: elide; }
+                                            Text { layout-order: L.en ? -1 : 0; text: it.title; font-weight: 600; color: Theme.ink; vertical-alignment: center; }
+                                        }
+                                        if it.kind == 1: AdapterCard { it: it; pick(id, p) => { root.pick-dns(id, p); } }
+                                        if it.kind == 2: Rectangle { height: 100px; }
                                     }
-                                    if it.kind == 1: AdapterCard { it: it; pick(id, p) => { root.pick-dns(id, p); } }
-                                    if it.kind == 2: Rectangle { height: 100px; }
+                                }
+                                MoreHint {
+                                    visible-h: list13.visible-height;
+                                    viewport-h: list13.content-height;
+                                    viewport-y: list13.content-y;
+                                    inset: Scrolling.inset;
+                                    page-down => { list13.content-y = max(list13.visible-height - list13.content-height, list13.content-y - list13.visible-height * 0.8); }
                                 }
                             }
-                            if !root.net-loading && (root.net-tab == 1 || root.net-tab == 2): ListView {
-                                for it in root.net-list: VerticalLayout {
-                                    padding-left: Theme.pad;
-                                    padding-right: Theme.pad;
-                                    padding-top: it.kind == 0 ? 14px : 4px;
-                                    if it.kind == 0: HorizontalLayout { padding-left: L.en ? 4px : 0px;
-                                        padding-right: L.en ? 0px : 4px;
-                                        padding-bottom: 2px;
-                                        spacing: 10px;
-                                        Text { wrap: word-wrap; text: it.detail; color: Theme.muted; font-size: Theme.fs-caption; vertical-alignment: center; horizontal-alignment: Theme.end; horizontal-stretch: 1; }
-                                        Text { layout-order: L.en ? -1 : 0; text: it.title; font-weight: 600; color: Theme.ink; vertical-alignment: center; overflow: elide; }
+                            if !root.net-loading && (root.net-tab == 1 || root.net-tab == 2): Rectangle {
+                                vertical-stretch: 1;
+                                list14 := StdListView {
+                                    width: 100%;
+                                    height: 100%;
+                                    for it in root.net-list: VerticalLayout {
+                                        padding-left: Theme.pad;
+                                        padding-right: Theme.pad;
+                                        padding-top: it.kind == 0 ? 14px : 4px;
+                                        if it.kind == 0: HorizontalLayout { padding-left: L.en ? 4px : 0px;
+                                            padding-right: L.en ? 0px : 4px;
+                                            padding-bottom: 2px;
+                                            spacing: 10px;
+                                            Text { wrap: word-wrap; text: it.detail; color: Theme.muted; font-size: Theme.fs-caption; vertical-alignment: center; horizontal-alignment: Theme.end; horizontal-stretch: 1; }
+                                            Text { layout-order: L.en ? -1 : 0; text: it.title; font-weight: 600; color: Theme.ink; vertical-alignment: center; overflow: elide; }
+                                        }
+                                        if it.kind == 1: MenuCard {
+                                            it: it;
+                                            toggle(id) => { root.toggle-net(id); }
+                                            act(id) => { root.net-action(id); }
+                                        }
+                                        if it.kind == 2: Rectangle { height: 100px; }
                                     }
-                                    if it.kind == 1: MenuCard {
-                                        it: it;
-                                        toggle(id) => { root.toggle-net(id); }
-                                        act(id) => { root.net-action(id); }
-                                    }
-                                    if it.kind == 2: Rectangle { height: 100px; }
+                                }
+                                MoreHint {
+                                    visible-h: list14.visible-height;
+                                    viewport-h: list14.content-height;
+                                    viewport-y: list14.content-y;
+                                    inset: Scrolling.inset;
+                                    page-down => { list14.content-y = max(list14.visible-height - list14.content-height, list14.content-y - list14.visible-height * 0.8); }
                                 }
                             }
-                            if !root.net-loading && root.net-tab == 3: ListView {
-                                for it in root.conns: VerticalLayout {
-                                    padding-left: Theme.pad;
-                                    padding-right: Theme.pad;
-                                    padding-top: it.kind == 0 ? 14px : 4px;
-                                    if it.kind == 0: HorizontalLayout { padding-left: L.en ? 4px : 0px;
-                                        padding-right: L.en ? 0px : 4px;
-                                        padding-bottom: 2px;
-                                        spacing: 10px;
-                                        Text { text: it.tag; color: Theme.muted; font-size: Theme.fs-caption; vertical-alignment: center; horizontal-alignment: Theme.end; horizontal-stretch: 1; }
-                                        Text { layout-order: L.en ? -1 : 0; text: it.title; font-weight: 600; color: Theme.ink; vertical-alignment: center; }
+                            if !root.net-loading && root.net-tab == 3: Rectangle {
+                                vertical-stretch: 1;
+                                list15 := StdListView {
+                                    width: 100%;
+                                    height: 100%;
+                                    for it in root.conns: VerticalLayout {
+                                        padding-left: Theme.pad;
+                                        padding-right: Theme.pad;
+                                        padding-top: it.kind == 0 ? 14px : 4px;
+                                        if it.kind == 0: HorizontalLayout { padding-left: L.en ? 4px : 0px;
+                                            padding-right: L.en ? 0px : 4px;
+                                            padding-bottom: 2px;
+                                            spacing: 10px;
+                                            Text { text: it.tag; color: Theme.muted; font-size: Theme.fs-caption; vertical-alignment: center; horizontal-alignment: Theme.end; horizontal-stretch: 1; }
+                                            Text { layout-order: L.en ? -1 : 0; text: it.title; font-weight: 600; color: Theme.ink; vertical-alignment: center; }
+                                        }
+                                        if it.kind == 1: ConnRow { it: it; }
+                                        if it.kind == 2: Rectangle { height: 100px; }
                                     }
-                                    if it.kind == 1: ConnRow { it: it; }
-                                    if it.kind == 2: Rectangle { height: 100px; }
+                                }
+                                MoreHint {
+                                    visible-h: list15.visible-height;
+                                    viewport-h: list15.content-height;
+                                    viewport-y: list15.content-y;
+                                    inset: Scrolling.inset;
+                                    page-down => { list15.content-y = max(list15.visible-height - list15.content-height, list15.content-y - list15.visible-height * 0.8); }
                                 }
                             }
                         }
@@ -3783,25 +4273,37 @@ export component AppWindow inherits Window {
                                     horizontal-alignment: center;
                                 }
                             }
-                            if !root.prot-loading && !root.prot-scanning: ListView {
-                                for it in root.prot-list: VerticalLayout {
-                                    padding-left: Theme.pad;
-                                    padding-right: Theme.pad;
-                                    padding-top: it.kind == 0 ? 14px : it.kind == 3 ? 2px : 4px;
-                                    if it.kind == 0: HorizontalLayout { padding-left: L.en ? 4px : 0px;
-                                        padding-right: L.en ? 0px : 4px;
-                                        padding-bottom: 2px;
-                                        spacing: 10px;
-                                        Text { wrap: word-wrap; text: it.detail; color: Theme.muted; font-size: Theme.fs-caption; vertical-alignment: center; horizontal-alignment: Theme.end; horizontal-stretch: 1; }
-                                        Text { layout-order: L.en ? -1 : 0; text: it.title; font-weight: 600; color: Theme.ink; vertical-alignment: center; overflow: elide; }
+                            if !root.prot-loading && !root.prot-scanning: Rectangle {
+                                vertical-stretch: 1;
+                                list16 := StdListView {
+                                    width: 100%;
+                                    height: 100%;
+                                    for it in root.prot-list: VerticalLayout {
+                                        padding-left: Theme.pad;
+                                        padding-right: Theme.pad;
+                                        padding-top: it.kind == 0 ? 14px : it.kind == 3 ? 2px : 4px;
+                                        if it.kind == 0: HorizontalLayout { padding-left: L.en ? 4px : 0px;
+                                            padding-right: L.en ? 0px : 4px;
+                                            padding-bottom: 2px;
+                                            spacing: 10px;
+                                            Text { wrap: word-wrap; text: it.detail; color: Theme.muted; font-size: Theme.fs-caption; vertical-alignment: center; horizontal-alignment: Theme.end; horizontal-stretch: 1; }
+                                            Text { layout-order: L.en ? -1 : 0; text: it.title; font-weight: 600; color: Theme.ink; vertical-alignment: center; overflow: elide; }
+                                        }
+                                        if it.kind == 1: MenuCard {
+                                            it: it;
+                                            toggle(id) => { root.toggle-prot(id); }
+                                            act(id) => { root.prot-action(id); }
+                                        }
+                                        if it.kind == 3: EntryRow { it: it; }
+                                        if it.kind == 2: Rectangle { height: 100px; }
                                     }
-                                    if it.kind == 1: MenuCard {
-                                        it: it;
-                                        toggle(id) => { root.toggle-prot(id); }
-                                        act(id) => { root.prot-action(id); }
-                                    }
-                                    if it.kind == 3: EntryRow { it: it; }
-                                    if it.kind == 2: Rectangle { height: 100px; }
+                                }
+                                MoreHint {
+                                    visible-h: list16.visible-height;
+                                    viewport-h: list16.content-height;
+                                    viewport-y: list16.content-y;
+                                    inset: Scrolling.inset;
+                                    page-down => { list16.content-y = max(list16.visible-height - list16.content-height, list16.content-y - list16.visible-height * 0.8); }
                                 }
                             }
                         }
@@ -3910,6 +4412,201 @@ export component AppWindow inherits Window {
                                     run(k) => { root.run-repair(k); }
                                     extra(k) => { root.repair-extra(k); }
                                 }
+                            }
+                        }
+                    }
+
+                    // ---- security check
+                    if root.view == 19: ScrollView {
+                        vertical-stretch: 1;
+                        VerticalLayout {
+                            padding-left: Theme.pad;
+                            padding-right: Theme.pad;
+                            padding-top: 4px;
+                            padding-bottom: 40px;
+                            spacing: 8px;
+                            alignment: start;
+
+                            Card {
+                                hoverable: false;
+                                HorizontalLayout {
+                                    padding-top: 18px;
+                                    padding-bottom: 18px;
+                                    padding-left: L.en ? 20px : 16px;
+                                    padding-right: L.en ? 16px : 20px;
+                                    spacing: 16px;
+                                    VerticalLayout {
+                                        alignment: center;
+                                        spacing: 6px;
+                                        if root.check-fixable > 0: Btn {
+                                            kind: 0;
+                                            text: L.en ? "Fix " + root.check-fixable : "أصلح " + root.check-fixable;
+                                            icon: "\u{EA18}";
+                                            enabled: !root.check-probing;
+                                            clicked => { root.check-fix-all(); }
+                                        }
+                                        Btn {
+                                            kind: root.check-fixable > 0 ? 2 : 1;
+                                            text: root.check-probing ? (L.en ? "Checking…" : "جارٍ الفحص…") : (L.en ? "Check again" : "افحص من جديد");
+                                            icon: "\u{E72C}";
+                                            enabled: !root.check-probing;
+                                            clicked => { root.check-refresh(); }
+                                        }
+                                    }
+                                    VerticalLayout { layout-order: L.en ? -1 : 0;
+                                        horizontal-stretch: 1;
+                                        alignment: center;
+                                        spacing: 4px;
+                                        Text { text: root.check-head; color: Theme.ink; font-size: Theme.fs-subtitle; font-weight: 600; horizontal-alignment: Theme.start; wrap: word-wrap; }
+                                        Text { text: root.check-sub; color: Theme.muted; font-size: Theme.fs-caption; horizontal-alignment: Theme.start; wrap: word-wrap; }
+                                    }
+                                    VerticalLayout { layout-order: L.en ? -2 : 0;
+                                        alignment: center;
+                                        GlyphTile {
+                                            width: 52px;
+                                            height: 52px;
+                                            glyph-size: 24px;
+                                            glyph: root.check-tone == 3 ? "\u{EA39}" : root.check-tone == 2 ? "\u{E7BA}" : root.check-tone == 1 ? "\u{E73E}" : "\u{EA18}";
+                                            tone: root.check-tone == 1 ? Theme.success : root.check-tone == 2 ? Theme.staged : root.check-tone == 3 ? Theme.danger : Theme.accent;
+                                            wash: root.check-tone == 1 ? Theme.success-wash : root.check-tone == 2 ? Theme.staged-wash : root.check-tone == 3 ? Theme.danger-wash : Theme.accent-wash;
+                                        }
+                                    }
+                                }
+                            }
+
+                            for it in root.check-items: VerticalLayout {
+                                spacing: 8px;
+                                if it.heading != "": SectionHeading { text: it.heading; }
+                                CheckRow {
+                                    it: it;
+                                    fix(k) => { root.check-fix(k); }
+                                }
+                            }
+                        }
+                    }
+
+                    // ---- game and work modes
+                    if root.view == 20: ScrollView {
+                        vertical-stretch: 1;
+                        VerticalLayout {
+                            padding-left: Theme.pad;
+                            padding-right: Theme.pad;
+                            padding-top: 4px;
+                            padding-bottom: 110px;
+                            spacing: 12px;
+                            alignment: start;
+                            for c in root.mode-cards: Card {
+                                hoverable: false;
+                                border-color: c.on ? Theme.success.with-alpha(0.6) : Theme.card-stroke;
+                                VerticalLayout {
+                                    padding-top: 16px;
+                                    padding-bottom: 16px;
+                                    padding-left: L.en ? 20px : 16px;
+                                    padding-right: L.en ? 16px : 20px;
+                                    spacing: 12px;
+                                    HorizontalLayout {
+                                        spacing: 14px;
+                                        VerticalLayout {
+                                            alignment: center;
+                                            Btn {
+                                                kind: c.on ? 1 : 0;
+                                                text: c.action;
+                                                icon: c.admin ? "\u{EA18}" : "";
+                                                enabled: c.can-toggle;
+                                                clicked => { root.mode-toggle(c.kind); }
+                                            }
+                                        }
+                                        VerticalLayout { layout-order: L.en ? -1 : 0;
+                                            horizontal-stretch: 1;
+                                            alignment: center;
+                                            spacing: 2px;
+                                            Text { text: c.title; color: Theme.ink; font-size: Theme.fs-card; font-weight: 600; horizontal-alignment: Theme.start; }
+                                            Text { text: c.desc; color: Theme.muted; font-size: Theme.fs-caption; horizontal-alignment: Theme.start; wrap: word-wrap; }
+                                            Text { text: c.status; color: c.on ? Theme.success : Theme.faint; font-size: Theme.fs-caption; font-weight: c.on ? 600 : 400; horizontal-alignment: Theme.start; }
+                                        }
+                                        VerticalLayout { layout-order: L.en ? -2 : 0;
+                                            alignment: center;
+                                            GlyphTile {
+                                                width: 44px;
+                                                height: 44px;
+                                                glyph-size: 20px;
+                                                glyph: c.glyph;
+                                                tone: c.on ? Theme.success : Theme.accent;
+                                                wash: c.on ? Theme.success-wash : Theme.accent-wash;
+                                            }
+                                        }
+                                    }
+                                    Rectangle { height: 1px; background: Theme.control-stroke; }
+                                    Text { text: L.en ? "Power plan" : "خطة الطاقة"; color: Theme.ink; font-weight: 600; font-size: Theme.fs-caption; horizontal-alignment: Theme.start; }
+                                    HorizontalLayout {
+                                        spacing: 6px;
+                                        alignment: L.en ? start : end;
+                                        for p[i] in c.plans: Chip {
+                                            layout-order: L.en ? 0 : -i;
+                                            text: p.label;
+                                            selected: p.selected;
+                                            clicked => { if c.enabled { root.mode-plan(c.kind, p.id); } }
+                                        }
+                                    }
+                                    HorizontalLayout {
+                                        spacing: 14px;
+                                        VerticalLayout {
+                                            alignment: center;
+                                            Btn {
+                                                kind: 2;
+                                                text: c.picking ? (L.en ? "Done" : "تم") : (L.en ? "Choose services" : "اختر الخدمات");
+                                                icon: c.picking ? "\u{E73E}" : "\u{E912}";
+                                                enabled: c.enabled;
+                                                clicked => { root.mode-pick-open(c.picking ? -1 : c.kind); }
+                                            }
+                                        }
+                                        VerticalLayout { layout-order: L.en ? -1 : 0;
+                                            horizontal-stretch: 1;
+                                            alignment: center;
+                                            spacing: 2px;
+                                            Text { text: L.en ? "Services to stop" : "الخدمات التي تتوقف"; color: Theme.ink; font-weight: 600; font-size: Theme.fs-caption; horizontal-alignment: Theme.start; }
+                                            Text { text: c.services; color: Theme.muted; font-size: Theme.fs-caption; horizontal-alignment: Theme.start; wrap: word-wrap; }
+                                        }
+                                    }
+                                    if c.picking && root.pick-loading: HorizontalLayout {
+                                        alignment: center;
+                                        Spinner { width: 20px; height: 20px; indeterminate: true; }
+                                    }
+                                    if c.picking && !root.pick-loading: VerticalLayout {
+                                        spacing: 2px;
+                                        Text {
+                                            text: L.en ? "Running services you can stop. The ones Windows needs are not listed." : "الخدمات التي تعمل الآن ويمكن إيقافها. لا تظهر الخدمات التي يحتاجها Windows.";
+                                            color: Theme.faint;
+                                            font-size: Theme.fs-caption;
+                                            horizontal-alignment: Theme.start;
+                                            wrap: word-wrap;
+                                        }
+                                        for r in root.pick-rows: HorizontalLayout {
+                                            padding-top: 6px;
+                                            padding-bottom: 6px;
+                                            spacing: 14px;
+                                            VerticalLayout {
+                                                alignment: center;
+                                                Toggle { on: r.on; label: r.label; toggled => { root.mode-pick(r.name); } }
+                                            }
+                                            VerticalLayout { layout-order: L.en ? -1 : 0;
+                                                horizontal-stretch: 1;
+                                                alignment: center;
+                                                Text { text: r.label; color: Theme.ink; horizontal-alignment: Theme.start; wrap: word-wrap; }
+                                                Text { text: r.detail; color: Theme.faint; font-size: Theme.fs-caption; horizontal-alignment: Theme.start; }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                            Text {
+                                text: L.en
+                                    ? "Turning a mode on is saved in History. Turning it off, or undoing it there, switches the plan back and starts the stopped services again."
+                                    : "تشغيل الوضع يُحفظ في السجل. إيقافه، أو التراجع عنه من هناك، يعيد خطة الطاقة ويشغّل الخدمات التي توقفت.";
+                                color: Theme.faint;
+                                font-size: Theme.fs-caption;
+                                horizontal-alignment: Theme.start;
+                                wrap: word-wrap;
                             }
                         }
                     }
@@ -4110,13 +4807,25 @@ export component AppWindow inherits Window {
                                 Icon { text: "\u{E73E}"; font-size: 40px; color: Theme.success; }
                                 Text { text: L.en ? "No errors or warnings here in the last 7 days." : "لا أخطاء ولا تحذيرات هنا في آخر 7 أيام."; color: Theme.muted; horizontal-alignment: center; }
                             }
-                            if !root.events-loading: ListView {
-                                for it in root.events: VerticalLayout {
-                                    padding-left: Theme.pad;
-                                    padding-right: Theme.pad;
-                                    padding-top: 4px;
-                                    if it.kind == 1: EventCard { it: it; }
-                                    if it.kind == 2: Rectangle { height: 100px; }
+                            if !root.events-loading: Rectangle {
+                                vertical-stretch: 1;
+                                list17 := StdListView {
+                                    width: 100%;
+                                    height: 100%;
+                                    for it in root.events: VerticalLayout {
+                                        padding-left: Theme.pad;
+                                        padding-right: Theme.pad;
+                                        padding-top: 4px;
+                                        if it.kind == 1: EventCard { it: it; }
+                                        if it.kind == 2: Rectangle { height: 100px; }
+                                    }
+                                }
+                                MoreHint {
+                                    visible-h: list17.visible-height;
+                                    viewport-h: list17.content-height;
+                                    viewport-y: list17.content-y;
+                                    inset: Scrolling.inset;
+                                    page-down => { list17.content-y = max(list17.visible-height - list17.content-height, list17.content-y - list17.visible-height * 0.8); }
                                 }
                             }
                         }
@@ -4175,7 +4884,7 @@ export component AppWindow inherits Window {
                 Rectangle {
                   vertical-stretch: 1;
                   clip: true;
-                  Flickable {
+                  rail-flick := Flickable {
                     content-height: max(self.height, nav-list.preferred-height);
                     nav-list := VerticalLayout {
                         width: parent.width;
@@ -4196,6 +4905,13 @@ export component AppWindow inherits Window {
                             }
                         }
                     }
+                  }
+                  MoreHint {
+                    bg: Theme.canvas;
+                    visible-h: rail-flick.height;
+                    viewport-h: rail-flick.content-height;
+                    viewport-y: rail-flick.content-y;
+                    page-down => { rail-flick.content-y = max(rail-flick.height - rail-flick.content-height, rail-flick.content-y - rail-flick.height * 0.8); }
                   }
                 }
                 // pinned: undo is always one click away

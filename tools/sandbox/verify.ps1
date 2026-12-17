@@ -30,25 +30,8 @@ New-Item -ItemType Directory -Force $in, $out | Out-Null
 Copy-Item $exePath (Join-Path $in "rwm.exe")
 
 if ($UpdateTest) {
-    # A test release one patch above the build: the same exe with a marker appended, and a
-    # manifest signed with the release key (Cert:\CurrentUser\My). Deleted when the run ends.
-    $thumb = "E64D1D20C655252CBA74D990147095567E42EB4F"
-    $cert = Get-Item "Cert:\CurrentUser\My\$thumb"
-    $v = & $exePath version | ForEach-Object { if ($_ -match '(\d+)\.(\d+)\.(\d+)$') { "$($Matches[1]).$($Matches[2]).$([int]$Matches[3] + 1)" } }
-    if (-not $v) { throw "cannot read the build's version" }
-    $rel = Join-Path $in "update-test"
-    New-Item -ItemType Directory -Force $rel | Out-Null
-    $name = "rwm-$v.exe"
-    $bytes = [IO.File]::ReadAllBytes($exePath) + [Text.Encoding]::ASCII.GetBytes("RWM-UPDATE-TEST")
-    [IO.File]::WriteAllBytes((Join-Path $rel $name), $bytes)
-    $sha = (Get-FileHash -Algorithm SHA256 (Join-Path $rel $name)).Hash.ToLower()
-    $manifest = [ordered]@{ format = 1; version = $v; date = (Get-Date).ToString("yyyy-MM-dd"); notes = @("TEST RELEASE: never publish"); file = [ordered]@{ name = $name; size = $bytes.Length; sha256 = $sha } }
-    $json = (New-Object Text.UTF8Encoding $false).GetBytes(($manifest | ConvertTo-Json -Depth 4) + "`n")
-    [IO.File]::WriteAllBytes((Join-Path $rel "latest.json"), $json)
-    $rsa = [Security.Cryptography.X509Certificates.RSACertificateExtensions]::GetRSAPrivateKey($cert)
-    $sig = $rsa.SignData($json, [Security.Cryptography.HashAlgorithmName]::SHA256, [Security.Cryptography.RSASignaturePadding]::Pkcs1)
-    [IO.File]::WriteAllText((Join-Path $rel "latest.json.sig"), [Convert]::ToBase64String($sig), [Text.Encoding]::ASCII)
-    Write-Host "test release $v prepared"
+    . (Join-Path $root "tools\release\test-release.ps1")
+    New-TestRelease -ExePath $exePath -Dir (Join-Path $in "update-test")
 }
 
 # Runs inside the sandbox. The marker file keeps it from running twice.

@@ -80,9 +80,19 @@ pub struct Tweak {
     pub settings: Vec<Setting>,
 }
 
+/// The page of the Security check's own tweaks. Each one describes a risky state (for example
+/// "User Account Control turned off"); the check only ever turns them off, back to the Windows
+/// default. They are not shown on any settings page, in search, in counts or in profiles.
+pub const CHECKUP_PAGE: &str = "checkup";
+
 impl Tweak {
     pub fn needs_admin(&self) -> bool {
         self.settings.iter().any(|s| s.target.needs_admin())
+    }
+
+    /// Shown with the other settings (every tweak except the Security check's own).
+    pub fn listed(&self) -> bool {
+        self.page != CHECKUP_PAGE
     }
 }
 
@@ -122,17 +132,32 @@ impl Catalog {
             }
             let mut settings = Vec::new();
             for s in t.set {
-                let target = RegTarget::parse(&s.key, &s.value).map_err(|e| CatalogError::Invalid(t.id.clone(), e))?;
+                let target = RegTarget::parse(&s.key, &s.value)
+                    .map_err(|e| CatalogError::Invalid(t.id.clone(), e))?;
                 if Some(&s.on) == s.off.as_ref() {
-                    return Err(CatalogError::Invalid(t.id.clone(), "on and off are identical".into()));
+                    return Err(CatalogError::Invalid(
+                        t.id.clone(),
+                        "on and off are identical".into(),
+                    ));
                 }
                 if s.absent_is_off && s.off.is_none() {
-                    return Err(CatalogError::Invalid(t.id.clone(), "absent_is_off needs an explicit off value".into()));
+                    return Err(CatalogError::Invalid(
+                        t.id.clone(),
+                        "absent_is_off needs an explicit off value".into(),
+                    ));
                 }
                 if !targets_seen.insert(target.clone()) {
-                    return Err(CatalogError::Invalid(t.id.clone(), format!("{target} is already used by another tweak")));
+                    return Err(CatalogError::Invalid(
+                        t.id.clone(),
+                        format!("{target} is already used by another tweak"),
+                    ));
                 }
-                settings.push(Setting { target, on: s.on, off: s.off, absent_is_off: s.absent_is_off });
+                settings.push(Setting {
+                    target,
+                    on: s.on,
+                    off: s.off,
+                    absent_is_off: s.absent_is_off,
+                });
             }
             tweaks.push(Tweak {
                 id: t.id,
@@ -155,7 +180,10 @@ impl Catalog {
 
     /// Every registry target any tweak may write: the broker's allow-list.
     pub fn targets(&self) -> HashSet<RegTarget> {
-        self.tweaks.iter().flat_map(|t| t.settings.iter().map(|s| s.target.clone())).collect()
+        self.tweaks
+            .iter()
+            .flat_map(|t| t.settings.iter().map(|s| s.target.clone()))
+            .collect()
     }
 }
 

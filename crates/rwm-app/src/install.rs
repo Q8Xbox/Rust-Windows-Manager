@@ -19,18 +19,26 @@ const LINK: &str = "Rust Windows Manager.lnk";
 const REPO: &str = "https://github.com/Q8Xbox/Rust-Windows-Manager";
 
 pub fn install_dir() -> PathBuf {
-    let base = std::env::var_os("LOCALAPPDATA").map(PathBuf::from).unwrap_or_else(std::env::temp_dir);
+    let base = std::env::var_os("LOCALAPPDATA")
+        .map(PathBuf::from)
+        .unwrap_or_else(std::env::temp_dir);
     base.join("Programs").join(NAME)
 }
 
 /// True when this copy is the installed one.
 pub fn is_installed_copy() -> bool {
-    std::env::current_exe().is_ok_and(|exe| exe.parent().is_some_and(|d| os::same_path(d, &install_dir())))
-        && os::uninstall_value(KEY, "InstallLocation").is_some()
+    std::env::current_exe().is_ok_and(|exe| {
+        exe.parent()
+            .is_some_and(|d| os::same_path(d, &install_dir()))
+    }) && os::uninstall_value(KEY, "InstallLocation").is_some()
 }
 
 fn shortcuts() -> Vec<PathBuf> {
-    [os::start_menu_programs(), os::desktop()].into_iter().flatten().map(|d| d.join(LINK)).collect()
+    [os::start_menu_programs(), os::desktop()]
+        .into_iter()
+        .flatten()
+        .map(|d| d.join(LINK))
+        .collect()
 }
 
 /// Copy this exe into the install folder (replacing an older copy there, even while it runs),
@@ -81,10 +89,19 @@ fn register(exe: &Path) -> std::io::Result<()> {
             ("DisplayIcon", Value::Text(format!("{},0", exe.display()))),
             ("InstallLocation", Value::Text(dir.display().to_string())),
             ("InstallDate", Value::Text(today)),
-            ("UninstallString", Value::Text(format!("{} --uninstall", q(exe)))),
-            ("QuietUninstallString", Value::Text(format!("{} --uninstall --quiet", q(exe)))),
+            (
+                "UninstallString",
+                Value::Text(format!("{} --uninstall", q(exe))),
+            ),
+            (
+                "QuietUninstallString",
+                Value::Text(format!("{} --uninstall --quiet", q(exe))),
+            ),
             ("URLInfoAbout", Value::Text(REPO.into())),
-            ("URLUpdateInfo", Value::Text("https://apps.fsworx.com/rwm/".into())),
+            (
+                "URLUpdateInfo",
+                Value::Text("https://apps.fsworx.com/rwm/".into()),
+            ),
             ("HelpLink", Value::Text(REPO.into())),
             ("EstimatedSize", Value::Number(size_kb(exe))),
             ("NoModify", Value::Number(1)),
@@ -111,7 +128,13 @@ pub fn refresh() {
     if is_installed_copy()
         && let Ok(exe) = std::env::current_exe()
     {
-        let _ = os::update_uninstall_entry(KEY, &[("DisplayVersion", Value::Text(crate::update::CURRENT.into())), ("EstimatedSize", Value::Number(size_kb(&exe)))]);
+        let _ = os::update_uninstall_entry(
+            KEY,
+            &[
+                ("DisplayVersion", Value::Text(crate::update::CURRENT.into())),
+                ("EstimatedSize", Value::Number(size_kb(&exe))),
+            ],
+        );
     }
 }
 
@@ -123,7 +146,9 @@ pub fn uninstall(args: &[String]) -> ExitCode {
             os::tell(NAME, text, warn);
         }
     };
-    let Ok(exe) = std::env::current_exe() else { return ExitCode::FAILURE };
+    let Ok(exe) = std::env::current_exe() else {
+        return ExitCode::FAILURE;
+    };
     let dir = install_dir();
     // Only the copy in the install folder removes itself; a copy elsewhere is the user's own file.
     if !exe.parent().is_some_and(|d| os::same_path(d, &dir)) {
@@ -143,10 +168,19 @@ pub fn uninstall(args: &[String]) -> ExitCode {
         .unwrap_or_default()
         .into_iter()
         .filter(|p| p.pid != me && p.name.eq_ignore_ascii_case("rwm.exe"))
-        .filter(|p| os::image_path(p.pid).is_some_and(|i| i.parent().is_some_and(|d| os::same_path(d, &dir))))
+        .filter(|p| {
+            os::image_path(p.pid)
+                .is_some_and(|i| i.parent().is_some_and(|d| os::same_path(d, &dir)))
+        })
         .count();
     if others > 0 {
-        say(l!("Rust Windows Manager مفتوح الآن. أغلقه، ثم أعد الإزالة.", "Rust Windows Manager is open. Close it, then uninstall again."), true);
+        say(
+            l!(
+                "Rust Windows Manager مفتوح الآن. أغلقه، ثم أعد الإزالة.",
+                "Rust Windows Manager is open. Close it, then uninstall again."
+            ),
+            true,
+        );
         return ExitCode::FAILURE;
     }
 
@@ -155,7 +189,13 @@ pub fn uninstall(args: &[String]) -> ExitCode {
             "هل تريد إزالة Rust Windows Manager من هذا الجهاز؟\n\nالتغييرات التي طبّقتها على Windows تبقى كما هي. إن أردت التراجع عنها فافتح «السجل» في البرنامج قبل الإزالة.",
             "Do you want to uninstall Rust Windows Manager from this PC?\n\nThe changes you applied to Windows stay as they are. To undo them, open History in the app before you uninstall."
         ));
-        let blocked = rwm_win::protect::blocked().into_iter().filter(|(_, d)| d.to_lowercase().contains(&exe.to_string_lossy().to_lowercase())).count();
+        let blocked = rwm_win::protect::blocked()
+            .into_iter()
+            .filter(|(_, d)| {
+                d.to_lowercase()
+                    .contains(&exe.to_string_lossy().to_lowercase())
+            })
+            .count();
         if blocked > 0 {
             text.push_str(&lf!(
                 "\n\nتنبيه: {} ممنوعة عن طريق هذا البرنامج. بعد الإزالة تبقى ممنوعة، لكن Windows يعرض رسالة خطأ بدل رسالة البرنامج. لرفع المنع افتح صفحة «الحماية» قبل الإزالة.",
@@ -176,6 +216,29 @@ pub fn uninstall(args: &[String]) -> ExitCode {
             ),
         );
 
+    // the weekly cleanup goes with the app (its Windows-files task asks for permission once)
+    let _ = crate::maintenance::disable_user();
+    let system_task = rwm_win::tasks::run_info(crate::maintenance::SYSTEM_TASK)
+        .ok()
+        .flatten();
+    if crate::maintenance::system_on(system_task.as_ref()) {
+        let r = if rwm_win::process::is_elevated() {
+            crate::maintenance::disable_system().map_err(|e| e.to_string())
+        } else {
+            crate::maintenance::set_system_elevated(false)
+        };
+        if let Err(e) = r {
+            say(
+                &lf!(
+                    "لم تُحذف مهمة التنظيف الأسبوعي لملفات Windows: {}\nاحذف «{}» من «جدولة المهام».",
+                    "The weekly cleanup of Windows files wasn't removed: {}\nDelete “{}” in Task Scheduler.",
+                    e,
+                    crate::maintenance::SYSTEM_TASK
+                ),
+                true,
+            );
+        }
+    }
     for l in shortcuts() {
         os::remove_shortcut_to(&l, &exe);
     }
@@ -194,7 +257,11 @@ pub fn uninstall(args: &[String]) -> ExitCode {
             )
             .to_string()
         } else {
-            l!("أُزيل Rust Windows Manager.", "Rust Windows Manager was uninstalled.").to_string()
+            l!(
+                "أُزيل Rust Windows Manager.",
+                "Rust Windows Manager was uninstalled."
+            )
+            .to_string()
         },
         false,
     );
@@ -205,9 +272,16 @@ pub fn uninstall(args: &[String]) -> ExitCode {
 /// would lose them for good. Returns true when that folder was kept.
 fn remove_data() -> bool {
     let journal = crate::journal_dir();
-    let Some(base) = journal.parent() else { return false };
+    let Some(base) = journal.parent() else {
+        return false;
+    };
     let _ = std::fs::remove_dir_all(&journal);
-    for f in ["updates.json", "ignored-changes.json", "repairs.json", "language"] {
+    for f in [
+        "updates.json",
+        "ignored-changes.json",
+        "repairs.json",
+        "language",
+    ] {
         let _ = std::fs::remove_file(base.join(f));
     }
     let _ = std::fs::remove_dir_all(base.join("update"));
@@ -227,7 +301,11 @@ fn remove_folder_later(dir: &Path) {
     // The folder is always %LOCALAPPDATA%\Programs\Rust Windows Manager (checked above).
     let d = dir.display().to_string();
     let script = format!("/d /c ping -n 4 127.0.0.1 >nul & rd /s /q \"{d}\"");
-    let _ = std::process::Command::new("cmd.exe").raw_arg(script).current_dir(std::env::temp_dir()).creation_flags(CREATE_NO_WINDOW | DETACHED_PROCESS).spawn();
+    let _ = std::process::Command::new("cmd.exe")
+        .raw_arg(script)
+        .current_dir(std::env::temp_dir())
+        .creation_flags(CREATE_NO_WINDOW | DETACHED_PROCESS)
+        .spawn();
 }
 
 #[cfg(test)]

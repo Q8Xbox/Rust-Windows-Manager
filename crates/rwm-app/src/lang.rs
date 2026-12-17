@@ -1,4 +1,4 @@
-//! Interface language: Arabic (the default, right to left) or English (left to right).
+//! Interface language: English (the default, left to right) or Arabic (right to left).
 //! Chosen from the rail and remembered in a one-word file beside the journal.
 //!
 //! Every user-facing string is written in both languages where it is used:
@@ -19,9 +19,11 @@ fn path() -> std::path::PathBuf {
     crate::journal_dir().with_file_name("language")
 }
 
-/// Read the saved choice; Arabic when there is none.
+/// Read the saved choice; English when there is none.
 pub fn load() {
-    let en = std::fs::read_to_string(path()).map(|s| s.trim() == "en").unwrap_or(false);
+    let en = std::fs::read_to_string(path())
+        .map(|s| s.trim() != "ar")
+        .unwrap_or(true);
     EN.store(en, Ordering::Relaxed);
 }
 
@@ -103,8 +105,14 @@ mod tests {
         assert_eq!(lf!("{n} عناصر", "{n} items"), "3 عناصر");
         assert_eq!(lf!("{} عناصر", "{} items", n), "3 عناصر");
         let forms = ["تغيير واحد", "تغييران", "تغييرات", "تغييرًا"];
-        assert_eq!(count_in(false, 1, forms, ["change", "changes"]), "تغيير واحد");
-        assert_eq!(count_in(false, 11, forms, ["change", "changes"]), "11 تغييرًا");
+        assert_eq!(
+            count_in(false, 1, forms, ["change", "changes"]),
+            "تغيير واحد"
+        );
+        assert_eq!(
+            count_in(false, 11, forms, ["change", "changes"]),
+            "11 تغييرًا"
+        );
         assert_eq!(count_in(true, 1, forms, ["change", "changes"]), "1 change");
         assert_eq!(count_in(true, 5, forms, ["change", "changes"]), "5 changes");
     }

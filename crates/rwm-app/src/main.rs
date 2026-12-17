@@ -12,17 +12,21 @@
 mod lang;
 
 mod broker;
+mod checkup;
 mod cleaner;
 mod cli;
 mod custom;
 mod install;
+mod maintenance;
 mod manage;
 mod menus;
+mod modes;
 mod network;
 mod programs;
 mod protect;
 mod repair;
 mod router;
+mod scan;
 mod tools;
 mod ui;
 mod update;
@@ -54,7 +58,9 @@ pub fn journal_dir() -> std::path::PathBuf {
     if let Some(dir) = portable_dir() {
         return dir.join("journal");
     }
-    let base = std::env::var_os("LOCALAPPDATA").map(std::path::PathBuf::from).unwrap_or_else(std::env::temp_dir);
+    let base = std::env::var_os("LOCALAPPDATA")
+        .map(std::path::PathBuf::from)
+        .unwrap_or_else(std::env::temp_dir);
     let dir = base.join("RustWindowsManager");
     // Keep the history recorded under the program's earlier working name.
     let old = base.join("Sanad");
@@ -68,5 +74,7 @@ pub fn journal_dir() -> std::path::PathBuf {
 pub fn portable_dir() -> Option<std::path::PathBuf> {
     let exe = std::env::current_exe().ok()?;
     let here = exe.parent()?;
-    here.join("portable").is_file().then(|| here.join("RustWindowsManager-data"))
+    here.join("portable")
+        .is_file()
+        .then(|| here.join("RustWindowsManager-data"))
 }

@@ -1,5 +1,6 @@
 //! Thin, safe wrappers over the Windows APIs the app needs.
 
+pub mod apppaths;
 pub mod apps;
 pub mod appx;
 pub mod clean;
@@ -13,6 +14,8 @@ pub mod install;
 pub mod locks;
 pub mod net;
 pub mod pipe;
+pub mod posture;
+pub mod power;
 pub mod process;
 pub mod procs;
 pub mod protect;
@@ -23,7 +26,6 @@ pub mod setting;
 pub mod shellmenu;
 pub mod shellnew;
 pub mod shortcuts;
-pub mod apppaths;
 pub mod startup;
 pub mod system;
 pub mod tasks;

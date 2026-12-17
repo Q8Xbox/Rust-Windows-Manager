@@ -4,10 +4,13 @@
 use crate::process::wide;
 use std::io;
 use windows::Win32::Foundation::{VARIANT_FALSE, VARIANT_TRUE};
-use windows::Win32::System::Com::{CLSCTX_INPROC_SERVER, COINIT_MULTITHREADED, CoCreateInstance, CoInitializeEx};
+use windows::Win32::System::Com::{
+    CLSCTX_INPROC_SERVER, COINIT_MULTITHREADED, CoCreateInstance, CoInitializeEx,
+};
 use windows::Win32::System::TaskScheduler::{
-    IExecAction, ITaskFolder, ITaskService, TASK_ACTION_EXEC, TASK_ENUM_HIDDEN, TASK_STATE_DISABLED, TASK_STATE_RUNNING,
-    TaskScheduler,
+    IExecAction, ITaskFolder, ITaskService, TASK_ACTION_EXEC, TASK_CREATE_OR_UPDATE, TASK_VALIDATE_ONLY,
+    TASK_ENUM_HIDDEN, TASK_LOGON_INTERACTIVE_TOKEN, TASK_LOGON_SERVICE_ACCOUNT,
+    TASK_STATE_DISABLED, TASK_STATE_RUNNING, TaskScheduler,
 };
 use windows::Win32::System::Variant::{VARIANT, VT_I4};
 use windows::Win32::UI::Shell::SHLoadIndirectString;
@@ -77,7 +80,8 @@ fn service() -> io::Result<ITaskService> {
     unsafe {
         // The UI thread may already be in a single-threaded apartment; COM works either way.
         let _ = CoInitializeEx(None, COINIT_MULTITHREADED);
-        let s: ITaskService = CoCreateInstance(&TaskScheduler, None, CLSCTX_INPROC_SERVER).map_err(os_err)?;
+        let s: ITaskService =
+            CoCreateInstance(&TaskScheduler, None, CLSCTX_INPROC_SERVER).map_err(os_err)?;
         let empty = VARIANT::default();
         s.Connect(&empty, &empty, &empty, &empty).map_err(os_err)?;
         Ok(s)
@@ -95,7 +99,9 @@ pub(crate) fn indirect(s: &str) -> String {
     let w = wide(src);
     let mut buf = vec![0u16; 2048];
     match unsafe { SHLoadIndirectString(PCWSTR(w.as_ptr()), &mut buf, None) } {
-        Ok(()) => String::from_utf16_lossy(&buf[..buf.iter().position(|&c| c == 0).unwrap_or(buf.len())]),
+        Ok(()) => {
+            String::from_utf16_lossy(&buf[..buf.iter().position(|&c| c == 0).unwrap_or(buf.len())])
+        }
         Err(_) => String::new(),
     }
 }
@@ -112,7 +118,9 @@ fn collect(folder: &ITaskFolder, out: &mut Vec<Task>) {
         if let Ok(tasks) = folder.GetTasks(TASK_ENUM_HIDDEN.0) {
             let n = tasks.Count().unwrap_or(0);
             for i in 1..=n {
-                let Ok(t) = tasks.get_Item(&variant_i4(i)) else { continue };
+                let Ok(t) = tasks.get_Item(&variant_i4(i)) else {
+                    continue;
+                };
                 let path = t.Path().map(|b| text(&b)).unwrap_or_default();
                 let state = t.State().unwrap_or_default();
                 let mut task = Task {
@@ -151,17 +159,25 @@ fn collect(folder: &ITaskFolder, out: &mut Vec<Task>) {
                         let mut count = 0;
                         let _ = actions.Count(&mut count);
                         for a in 1..=count {
-                            let Ok(action) = actions.get_Item(a) else { continue };
+                            let Ok(action) = actions.get_Item(a) else {
+                                continue;
+                            };
                             let mut kind = Default::default();
                             if action.Type(&mut kind).is_err() || kind != TASK_ACTION_EXEC {
                                 continue;
                             }
-                            let Ok(exec) = action.cast::<IExecAction>() else { continue };
+                            let Ok(exec) = action.cast::<IExecAction>() else {
+                                continue;
+                            };
                             let (mut p, mut args) = (BSTR::new(), BSTR::new());
                             let _ = exec.Path(&mut p);
                             let _ = exec.Arguments(&mut args);
                             let (p, args) = (text(&p), text(&args));
-                            task.command = if args.is_empty() { p } else { format!("{p} {args}") };
+                            task.command = if args.is_empty() {
+                                p
+                            } else {
+                                format!("{p} {args}")
+                            };
                             break;
                         }
                     }
@@ -210,6 +226,86 @@ pub fn set_enabled(path: &str, on: bool) -> io::Result<()> {
     unsafe { t.SetEnabled(if on { VARIANT_TRUE } else { VARIANT_FALSE }) }.map_err(os_err)
 }
 
+/// Create a task from its XML definition (or replace the one already at `path`). `system`
+/// runs it as Local System, which needs administrator rights; otherwise it runs as the
+/// signed-in user, only while they are signed in. The principal comes from the XML.
+pub fn register_xml(path: &str, xml: &str, system: bool) -> io::Result<()> {
+    register(path, xml, system, TASK_CREATE_OR_UPDATE.0)
+}
+
+/// Check a task definition as Task Scheduler would register it, without creating anything.
+pub fn validate_xml(path: &str, xml: &str, system: bool) -> io::Result<()> {
+    register(path, xml, system, TASK_VALIDATE_ONLY.0)
+}
+
+fn register(path: &str, xml: &str, system: bool, flags: i32) -> io::Result<()> {
+    let s = service()?;
+    let root = unsafe { s.GetFolder(&BSTR::from("\\")) }.map_err(os_err)?;
+    let empty = VARIANT::default();
+    let logon = if system {
+        TASK_LOGON_SERVICE_ACCOUNT
+    } else {
+        TASK_LOGON_INTERACTIVE_TOKEN
+    };
+    match unsafe {
+        root.RegisterTask(
+            &BSTR::from(path),
+            &BSTR::from(xml),
+            flags,
+            &empty,
+            &empty,
+            logon,
+            &empty,
+        )
+    } {
+        Ok(_) => Ok(()),
+        // validating returns S_OK and no task, which the bindings report as an error with code 0
+        Err(e) if e.code().0 == 0 && flags == TASK_VALIDATE_ONLY.0 => Ok(()),
+        Err(e) => Err(os_err(e)),
+    }
+}
+
+/// Delete a task; a task that is not there is not an error.
+pub fn delete(path: &str) -> io::Result<()> {
+    let s = service()?;
+    let root = unsafe { s.GetFolder(&BSTR::from("\\")) }.map_err(os_err)?;
+    match unsafe { root.DeleteTask(&BSTR::from(path), 0) } {
+        Ok(()) => Ok(()),
+        Err(e) if matches!(e.code().0 as u32, 0x8007_0002 | 0x8007_0003) => Ok(()),
+        Err(e) => Err(os_err(e)),
+    }
+}
+
+/// When one task last ran, with what result, and when it runs next; `None` when it does not
+/// exist (or this user may not see it).
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct RunInfo {
+    pub enabled: bool,
+    pub last_run: Option<i64>,
+    pub last_result: i32,
+    pub next_run: Option<i64>,
+}
+
+pub fn run_info(path: &str) -> io::Result<Option<RunInfo>> {
+    let s = service()?;
+    let root = unsafe { s.GetFolder(&BSTR::from("\\")) }.map_err(os_err)?;
+    let t = match unsafe { root.GetTask(&BSTR::from(path)) } {
+        Ok(t) => t,
+        Err(e) if matches!(e.code().0 as u32, 0x8007_0002 | 0x8007_0003 | 0x8007_0005) => {
+            return Ok(None);
+        }
+        Err(e) => return Err(os_err(e)),
+    };
+    unsafe {
+        Ok(Some(RunInfo {
+            enabled: t.Enabled().map(|b| b.as_bool()).unwrap_or(false),
+            last_run: t.LastRunTime().ok().and_then(ole_date),
+            last_result: t.LastTaskResult().unwrap_or(0),
+            next_run: t.NextRunTime().ok().and_then(ole_date),
+        }))
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -218,7 +314,10 @@ mod tests {
     fn lists_tasks() {
         let all = list().unwrap();
         assert!(!all.is_empty());
-        assert!(all.iter().all(|t| t.path.starts_with('\\') && !t.name.is_empty()));
+        assert!(
+            all.iter()
+                .all(|t| t.path.starts_with('\\') && !t.name.is_empty())
+        );
         let first = &all[0];
         assert_eq!(enabled(&first.path).unwrap(), Some(first.enabled));
         assert_eq!(enabled(r"\RwmNoSuchTask\Nope").unwrap(), None);

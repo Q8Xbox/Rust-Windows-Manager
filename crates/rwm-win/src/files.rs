@@ -5,7 +5,8 @@
 use std::io;
 use std::path::Path;
 use windows::Win32::UI::Shell::{
-    FO_DELETE, FOF_ALLOWUNDO, FOF_NOCONFIRMATION, FOF_SILENT, FOF_WANTNUKEWARNING, SHFILEOPSTRUCTW, SHFileOperationW,
+    FO_DELETE, FOF_ALLOWUNDO, FOF_NOCONFIRMATION, FOF_SILENT, FOF_WANTNUKEWARNING, SHFILEOPSTRUCTW,
+    SHFileOperationW,
 };
 use windows::core::PCWSTR;
 
@@ -16,7 +17,9 @@ fn lower(p: &Path) -> String {
 }
 
 fn env_lower(name: &str) -> Option<String> {
-    std::env::var_os(name).filter(|v| !v.is_empty()).map(|v| lower(Path::new(&v)))
+    std::env::var_os(name)
+        .filter(|v| !v.is_empty())
+        .map(|v| lower(Path::new(&v)))
 }
 
 /// Folders under a drive root that belong to Windows or to programs.
@@ -38,7 +41,14 @@ const ROOT_DIRS: [&str; 15] = [
     "msocache",
 ];
 /// Files at a drive root that Windows uses.
-const ROOT_FILES: [&str; 6] = ["pagefile.sys", "hiberfil.sys", "swapfile.sys", "dumpstack.log", "dumpstack.log.tmp", "bootmgr"];
+const ROOT_FILES: [&str; 6] = [
+    "pagefile.sys",
+    "hiberfil.sys",
+    "swapfile.sys",
+    "dumpstack.log",
+    "dumpstack.log.tmp",
+    "bootmgr",
+];
 
 /// True for anything the analyzer must not delete: a drive root, Windows, program
 /// folders, ProgramData, profile roots and every AppData folder (programs keep their
@@ -55,14 +65,30 @@ pub fn is_protected(path: &Path) -> bool {
         _ => {}
     }
     let under = |base: &str| p == base || p.starts_with(&format!("{base}\\"));
-    for v in ["SystemRoot", "ProgramFiles", "ProgramFiles(x86)", "ProgramW6432", "ProgramData", "APPDATA", "LOCALAPPDATA"] {
+    for v in [
+        "SystemRoot",
+        "ProgramFiles",
+        "ProgramFiles(x86)",
+        "ProgramW6432",
+        "ProgramData",
+        "APPDATA",
+        "LOCALAPPDATA",
+    ] {
         if env_lower(v).is_some_and(|b| under(&b)) {
             return true;
         }
     }
     // any drive's Windows or program folders, e.g. D:\Program Files
     if let Some(first) = rest.first()
-        && ["windows", "program files", "program files (x86)", "programdata", "$recycle.bin", "system volume information"].contains(first)
+        && [
+            "windows",
+            "program files",
+            "program files (x86)",
+            "programdata",
+            "$recycle.bin",
+            "system volume information",
+        ]
+        .contains(first)
     {
         return true;
     }
@@ -82,7 +108,10 @@ pub fn is_protected(path: &Path) -> bool {
 /// Windows asks before deleting it for good; nothing is ever removed silently.
 pub fn to_recycle_bin(path: &Path) -> io::Result<()> {
     if is_protected(path) {
-        return Err(io::Error::new(io::ErrorKind::PermissionDenied, format!("{} is protected", path.display())));
+        return Err(io::Error::new(
+            io::ErrorKind::PermissionDenied,
+            format!("{} is protected", path.display()),
+        ));
     }
     recycle_unchecked(path)
 }
@@ -91,7 +120,10 @@ pub fn to_recycle_bin(path: &Path) -> io::Result<()> {
 /// items are refused before anything moves.
 pub fn to_recycle_bin_many(paths: &[std::path::PathBuf]) -> io::Result<()> {
     if let Some(p) = paths.iter().find(|p| is_protected(p)) {
-        return Err(io::Error::new(io::ErrorKind::PermissionDenied, format!("{} is protected", p.display())));
+        return Err(io::Error::new(
+            io::ErrorKind::PermissionDenied,
+            format!("{} is protected", p.display()),
+        ));
     }
     recycle_paths(paths)
 }
@@ -102,9 +134,15 @@ pub(crate) fn recycle_unchecked(path: &Path) -> io::Result<()> {
 }
 
 fn recycle_paths(paths: &[std::path::PathBuf]) -> io::Result<()> {
-    let paths: Vec<&std::path::PathBuf> = paths.iter().filter(|p| std::fs::symlink_metadata(p).is_ok()).collect();
+    let paths: Vec<&std::path::PathBuf> = paths
+        .iter()
+        .filter(|p| std::fs::symlink_metadata(p).is_ok())
+        .collect();
     if paths.is_empty() {
-        return Err(io::Error::new(io::ErrorKind::NotFound, "nothing left to delete"));
+        return Err(io::Error::new(
+            io::ErrorKind::NotFound,
+            "nothing left to delete",
+        ));
     }
     // double-NUL-terminated list
     let mut from: Vec<u16> = Vec::new();
@@ -121,10 +159,17 @@ fn recycle_paths(paths: &[std::path::PathBuf]) -> io::Result<()> {
     };
     let rc = unsafe { SHFileOperationW(&mut op) };
     if rc != 0 {
-        return Err(io::Error::other(format!("the shell could not delete it (code {rc:#x})")));
+        return Err(io::Error::other(format!(
+            "the shell could not delete it (code {rc:#x})"
+        )));
     }
-    if op.fAnyOperationsAborted.as_bool() || paths.iter().any(|p| std::fs::symlink_metadata(p).is_ok()) {
-        return Err(io::Error::new(io::ErrorKind::Interrupted, "cancelled or partly deleted"));
+    if op.fAnyOperationsAborted.as_bool()
+        || paths.iter().any(|p| std::fs::symlink_metadata(p).is_ok())
+    {
+        return Err(io::Error::new(
+            io::ErrorKind::Interrupted,
+            "cancelled or partly deleted",
+        ));
     }
     Ok(())
 }
@@ -134,12 +179,62 @@ pub fn open_url(url: &str) -> io::Result<()> {
     use windows::Win32::UI::Shell::ShellExecuteW;
     use windows::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL;
     if !url.starts_with("https://") {
-        return Err(io::Error::new(io::ErrorKind::InvalidInput, "only https addresses are opened"));
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidInput,
+            "only https addresses are opened",
+        ));
     }
     let wide: Vec<u16> = url.encode_utf16().chain(std::iter::once(0)).collect();
-    let r = unsafe { ShellExecuteW(None, windows::core::w!("open"), PCWSTR(wide.as_ptr()), PCWSTR::null(), PCWSTR::null(), SW_SHOWNORMAL) };
+    let r = unsafe {
+        ShellExecuteW(
+            None,
+            windows::core::w!("open"),
+            PCWSTR(wide.as_ptr()),
+            PCWSTR::null(),
+            PCWSTR::null(),
+            SW_SHOWNORMAL,
+        )
+    };
     // Values above 32 mean success.
-    if r.0 as isize > 32 { Ok(()) } else { Err(io::Error::other(format!("could not open the browser ({})", r.0 as isize))) }
+    if r.0 as isize > 32 {
+        Ok(())
+    } else {
+        Err(io::Error::other(format!(
+            "could not open the browser ({})",
+            r.0 as isize
+        )))
+    }
+}
+
+/// Open a page of Settings or Windows Security ("ms-settings:…", "windowsdefender://…").
+pub fn open_settings(uri: &str) -> io::Result<()> {
+    use windows::Win32::UI::Shell::ShellExecuteW;
+    use windows::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL;
+    if !(uri.starts_with("ms-settings:") || uri.starts_with("windowsdefender://")) {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidInput,
+            "only Settings and Windows Security pages are opened",
+        ));
+    }
+    let wide: Vec<u16> = uri.encode_utf16().chain(std::iter::once(0)).collect();
+    let r = unsafe {
+        ShellExecuteW(
+            None,
+            windows::core::w!("open"),
+            PCWSTR(wide.as_ptr()),
+            PCWSTR::null(),
+            PCWSTR::null(),
+            SW_SHOWNORMAL,
+        )
+    };
+    if r.0 as isize > 32 {
+        Ok(())
+    } else {
+        Err(io::Error::other(format!(
+            "could not open {uri} ({})",
+            r.0 as isize
+        )))
+    }
 }
 
 /// Open File Explorer with the item selected.
@@ -148,7 +243,10 @@ pub fn show_in_explorer(path: &Path) -> io::Result<()> {
     arg.push(path.as_os_str());
     arg.push("\"");
     use std::os::windows::process::CommandExt;
-    std::process::Command::new("explorer.exe").raw_arg(arg).spawn().map(|_| ())
+    std::process::Command::new("explorer.exe")
+        .raw_arg(arg)
+        .spawn()
+        .map(|_| ())
 }
 
 /// `C:\…` on a fixed local disk (not removable, network or optical), where a missing
@@ -180,36 +278,78 @@ pub fn pick_file(owner: isize, title: &str, filter: (&str, &str)) -> Option<std:
 }
 
 /// Ask where to save a file with the standard Save dialog, suggesting `name`.
-pub fn pick_save(owner: isize, title: &str, filter: (&str, &str), name: &str) -> Option<std::path::PathBuf> {
+pub fn pick_save(
+    owner: isize,
+    title: &str,
+    filter: (&str, &str),
+    name: &str,
+) -> Option<std::path::PathBuf> {
     pick(owner, title, Some(filter), false, Some(name))
 }
 
-fn pick(owner: isize, title: &str, filter: Option<(&str, &str)>, folder: bool, save_as: Option<&str>) -> Option<std::path::PathBuf> {
+fn pick(
+    owner: isize,
+    title: &str,
+    filter: Option<(&str, &str)>,
+    folder: bool,
+    save_as: Option<&str>,
+) -> Option<std::path::PathBuf> {
     let title = title.to_string();
     let filter = filter.map(|(a, b)| (a.to_string(), b.to_string()));
     let save_as = save_as.map(str::to_string);
-    std::thread::spawn(move || pick_here(owner, &title, filter, folder, save_as)).join().ok().flatten()
+    std::thread::spawn(move || pick_here(owner, &title, filter, folder, save_as))
+        .join()
+        .ok()
+        .flatten()
 }
 
-fn pick_here(owner: isize, title: &str, filter: Option<(String, String)>, folder: bool, save_as: Option<String>) -> Option<std::path::PathBuf> {
+fn pick_here(
+    owner: isize,
+    title: &str,
+    filter: Option<(String, String)>,
+    folder: bool,
+    save_as: Option<String>,
+) -> Option<std::path::PathBuf> {
     use windows::Win32::Foundation::HWND;
-    use windows::Win32::System::Com::{CLSCTX_INPROC_SERVER, COINIT_APARTMENTTHREADED, COINIT_DISABLE_OLE1DDE, CoCreateInstance, CoInitializeEx, CoTaskMemFree, CoUninitialize};
+    use windows::Win32::System::Com::{
+        CLSCTX_INPROC_SERVER, COINIT_APARTMENTTHREADED, COINIT_DISABLE_OLE1DDE, CoCreateInstance,
+        CoInitializeEx, CoTaskMemFree, CoUninitialize,
+    };
     use windows::Win32::UI::Shell::Common::COMDLG_FILTERSPEC;
     use windows::Win32::UI::Shell::{
-        FOS_FILEMUSTEXIST, FOS_FORCEFILESYSTEM, FOS_OVERWRITEPROMPT, FOS_PICKFOLDERS, FileOpenDialog, FileSaveDialog, IFileDialog, IFileOpenDialog,
-        IFileSaveDialog, SIGDN_FILESYSPATH,
+        FOS_FILEMUSTEXIST, FOS_FORCEFILESYSTEM, FOS_OVERWRITEPROMPT, FOS_PICKFOLDERS,
+        FileOpenDialog, FileSaveDialog, IFileDialog, IFileOpenDialog, IFileSaveDialog,
+        SIGDN_FILESYSPATH,
     };
     use windows::core::{HSTRING, Interface};
 
-    unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE) }.ok().ok()?;
+    unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE) }
+        .ok()
+        .ok()?;
     let result = (|| -> Option<std::path::PathBuf> {
         let dialog: IFileDialog = if save_as.is_some() {
-            unsafe { CoCreateInstance::<_, IFileSaveDialog>(&FileSaveDialog, None, CLSCTX_INPROC_SERVER) }.ok()?.cast().ok()?
+            unsafe {
+                CoCreateInstance::<_, IFileSaveDialog>(&FileSaveDialog, None, CLSCTX_INPROC_SERVER)
+            }
+            .ok()?
+            .cast()
+            .ok()?
         } else {
-            unsafe { CoCreateInstance::<_, IFileOpenDialog>(&FileOpenDialog, None, CLSCTX_INPROC_SERVER) }.ok()?.cast().ok()?
+            unsafe {
+                CoCreateInstance::<_, IFileOpenDialog>(&FileOpenDialog, None, CLSCTX_INPROC_SERVER)
+            }
+            .ok()?
+            .cast()
+            .ok()?
         };
-        let (name, spec) = filter.as_ref().map(|(n, p)| (HSTRING::from(n.as_str()), HSTRING::from(p.as_str()))).unwrap_or_default();
-        let filters = [COMDLG_FILTERSPEC { pszName: PCWSTR(name.as_ptr()), pszSpec: PCWSTR(spec.as_ptr()) }];
+        let (name, spec) = filter
+            .as_ref()
+            .map(|(n, p)| (HSTRING::from(n.as_str()), HSTRING::from(p.as_str())))
+            .unwrap_or_default();
+        let filters = [COMDLG_FILTERSPEC {
+            pszName: PCWSTR(name.as_ptr()),
+            pszSpec: PCWSTR(spec.as_ptr()),
+        }];
         unsafe {
             if filter.is_some() {
                 dialog.SetFileTypes(&filters).ok()?;
@@ -246,7 +386,9 @@ fn pick_here(owner: isize, title: &str, filter: Option<(String, String)>, folder
 /// Put text on the clipboard (Unicode).
 pub fn copy_text(text: &str) -> io::Result<()> {
     use windows::Win32::Foundation::{GlobalFree, HANDLE, HGLOBAL};
-    use windows::Win32::System::DataExchange::{CloseClipboard, EmptyClipboard, OpenClipboard, SetClipboardData};
+    use windows::Win32::System::DataExchange::{
+        CloseClipboard, EmptyClipboard, OpenClipboard, SetClipboardData,
+    };
     use windows::Win32::System::Memory::{GMEM_MOVEABLE, GlobalAlloc, GlobalLock, GlobalUnlock};
     const CF_UNICODETEXT: u32 = 13;
     let wide: Vec<u16> = text.encode_utf16().chain(std::iter::once(0)).collect();
@@ -305,7 +447,12 @@ mod tests {
         ] {
             assert!(is_protected(Path::new(p)), "{p}");
         }
-        for p in [r"C:\Users\someone\Downloads\setup.iso", r"D:\Videos\old", r"C:\Games\Old Game", r"E:\backup.zip"] {
+        for p in [
+            r"C:\Users\someone\Downloads\setup.iso",
+            r"D:\Videos\old",
+            r"C:\Games\Old Game",
+            r"E:\backup.zip",
+        ] {
             assert!(!is_protected(Path::new(p)), "{p}");
         }
     }

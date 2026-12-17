@@ -6,7 +6,9 @@ use std::fmt;
 /// shortcut in one of the shell folders the app manages (key = folder, value = file name,
 /// data = the file's bytes), `Hosts` one name in the HOSTS file (value = host name, data = its
 /// address, `#` first when the line is commented out) and `Wifi` a saved Wi-Fi profile (key =
-/// interface GUID, value = profile name, data = the profile XML with its key still encrypted).
+/// interface GUID, value = profile name, data = the profile XML with its key still encrypted),
+/// `Service` whether a service runs now (key = service name, value = "Running", data = 1 or 0)
+/// and `Power` the active power plan (value = "ActiveScheme", data = the plan's GUID).
 /// All of them are journaled and undone exactly like a registry value.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum Hive {
@@ -22,12 +24,19 @@ pub enum Hive {
     Hosts,
     #[serde(rename = "WIFI")]
     Wifi,
+    #[serde(rename = "SERVICE")]
+    Service,
+    #[serde(rename = "POWER")]
+    Power,
 }
 
 impl Hive {
     /// Writes to this hive always need an elevated process.
     pub fn needs_admin(self) -> bool {
-        matches!(self, Hive::LocalMachine | Hive::Task | Hive::Hosts | Hive::Wifi)
+        matches!(
+            self,
+            Hive::LocalMachine | Hive::Task | Hive::Hosts | Hive::Wifi | Hive::Service
+        )
     }
 
     /// Not a registry hive: the value lives elsewhere (Task Scheduler, a file, HOSTS, WLAN).
@@ -38,7 +47,10 @@ impl Hive {
 
 /// Is `path` inside `base` (or `base` itself)? Case-insensitive, `\` separated.
 pub fn path_within(path: &str, base: &str) -> bool {
-    let (p, b) = (path.to_lowercase(), base.trim_end_matches('\\').to_lowercase());
+    let (p, b) = (
+        path.to_lowercase(),
+        base.trim_end_matches('\\').to_lowercase(),
+    );
     !b.is_empty() && (p == b || p.strip_prefix(&b).is_some_and(|r| r.starts_with('\\')))
 }
 
@@ -65,16 +77,24 @@ impl RegTarget {
         if key.is_empty() {
             return Err(format!("empty key path: {full_key}"));
         }
-        Ok(Self { hive, key, value: value.to_string() })
+        Ok(Self {
+            hive,
+            key,
+            value: value.to_string(),
+        })
     }
 
     /// Writing needs an elevated token: all of HKLM, and the per-user policy branch,
     /// which Windows protects with an ACL (users may only read `HKCU\Software\Policies`).
     pub fn needs_admin(&self) -> bool {
         match self.hive {
-            Hive::LocalMachine | Hive::Task | Hive::Hosts | Hive::Wifi => true,
+            Hive::LocalMachine | Hive::Task | Hive::Hosts | Hive::Wifi | Hive::Service => true,
+            // switching plans is open to every user, as in Settings
+            Hive::Power => false,
             // a file outside the user's own profile (the Start menu shared by every user)
-            Hive::File => !std::env::var("USERPROFILE").is_ok_and(|home| path_within(&self.key, &home)),
+            Hive::File => {
+                !std::env::var("USERPROFILE").is_ok_and(|home| path_within(&self.key, &home))
+            }
             Hive::CurrentUser => {
                 let k = self.key.to_ascii_lowercase();
                 k == "software\\policies" || k.starts_with("software\\policies\\")
@@ -92,8 +112,19 @@ impl fmt::Display for RegTarget {
             Hive::File => return write!(f, "{}\\{}", self.key, self.value),
             Hive::Hosts => return write!(f, "HOSTS → {}", self.value),
             Hive::Wifi => return write!(f, "Wi-Fi → {}", self.value),
+            Hive::Service => return write!(f, "Service {} → running", self.key),
+            Hive::Power => return write!(f, "Power plan → active"),
         };
-        write!(f, "{h}\\{} → {}", self.key, if self.value.is_empty() { "(Default)" } else { &self.value })
+        write!(
+            f,
+            "{h}\\{} → {}",
+            self.key,
+            if self.value.is_empty() {
+                "(Default)"
+            } else {
+                &self.value
+            }
+        )
     }
 }
 
@@ -123,7 +154,9 @@ impl fmt::Display for RegData {
 
 /// Human-readable value, with `None` meaning "value absent".
 pub fn show(v: &Option<RegData>) -> String {
-    v.as_ref().map(|d| d.to_string()).unwrap_or_else(|| "—".into())
+    v.as_ref()
+        .map(|d| d.to_string())
+        .unwrap_or_else(|| "—".into())
 }
 
 #[cfg(test)]
@@ -145,10 +178,20 @@ mod tests {
         assert!(path_within(r"C:\Users\A", r"C:\Users\A\"));
         assert!(!path_within(r"C:\Users\AB", r"C:\Users\A"));
         assert!(!path_within(r"C:\x", ""));
-        let shared = RegTarget { hive: Hive::File, key: r"C:\ProgramData\Microsoft\Windows\Start Menu\Programs".into(), value: "a.lnk".into() };
+        let shared = RegTarget {
+            hive: Hive::File,
+            key: r"C:\ProgramData\Microsoft\Windows\Start Menu\Programs".into(),
+            value: "a.lnk".into(),
+        };
         assert!(shared.needs_admin());
-        let own = RegTarget { key: format!(r"{}\x", std::env::var("USERPROFILE").unwrap()), ..shared.clone() };
+        let own = RegTarget {
+            key: format!(r"{}\x", std::env::var("USERPROFILE").unwrap()),
+            ..shared.clone()
+        };
         assert!(!own.needs_admin());
-        assert_eq!(own.to_string(), format!(r"{}\x\a.lnk", std::env::var("USERPROFILE").unwrap()));
+        assert_eq!(
+            own.to_string(),
+            format!(r"{}\x\a.lnk", std::env::var("USERPROFILE").unwrap())
+        );
     }
 }

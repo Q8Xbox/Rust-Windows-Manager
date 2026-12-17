@@ -7,9 +7,12 @@ use rwm_tweaks::{Catalog, Engine, Executor, State};
 use std::process::ExitCode;
 
 fn attach_console() {
-    use windows::Win32::System::Console::{ATTACH_PARENT_PROCESS, AttachConsole, GetStdHandle, STD_OUTPUT_HANDLE};
+    use windows::Win32::System::Console::{
+        ATTACH_PARENT_PROCESS, AttachConsole, GetStdHandle, STD_OUTPUT_HANDLE,
+    };
     unsafe {
-        let has_stdout = GetStdHandle(STD_OUTPUT_HANDLE).is_ok_and(|h| !h.is_invalid() && !h.0.is_null());
+        let has_stdout =
+            GetStdHandle(STD_OUTPUT_HANDLE).is_ok_and(|h| !h.is_invalid() && !h.0.is_null());
         if !has_stdout {
             let _ = AttachConsole(ATTACH_PARENT_PROCESS);
         }
@@ -34,6 +37,8 @@ usage: rwm <command>
   events [system|application] [days]   recent errors and warnings, grouped
   junk                     how much each junk category would free
   clean <category>...|default   delete junk (temp, browsers, ...; see `junk`)
+  clean --scheduled [--system] the weekly cleanup the scheduled task runs (safe categories only)
+  schedule [on|off] [--system] show, turn on or turn off the weekly cleanup task
   disk <folder>            largest folders and files under a folder
   dupes [folder]           duplicate files (default: your own folders)
   apps                     installed desktop programs
@@ -79,7 +84,21 @@ pub fn run(args: &[String]) -> ExitCode {
         "task-off" => task_set(args.get(1), false),
         "events" => events(args.get(1), args.get(2)),
         "junk" => junk(),
+        "clean" if args.iter().any(|a| a == "--scheduled") => {
+            let r = crate::maintenance::run(args.iter().any(|a| a == "--system"));
+            println!(
+                "freed {} in {} files; {} files skipped (in use)",
+                mb(r.bytes),
+                r.files,
+                r.skipped
+            );
+            Ok(())
+        }
         "clean" => clean(&args[1..]),
+        "schedule" => schedule(
+            args.get(1).map(String::as_str),
+            args.iter().any(|a| a == "--system"),
+        ),
         "disk" => disk(args.get(1)),
         "dupes" => dupes(args.get(1)),
         "apps" => apps(),
@@ -94,15 +113,23 @@ pub fn run(args: &[String]) -> ExitCode {
             Ok(())
         }
         "update" => update(&args[1..]),
-        "install" => crate::install::install(!args.iter().any(|a| a == "--no-desktop")).map(|exe| println!("installed: {}", exe.display())),
+        "install" => crate::install::install(!args.iter().any(|a| a == "--no-desktop"))
+            .map(|exe| println!("installed: {}", exe.display())),
         "uninstall" => return crate::install::uninstall(&args[1..]),
-        "protect" => protect(args.get(1).map(String::as_str).unwrap_or(""), args.get(2).map(String::as_str)),
+        "protect" => protect(
+            args.get(1).map(String::as_str).unwrap_or(""),
+            args.get(2).map(String::as_str),
+        ),
         "winsxs" => winsxs(args.get(1).is_some_and(|a| a == "cleanup")),
         "selftest" => selftest(),
         "verify" => crate::verify::run(&args[1..]),
         _ => {
             println!("{HELP}");
-            return ExitCode::from(if matches!(args[0].as_str(), "help" | "--help" | "-h") { 0 } else { 2 });
+            return ExitCode::from(if matches!(args[0].as_str(), "help" | "--help" | "-h") {
+                0
+            } else {
+                2
+            });
         }
     };
     match r {
@@ -115,7 +142,10 @@ pub fn run(args: &[String]) -> ExitCode {
 }
 
 fn engine() -> Result<Engine, String> {
-    Ok(Engine::new(Catalog::builtin(), Journal::open(crate::journal_dir()).map_err(|e| e.to_string())?))
+    Ok(Engine::new(
+        Catalog::builtin(),
+        Journal::open(crate::journal_dir()).map_err(|e| e.to_string())?,
+    ))
 }
 
 fn state_name(s: State) -> &'static str {
@@ -131,7 +161,13 @@ fn list() -> Result<(), String> {
     let mut r = Router::new();
     for t in &e.catalog.tweaks {
         let s = e.state(&mut r, &t.id).map_err(|e| e.to_string())?;
-        println!("{:<34} {:<8} {:<6} {}", t.id, state_name(s), if t.needs_admin() { "admin" } else { "" }, t.title.en);
+        println!(
+            "{:<34} {:<8} {:<6} {}",
+            t.id,
+            state_name(s),
+            if t.needs_admin() { "admin" } else { "" },
+            t.title.en
+        );
     }
     Ok(())
 }
@@ -144,17 +180,33 @@ fn change(ids: &[String], enable: bool) -> Result<(), String> {
     let mut r = Router::new();
     let mut changes = Vec::new();
     for id in ids {
-        changes.extend(e.plan(&mut r, id, enable).map_err(|e| e.to_string())?.changes);
+        changes.extend(
+            e.plan(&mut r, id, enable)
+                .map_err(|e| e.to_string())?
+                .changes,
+        );
     }
     if changes.is_empty() {
         println!("nothing to change");
         return Ok(());
     }
     for c in &changes {
-        println!("{}: {}  {} -> {}", c.tweak, c.target, show(&c.before), show(&c.after));
+        println!(
+            "{}: {}  {} -> {}",
+            c.tweak,
+            c.target,
+            show(&c.before),
+            show(&c.after)
+        );
     }
-    let label = format!("{} {}", if enable { "apply" } else { "revert" }, ids.join(", "));
-    let s = e.apply(&mut r, &label, changes).map_err(|e| e.to_string())?;
+    let label = format!(
+        "{} {}",
+        if enable { "apply" } else { "revert" },
+        ids.join(", ")
+    );
+    let s = e
+        .apply(&mut r, &label, changes)
+        .map_err(|e| e.to_string())?;
     println!("done: {} change(s), session {}", s.changes.len(), s.id);
     Ok(())
 }
@@ -168,17 +220,32 @@ fn profile(args: &[String]) -> Result<(), String> {
         None | Some("list") => {
             for p in &builtin {
                 let (wanted, _) = ProfileFile::from(p).resolve(&e.catalog);
-                let done = wanted.iter().filter(|(id, on)| e.state(&mut r, id).ok() == Some(if *on { State::On } else { State::Off })).count();
-                println!("{:<12} {:>2}/{:<2} on   {}", p.id, done, wanted.len(), p.title.en);
+                let done = wanted
+                    .iter()
+                    .filter(|(id, on)| {
+                        e.state(&mut r, id).ok() == Some(if *on { State::On } else { State::Off })
+                    })
+                    .count();
+                println!(
+                    "{:<12} {:>2}/{:<2} on   {}",
+                    p.id,
+                    done,
+                    wanted.len(),
+                    p.title.en
+                );
             }
             Ok(())
         }
         Some("apply") => {
-            let which = args.get(1).ok_or("usage: rwm profile apply <id|file> [--dry-run]")?;
+            let which = args
+                .get(1)
+                .ok_or("usage: rwm profile apply <id|file> [--dry-run]")?;
             let dry = args.iter().any(|a| a == "--dry-run");
             let file = match builtin.iter().find(|p| p.id == *which) {
                 Some(p) => ProfileFile::from(p),
-                None => ProfileFile::parse(&std::fs::read_to_string(which).map_err(|e| format!("{which}: {e}"))?)?,
+                None => ProfileFile::parse(
+                    &std::fs::read_to_string(which).map_err(|e| format!("{which}: {e}"))?,
+                )?,
             };
             let (wanted, unknown) = file.resolve(&e.catalog);
             for id in &unknown {
@@ -189,7 +256,13 @@ fn profile(args: &[String]) -> Result<(), String> {
                 changes.extend(e.plan(&mut r, id, *on).map_err(|e| e.to_string())?.changes);
             }
             for c in &changes {
-                println!("{}: {}  {} -> {}", c.tweak, c.target, show(&c.before), show(&c.after));
+                println!(
+                    "{}: {}  {} -> {}",
+                    c.tweak,
+                    c.target,
+                    show(&c.before),
+                    show(&c.after)
+                );
             }
             if changes.is_empty() {
                 println!("nothing to change: every tweak of the profile is already set");
@@ -199,20 +272,35 @@ fn profile(args: &[String]) -> Result<(), String> {
                 println!("dry run: {} change(s), nothing written", changes.len());
                 return Ok(());
             }
-            let label = lf!("ملف التعريف «{}»", "Profile “{}”", if file.title.is_empty() { which.as_str() } else { file.title.as_str() });
-            let s = e.apply(&mut r, &label, changes).map_err(|e| e.to_string())?;
+            let label = lf!(
+                "ملف التعريف «{}»",
+                "Profile “{}”",
+                if file.title.is_empty() {
+                    which.as_str()
+                } else {
+                    file.title.as_str()
+                }
+            );
+            let s = e
+                .apply(&mut r, &label, changes)
+                .map_err(|e| e.to_string())?;
             println!("done: {} change(s), session {}", s.changes.len(), s.id);
             Ok(())
         }
         Some("export") => {
             let path = args.get(1).ok_or("usage: rwm profile export <file>")?;
             let mut on = Vec::new();
-            for t in &e.catalog.tweaks {
+            for t in e.catalog.tweaks.iter().filter(|t| t.listed()) {
                 if e.state(&mut r, &t.id).map_err(|e| e.to_string())? == State::On {
                     on.push(t.id.clone());
                 }
             }
-            let f = ProfileFile { format: rwm_tweaks::profile::FORMAT, title: String::new(), on, default: Vec::new() };
+            let f = ProfileFile {
+                format: rwm_tweaks::profile::FORMAT,
+                title: String::new(),
+                on,
+                default: Vec::new(),
+            };
             std::fs::write(path, f.to_toml()).map_err(|e| format!("{path}: {e}"))?;
             println!("saved {} tweak(s) to {path}", f.on.len());
             Ok(())
@@ -228,7 +316,13 @@ fn update(args: &[String]) -> Result<(), String> {
             match update::check()? {
                 Some(offer) => {
                     let m = &offer.manifest;
-                    println!("version {} is available (this copy: {}), {} bytes, {}", m.version, update::CURRENT, m.file.size, m.date);
+                    println!(
+                        "version {} is available (this copy: {}), {} bytes, {}",
+                        m.version,
+                        update::CURRENT,
+                        m.file.size,
+                        m.date
+                    );
                     println!("signature verified; run `rwm update install` to install it");
                 }
                 None => println!("up to date ({})", update::CURRENT),
@@ -237,36 +331,53 @@ fn update(args: &[String]) -> Result<(), String> {
         }
         "install" => {
             // --from <folder>: a release copied by hand (no network), checked the same way.
-            let (offer, data) = if let Some(dir) = args.get(1).filter(|a| *a == "--from").and(args.get(2)) {
-                let (offer, data) = update::read_local(std::path::Path::new(dir))?;
-                if !rwm_core::update::is_newer(&offer.manifest.version, update::CURRENT) {
-                    return Err(format!("{} is not newer than this copy ({})", offer.manifest.version, update::CURRENT));
-                }
-                (offer, data)
-            } else {
-                let Some(offer) = update::check()? else {
-                    println!("up to date ({})", update::CURRENT);
-                    return Ok(());
+            let (offer, data) =
+                if let Some(dir) = args.get(1).filter(|a| *a == "--from").and(args.get(2)) {
+                    let (offer, data) = update::read_local(std::path::Path::new(dir))?;
+                    if !rwm_core::update::is_newer(&offer.manifest.version, update::CURRENT) {
+                        return Err(format!(
+                            "{} is not newer than this copy ({})",
+                            offer.manifest.version,
+                            update::CURRENT
+                        ));
+                    }
+                    (offer, data)
+                } else {
+                    let Some(offer) = update::check()? else {
+                        println!("up to date ({})", update::CURRENT);
+                        return Ok(());
+                    };
+                    println!("downloading {}...", offer.manifest.file.name);
+                    let data = update::download(&offer, &mut |_, _| true)?;
+                    (offer, data)
                 };
-                println!("downloading {}...", offer.manifest.file.name);
-                let data = update::download(&offer, &mut |_, _| true)?;
-                (offer, data)
-            };
             update::install(&offer, &data, &mut Router::new())?;
-            println!("installed {}; it starts the next time rwm.exe runs", offer.manifest.version);
+            println!(
+                "installed {}; it starts the next time rwm.exe runs",
+                offer.manifest.version
+            );
             Ok(())
         }
         "verify" => {
             let dir = args.get(1).ok_or("usage: rwm update verify <folder>")?;
             let (offer, _) = update::read_local(std::path::Path::new(dir))?;
             let m = &offer.manifest;
-            println!("ok: {} {} ({} bytes, sha256 {}), signed with the pinned key", m.file.name, m.version, m.file.size, m.file.sha256);
+            println!(
+                "ok: {} {} ({} bytes, sha256 {}), signed with the pinned key",
+                m.file.name, m.version, m.file.size, m.file.sha256
+            );
             if !rwm_core::update::is_newer(&m.version, update::CURRENT) {
-                println!("note: {} is not newer than this copy ({}), so this copy would not offer it", m.version, update::CURRENT);
+                println!(
+                    "note: {} is not newer than this copy ({}), so this copy would not offer it",
+                    m.version,
+                    update::CURRENT
+                );
             }
             Ok(())
         }
-        other => Err(format!("unknown update command {other:?} (check, install, verify <folder>)")),
+        other => Err(format!(
+            "unknown update command {other:?} (check, install, verify <folder>)"
+        )),
     }
 }
 
@@ -284,8 +395,20 @@ fn changed() -> Result<(), String> {
 
 fn history() -> Result<(), String> {
     for s in engine()?.journal.list().map_err(|e| e.to_string())? {
-        let status = if s.undone_by.is_some() { "undone" } else if s.undoes.is_some() { "undo" } else { "" };
-        println!("{}  {:>2} change(s)  {:<6}  {}", s.id, s.changes.len(), status, s.label);
+        let status = if s.undone_by.is_some() {
+            "undone"
+        } else if s.undoes.is_some() {
+            "undo"
+        } else {
+            ""
+        };
+        println!(
+            "{}  {:>2} change(s)  {:<6}  {}",
+            s.id,
+            s.changes.len(),
+            status,
+            s.label
+        );
     }
     Ok(())
 }
@@ -294,10 +417,20 @@ fn undo(id: Option<&str>) -> Result<(), String> {
     let e = engine()?;
     let id = match id {
         Some(id) => id.to_string(),
-        None => e.journal.last_undoable().map_err(|e| e.to_string())?.ok_or("nothing to undo")?.id,
+        None => {
+            e.journal
+                .last_undoable()
+                .map_err(|e| e.to_string())?
+                .ok_or("nothing to undo")?
+                .id
+        }
     };
     let s = e.undo(&mut Router::new(), &id).map_err(|e| e.to_string())?;
-    println!("undone: restored {} value(s), session {}", s.changes.len(), s.id);
+    println!(
+        "undone: restored {} value(s), session {}",
+        s.changes.len(),
+        s.id
+    );
     Ok(())
 }
 
@@ -310,13 +443,30 @@ fn gb(b: u64) -> String {
 fn system() -> Result<(), String> {
     use rwm_win::hardware as hw;
     let os = rwm_win::system::os_info();
-    println!("windows    {} {} (build {})", os.product, os.version, os.build);
+    println!(
+        "windows    {} {} (build {})",
+        os.product, os.version, os.build
+    );
     let c = hw::cpu();
-    println!("processor  {} ({} cores, {} threads, {} MHz)", c.name, c.cores, c.threads, c.mhz);
+    println!(
+        "processor  {} ({} cores, {} threads, {} MHz)",
+        c.name, c.cores, c.threads, c.mhz
+    );
     let m = hw::memory();
-    println!("memory     {} of {} in use", gb(m.total - m.available), gb(m.total));
+    println!(
+        "memory     {} of {} in use",
+        gb(m.total - m.available),
+        gb(m.total)
+    );
     for d in hw::disks() {
-        println!("disk       {} {:<12} {:<5} {} free of {}", d.letter, d.label, d.fs, gb(d.free), gb(d.total));
+        println!(
+            "disk       {} {:<12} {:<5} {} free of {}",
+            d.letter,
+            d.label,
+            d.fs,
+            gb(d.free),
+            gb(d.total)
+        );
     }
     for g in hw::gpus() {
         println!("graphics   {} ({})", g.name, gb(g.memory));
@@ -326,7 +476,12 @@ fn system() -> Result<(), String> {
     println!("board      {}", f.board);
     println!("bios       {} {}", f.bios, f.bios_date);
     let up = hw::uptime_secs();
-    println!("uptime     {}d {}h {}m", up / 86400, up % 86400 / 3600, up % 3600 / 60);
+    println!(
+        "uptime     {}d {}h {}m",
+        up / 86400,
+        up % 86400 / 3600,
+        up % 3600 / 60
+    );
     Ok(())
 }
 
@@ -335,7 +490,18 @@ fn processes() -> Result<(), String> {
     ps.sort_by_key(|p| std::cmp::Reverse(p.memory));
     println!("{:>7}  {:>10}  {:>7}  name", "pid", "memory", "threads");
     for p in &ps {
-        println!("{:>7}  {:>7} MB  {:>7}  {}{}", p.pid, p.memory >> 20, p.threads, p.name, if rwm_win::procs::is_critical(&p.name, p.pid) { "  (critical)" } else { "" });
+        println!(
+            "{:>7}  {:>7} MB  {:>7}  {}{}",
+            p.pid,
+            p.memory >> 20,
+            p.threads,
+            p.name,
+            if rwm_win::procs::is_critical(&p.name, p.pid) {
+                "  (critical)"
+            } else {
+                ""
+            }
+        );
     }
     println!("{} processes", ps.len());
     Ok(())
@@ -363,29 +529,54 @@ fn apply_changes(label: &str, changes: Vec<rwm_core::journal::Change>) -> Result
     for c in &changes {
         println!("{}  {} -> {}", c.target, show(&c.before), show(&c.after));
     }
-    let s = engine()?.apply(&mut Router::new(), label, changes).map_err(|e| e.to_string())?;
-    println!("done: {} change(s), session {} (undo with `rwm undo`)", s.changes.len(), s.id);
+    let s = engine()?
+        .apply(&mut Router::new(), label, changes)
+        .map_err(|e| e.to_string())?;
+    println!(
+        "done: {} change(s), session {} (undo with `rwm undo`)",
+        s.changes.len(),
+        s.id
+    );
     Ok(())
 }
 
 fn startup_set(name: Option<&String>, enable: bool) -> Result<(), String> {
     let name = name.ok_or("name a startup entry (see `rwm startup`)")?;
     let all = rwm_win::startup::list();
-    let found: Vec<_> = all.iter().filter(|e| e.name.eq_ignore_ascii_case(name)).collect();
+    let found: Vec<_> = all
+        .iter()
+        .filter(|e| e.name.eq_ignore_ascii_case(name))
+        .collect();
     let e = match found.as_slice() {
         [e] => *e,
         [] => return Err(format!("no startup entry called {name}")),
-        _ => return Err(format!("{name} is registered more than once; use the app to pick one")),
+        _ => {
+            return Err(format!(
+                "{name} is registered more than once; use the app to pick one"
+            ));
+        }
     };
-    let label = format!("{} {} at startup", if enable { "Start" } else { "Stop starting" }, e.name);
-    apply_changes(&label, crate::manage::startup_change(e, enable).into_iter().collect())
+    let label = format!(
+        "{} {} at startup",
+        if enable { "Start" } else { "Stop starting" },
+        e.name
+    );
+    apply_changes(
+        &label,
+        crate::manage::startup_change(e, enable)
+            .into_iter()
+            .collect(),
+    )
 }
 
 fn services(filter: Option<&String>) -> Result<(), String> {
     let f = filter.map(|s| s.to_lowercase()).unwrap_or_default();
     let mut r = Router::new();
     for s in rwm_win::services::list().map_err(|e| e.to_string())? {
-        if !f.is_empty() && !s.name.to_lowercase().contains(&f) && !s.display.to_lowercase().contains(&f) {
+        if !f.is_empty()
+            && !s.name.to_lowercase().contains(&f)
+            && !s.display.to_lowercase().contains(&f)
+        {
             continue;
         }
         let (mode, _, _) = crate::manage::service_mode(&mut r, &s.name)?;
@@ -396,7 +587,13 @@ fn services(filter: Option<&String>) -> Result<(), String> {
         } else {
             ""
         };
-        println!("{:<30} {:<8} {:<11} {}{lock}", s.name, format!("{:?}", s.status).to_lowercase(), crate::manage::mode_en(mode), s.display);
+        println!(
+            "{:<30} {:<8} {:<11} {}{lock}",
+            s.name,
+            format!("{:?}", s.status).to_lowercase(),
+            crate::manage::mode_en(mode),
+            s.display
+        );
     }
     Ok(())
 }
@@ -405,9 +602,12 @@ fn service_set(name: Option<&String>, mode: Option<&String>) -> Result<(), Strin
     let (Some(name), Some(mode)) = (name, mode) else {
         return Err("usage: rwm service <name> <auto|delayed|manual|disabled>".into());
     };
-    let want = crate::manage::parse_mode(mode).ok_or("start type must be auto, delayed, manual or disabled")?;
+    let want = crate::manage::parse_mode(mode)
+        .ok_or("start type must be auto, delayed, manual or disabled")?;
     if rwm_core::policy::is_protected_service(name) {
-        return Err(format!("{name} is essential to Windows and cannot be changed"));
+        return Err(format!(
+            "{name} is essential to Windows and cannot be changed"
+        ));
     }
     let s = rwm_win::services::list()
         .map_err(|e| e.to_string())?
@@ -415,10 +615,16 @@ fn service_set(name: Option<&String>, mode: Option<&String>) -> Result<(), Strin
         .find(|s| s.name.eq_ignore_ascii_case(name))
         .ok_or_else(|| format!("no service called {name}"))?;
     if s.per_user {
-        return Err(format!("{} is a per-user service; Windows manages its start type", s.name));
+        return Err(format!(
+            "{} is a per-user service; Windows manages its start type",
+            s.name
+        ));
     }
     let changes = crate::manage::service_plan(&mut Router::new(), &s.name, want)?;
-    apply_changes(&format!("Set {} to {}", s.display, crate::manage::mode_en(want)), changes)
+    apply_changes(
+        &format!("Set {} to {}", s.display, crate::manage::mode_en(want)),
+        changes,
+    )
 }
 
 fn tasks(filter: Option<&String>) -> Result<(), String> {
@@ -433,8 +639,16 @@ fn tasks(filter: Option<&String>) -> Result<(), String> {
             if t.enabled { "on" } else { "off" },
             format!("{:?}", t.state).to_lowercase(),
             t.path,
-            if failed { format!("  (last run failed 0x{:08X})", t.last_result) } else { String::new() },
-            if rwm_core::policy::is_protected_task(&t.path) { "  (protected)" } else { "" }
+            if failed {
+                format!("  (last run failed 0x{:08X})", t.last_result)
+            } else {
+                String::new()
+            },
+            if rwm_core::policy::is_protected_task(&t.path) {
+                "  (protected)"
+            } else {
+                ""
+            }
         );
     }
     Ok(())
@@ -446,7 +660,10 @@ fn task_set(path: Option<&String>, on: bool) -> Result<(), String> {
         return Err(format!("{path} keeps Windows secure and cannot be changed"));
     }
     let changes = crate::manage::task_change(&mut Router::new(), path, on)?;
-    apply_changes(&format!("{} task {path}", if on { "Enable" } else { "Disable" }), changes.into_iter().collect())
+    apply_changes(
+        &format!("{} task {path}", if on { "Enable" } else { "Disable" }),
+        changes.into_iter().collect(),
+    )
 }
 
 fn mb(b: u64) -> String {
@@ -455,10 +672,19 @@ fn mb(b: u64) -> String {
 
 fn junk() -> Result<(), String> {
     use rwm_core::junk::Junk;
-    let machine: Vec<Junk> = Junk::ALL.into_iter().filter(|k| k.for_all_users()).collect();
-    let elevated = crate::router::Router::new().measure_machine(&machine).unwrap_or_default();
+    let machine: Vec<Junk> = Junk::ALL
+        .into_iter()
+        .filter(|k| k.for_all_users())
+        .collect();
+    let elevated = crate::router::Router::new()
+        .measure_machine(&machine)
+        .unwrap_or_default();
     for k in Junk::ALL {
-        let s = elevated.iter().find(|(j, _)| *j == k).map(|(_, s)| s.clone()).unwrap_or_else(|| rwm_win::clean::measure(k));
+        let s = elevated
+            .iter()
+            .find(|(j, _)| *j == k)
+            .map(|(_, s)| s.clone())
+            .unwrap_or_else(|| rwm_win::clean::measure(k));
         let mut note = String::new();
         if s.denied {
             note.push_str("  (needs administrator to read)");
@@ -466,7 +692,17 @@ fn junk() -> Result<(), String> {
         if !s.busy.is_empty() {
             note.push_str(&format!("  (skipped, running: {})", s.busy.join(", ")));
         }
-        println!("{:<15} {:>11} {:>8} files{}{note}", k.id(), mb(s.bytes), s.files, if k.default_on() { "" } else { "  [not in default]" });
+        println!(
+            "{:<15} {:>11} {:>8} files{}{note}",
+            k.id(),
+            mb(s.bytes),
+            s.files,
+            if k.default_on() {
+                ""
+            } else {
+                "  [not in default]"
+            }
+        );
     }
     Ok(())
 }
@@ -476,13 +712,54 @@ fn clean(args: &[String]) -> Result<(), String> {
     let kinds: Vec<Junk> = if args.iter().any(|a| a == "default") {
         Junk::ALL.into_iter().filter(|k| k.default_on()).collect()
     } else {
-        args.iter().map(|a| Junk::from_id(a).ok_or(format!("unknown category {a}; run `rwm junk`"))).collect::<Result<_, _>>()?
+        args.iter()
+            .map(|a| Junk::from_id(a).ok_or(format!("unknown category {a}; run `rwm junk`")))
+            .collect::<Result<_, _>>()?
     };
     if kinds.is_empty() {
         return Err("name the categories to clean, or `default`".into());
     }
     let r = crate::router::Router::new().clean(&kinds)?;
-    println!("freed {} in {} files; {} files skipped (in use)", mb(r.bytes), r.files, r.skipped);
+    println!(
+        "freed {} in {} files; {} files skipped (in use)",
+        mb(r.bytes),
+        r.files,
+        r.skipped
+    );
+    Ok(())
+}
+
+fn schedule(what: Option<&str>, system: bool) -> Result<(), String> {
+    use crate::maintenance as m;
+    let e = |e: std::io::Error| e.to_string();
+    match (what, system) {
+        (Some("on"), false) => m::enable_user().map_err(e)?,
+        (Some("off"), false) => m::disable_user().map_err(e)?,
+        (Some("on"), true) => m::enable_system().map_err(e)?,
+        (Some("off"), true) => m::disable_system().map_err(e)?,
+        (None | Some("status"), _) => {}
+        (Some(other), _) => return Err(format!("unknown choice {other}; use on or off")),
+    }
+    let st = m::status();
+    match &st.user {
+        Some(i) => println!(
+            "weekly cleanup: on (enabled {}, next run {:?}, last run {:?}, result 0x{:08X})",
+            i.enabled, i.next_run, i.last_run, i.last_result
+        ),
+        None => println!("weekly cleanup: off"),
+    }
+    println!(
+        "Windows files too: {}",
+        if st.system { "on" } else { "off" }
+    );
+    if let Some(l) = st.last {
+        println!(
+            "last cleanup: {} freed in {} files at {}",
+            mb(l.bytes),
+            l.files,
+            l.at
+        );
+    }
     Ok(())
 }
 
@@ -490,15 +767,31 @@ fn disk(path: Option<&String>) -> Result<(), String> {
     let root = std::path::PathBuf::from(path.map(String::as_str).unwrap_or(r"C:\"));
     let t = rwm_win::diskscan::scan(&root, &Default::default()).map_err(|e| e.to_string())?;
     let r = &t.dirs[0];
-    println!("{}: {} in {} files, {} folders, {} not readable, {:.2} s", root.display(), mb(r.bytes), r.files, t.dirs.len(), t.denied, t.took.as_secs_f64());
+    println!(
+        "{}: {} in {} files, {} folders, {} not readable, {:.2} s",
+        root.display(),
+        mb(r.bytes),
+        r.files,
+        t.dirs.len(),
+        t.denied,
+        t.took.as_secs_f64()
+    );
     let mut top: Vec<u32> = t.children(0).collect();
     top.sort_by_key(|&c| std::cmp::Reverse(t.dirs[c as usize].bytes));
     for c in top.into_iter().take(15) {
-        println!("  {:>11}  {}", mb(t.dirs[c as usize].bytes), t.dirs[c as usize].name);
+        println!(
+            "  {:>11}  {}",
+            mb(t.dirs[c as usize].bytes),
+            t.dirs[c as usize].name
+        );
     }
     println!("largest files:");
     for (d, name, size) in t.largest.iter().take(10) {
-        println!("  {:>11}  {}", mb(*size), t.path(*d).join(&**name).display());
+        println!(
+            "  {:>11}  {}",
+            mb(*size),
+            t.path(*d).join(&**name).display()
+        );
     }
     Ok(())
 }
@@ -531,7 +824,13 @@ fn dupes(folder: Option<&String>) -> Result<(), String> {
 fn apps() -> Result<(), String> {
     let list = rwm_win::apps::list();
     for a in &list {
-        println!("{:<50} {:<16} {:>10}  {}", a.name, a.version, mb(a.size), a.publisher);
+        println!(
+            "{:<50} {:<16} {:>10}  {}",
+            a.name,
+            a.version,
+            mb(a.size),
+            a.publisher
+        );
     }
     println!("{} programs", list.len());
     Ok(())
@@ -540,9 +839,18 @@ fn apps() -> Result<(), String> {
 fn store_apps() -> Result<(), String> {
     let list = rwm_win::appx::list().map_err(|e| e.to_string())?;
     for a in &list {
-        println!("{:<45} {:<9} {}", a.display, if a.removable { "" } else { "[windows]" }, a.name);
+        println!(
+            "{:<45} {:<9} {}",
+            a.display,
+            if a.removable { "" } else { "[windows]" },
+            a.name
+        );
     }
-    println!("{} apps, {} removable", list.len(), list.iter().filter(|a| a.removable).count());
+    println!(
+        "{} apps, {} removable",
+        list.len(),
+        list.iter().filter(|a| a.removable).count()
+    );
     Ok(())
 }
 
@@ -550,19 +858,40 @@ fn menu(q: &str) -> Result<(), String> {
     let q = q.to_lowercase();
     let list: Vec<_> = rwm_win::shellmenu::list()
         .into_iter()
-        .filter(|e| q.is_empty() || e.caption.to_lowercase().contains(&q) || e.program().to_lowercase().contains(&q))
+        .filter(|e| {
+            q.is_empty()
+                || e.caption.to_lowercase().contains(&q)
+                || e.program().to_lowercase().contains(&q)
+        })
         .collect();
     for e in &list {
         println!(
             "{:<3} {:<40} {:<30} {:<4} {}",
-            if !e.enabled { "off" } else if e.protected { "[w]" } else { "" },
+            if !e.enabled {
+                "off"
+            } else if e.protected {
+                "[w]"
+            } else {
+                ""
+            },
             e.caption,
             e.program(),
-            if e.extension { "ext" } else if e.extended { "+sh" } else { "" },
+            if e.extension {
+                "ext"
+            } else if e.extended {
+                "+sh"
+            } else {
+                ""
+            },
             e.places.join(", ")
         );
     }
-    println!("{} entries, {} from other programs, {} off", list.len(), list.iter().filter(|e| !e.microsoft).count(), list.iter().filter(|e| !e.enabled).count());
+    println!(
+        "{} entries, {} from other programs, {} off",
+        list.len(),
+        list.iter().filter(|e| !e.microsoft).count(),
+        list.iter().filter(|e| !e.enabled).count()
+    );
     Ok(())
 }
 
@@ -572,33 +901,74 @@ fn shell(which: &str) -> Result<(), String> {
     if all || which == "winx" {
         println!("== Win+X");
         for f in rwm_win::shortcuts::winx() {
-            println!("  {:<4} g{} {:<32} {}", if f.shown { "" } else { "off" }, f.group, f.title, f.link.map(|l| l.target).unwrap_or_default());
+            println!(
+                "  {:<4} g{} {:<32} {}",
+                if f.shown { "" } else { "off" },
+                f.group,
+                f.title,
+                f.link.map(|l| l.target).unwrap_or_default()
+            );
         }
     }
     if all || which == "new" {
         println!("== New");
         for i in rwm_win::shellnew::list() {
-            println!("  {:<4} {:<12} {:<36} {} value(s)", if i.shown { "" } else { "off" }, i.class, i.title, i.makers.len());
+            println!(
+                "  {:<4} {:<12} {:<36} {} value(s)",
+                if i.shown { "" } else { "off" },
+                i.class,
+                i.title,
+                i.makers.len()
+            );
         }
     }
     if all || which == "sendto" {
         println!("== Send to");
         for f in rwm_win::shortcuts::send_to() {
-            println!("  {:<4} {:<36} {}", if f.shown { "" } else { "off" }, f.title, f.name);
+            println!(
+                "  {:<4} {:<36} {}",
+                if f.shown { "" } else { "off" },
+                f.title,
+                f.name
+            );
         }
     }
     if all || which == "start" {
         let l = rwm_win::shortcuts::start_menu();
-        println!("== Start menu: {} shortcuts, {} broken, {} duplicate", l.len(), l.iter().filter(|s| s.broken).count(), l.iter().filter(|s| s.duplicate).count());
+        println!(
+            "== Start menu: {} shortcuts, {} broken, {} duplicate",
+            l.len(),
+            l.iter().filter(|s| s.broken).count(),
+            l.iter().filter(|s| s.duplicate).count()
+        );
         for s in l.iter().filter(|s| s.broken || s.duplicate) {
-            println!("  {:<6} {:<36} {}", if s.broken { "broken" } else { "dup" }, s.title, s.link.as_ref().map(|l| l.target.as_str()).unwrap_or(""));
+            println!(
+                "  {:<6} {:<36} {}",
+                if s.broken { "broken" } else { "dup" },
+                s.title,
+                s.link.as_ref().map(|l| l.target.as_str()).unwrap_or("")
+            );
         }
     }
     if all || which == "run" {
         let l = rwm_win::apppaths::list();
-        println!("== Run commands: {} ({} broken)", l.len(), l.iter().filter(|c| c.broken).count());
+        println!(
+            "== Run commands: {} ({} broken)",
+            l.len(),
+            l.iter().filter(|c| c.broken).count()
+        );
         for c in &l {
-            println!("  {:<6} {:<4} {:<24} {}", if c.broken { "broken" } else { "" }, if c.hive == Hive::CurrentUser { "user" } else { "all" }, c.alias(), c.program);
+            println!(
+                "  {:<6} {:<4} {:<24} {}",
+                if c.broken { "broken" } else { "" },
+                if c.hive == Hive::CurrentUser {
+                    "user"
+                } else {
+                    "all"
+                },
+                c.alias(),
+                c.program
+            );
         }
     }
     Ok(())
@@ -607,11 +977,19 @@ fn shell(which: &str) -> Result<(), String> {
 fn protect(which: &str, path: Option<&str>) -> Result<(), String> {
     use rwm_win::traces::Trace;
     if which == "lockers" {
-        let path = std::path::PathBuf::from(path.ok_or("usage: rwm protect lockers <file or folder>")?);
+        let path =
+            std::path::PathBuf::from(path.ok_or("usage: rwm protect lockers <file or folder>")?);
         let u = crate::protect::scan(path);
-        println!("== {} file(s) checked, {} program(s) using them", u.files, u.found.len());
+        println!(
+            "== {} file(s) checked, {} program(s) using them",
+            u.files,
+            u.found.len()
+        );
         for (l, exe) in u.found {
-            println!("  pid {:<6} type {:<4} {:<28} {} {}", l.pid, l.kind, exe, l.app, l.service);
+            println!(
+                "  pid {:<6} type {:<4} {:<28} {} {}",
+                l.pid, l.kind, exe, l.app, l.service
+            );
         }
         return Ok(());
     }
@@ -621,26 +999,53 @@ fn protect(which: &str, path: Option<&str>) -> Result<(), String> {
         println!("== Activity traces (this user)");
         for t in Trace::ALL {
             let f = rwm_win::traces::read(t);
-            println!("  {:<12} {:>6} item(s) {:>10} bytes, {} listed by name", t.id(), f.total, f.bytes, f.entries.len());
+            println!(
+                "  {:<12} {:>6} item(s) {:>10} bytes, {} listed by name",
+                t.id(),
+                f.total,
+                f.bytes,
+                f.entries.len()
+            );
         }
     }
     if all || which == "blocked" {
         let list = rwm_win::protect::blocked();
-        println!("== Programs with a Debugger in Image File Execution Options: {}", list.len());
+        println!(
+            "== Programs with a Debugger in Image File Execution Options: {}",
+            list.len()
+        );
         for (name, d) in list {
-            let who = if rwm_core::policy::blocker_path(&d).is_some() { "blocked by this app" } else { "another program" };
+            let who = if rwm_core::policy::blocker_path(&d).is_some() {
+                "blocked by this app"
+            } else {
+                "another program"
+            };
             println!("  {name:<32} {who}: {d}");
         }
     }
     if all || which == "drives" {
-        let (u, m) = (rwm_win::protect::drive_policy(rwm_core::Hive::CurrentUser), rwm_win::protect::drive_policy(rwm_core::Hive::LocalMachine));
-        println!("== Drives  NoDrives user {:#x} machine {:#x}  NoViewOnDrive user {:#x} machine {:#x}", u.0, m.0, u.1, m.1);
+        let (u, m) = (
+            rwm_win::protect::drive_policy(rwm_core::Hive::CurrentUser),
+            rwm_win::protect::drive_policy(rwm_core::Hive::LocalMachine),
+        );
+        println!(
+            "== Drives  NoDrives user {:#x} machine {:#x}  NoViewOnDrive user {:#x} machine {:#x}",
+            u.0, m.0, u.1, m.1
+        );
         for d in rwm_win::protect::drives() {
-            println!("  {}: {:<10} {:<24} {} GB{}", d.letter, format!("{:?}", d.kind), d.label, d.total / 1_000_000_000, if d.system { "  (Windows)" } else { "" });
+            println!(
+                "  {}: {:<10} {:<24} {} GB{}",
+                d.letter,
+                format!("{:?}", d.kind),
+                d.label,
+                d.total / 1_000_000_000,
+                if d.system { "  (Windows)" } else { "" }
+            );
         }
     }
     if all || which == "settings" {
-        let v = rwm_win::registry::read(&rwm_core::policy::settings_pages_target()).map_err(|e| e.to_string())?;
+        let v = rwm_win::registry::read(&rwm_core::policy::settings_pages_target())
+            .map_err(|e| e.to_string())?;
         println!("== SettingsPageVisibility: {}", rwm_core::reg::show(&v));
     }
     Ok(())
@@ -663,8 +1068,12 @@ fn net(which: &str) -> Result<(), String> {
                 mb(rx),
                 mb(tx)
             );
-            println!("       ip {:?} gw {:?} dns {:?} dhcp {}", a.ipv4, a.gateways, a.dns, a.dhcp);
-            let typed = rwm_win::setting::read(&rwm_core::policy::dns_target(&a.guid, false)).map_err(|e| e.to_string())?;
+            println!(
+                "       ip {:?} gw {:?} dns {:?} dhcp {}",
+                a.ipv4, a.gateways, a.dns, a.dhcp
+            );
+            let typed = rwm_win::setting::read(&rwm_core::policy::dns_target(&a.guid, false))
+                .map_err(|e| e.to_string())?;
             println!("       typed DNS {}", rwm_core::reg::show(&typed));
         }
     }
@@ -673,7 +1082,12 @@ fn net(which: &str) -> Result<(), String> {
         let e = rwm_win::hosts::entries(&bytes);
         println!("== HOSTS: {} entries ({} bytes)", e.len(), bytes.len());
         for x in &e {
-            println!("  {:<4} {:<16} {}", if x.active { "" } else { "off" }, x.addr, x.host);
+            println!(
+                "  {:<4} {:<16} {}",
+                if x.active { "" } else { "off" },
+                x.addr,
+                x.host
+            );
         }
     }
     if all || which == "wifi" {
@@ -687,22 +1101,48 @@ fn net(which: &str) -> Result<(), String> {
                 Err(e) if e.kind() == std::io::ErrorKind::PermissionDenied => "admin only",
                 Err(_) => "error",
             };
-            println!("  {:<9} {:<5} {:<10} {:<10} {}", if p.connected { "connected" } else { "" }, if p.auto { "auto" } else { "" }, p.auth, key, p.name);
+            println!(
+                "  {:<9} {:<5} {:<10} {:<10} {}",
+                if p.connected { "connected" } else { "" },
+                if p.auto { "auto" } else { "" },
+                p.auth,
+                key,
+                p.name
+            );
         }
     }
     if all || which == "connections" {
         let c = rwm_win::net::connections().map_err(|e| e.to_string())?;
-        let est = c.iter().filter(|x| x.tcp && x.state == rwm_win::net::TCP_ESTABLISHED).count();
-        let listen = c.iter().filter(|x| x.tcp && x.state == rwm_win::net::TCP_LISTEN).count();
-        println!("== Connections: {} endpoints, {est} established, {listen} listening (TCP), {} UDP", c.len(), c.iter().filter(|x| !x.tcp).count());
+        let est = c
+            .iter()
+            .filter(|x| x.tcp && x.state == rwm_win::net::TCP_ESTABLISHED)
+            .count();
+        let listen = c
+            .iter()
+            .filter(|x| x.tcp && x.state == rwm_win::net::TCP_LISTEN)
+            .count();
+        println!(
+            "== Connections: {} endpoints, {est} established, {listen} listening (TCP), {} UDP",
+            c.len(),
+            c.iter().filter(|x| !x.tcp).count()
+        );
     }
     Ok(())
 }
 
 fn winsxs(cleanup: bool) -> Result<(), String> {
     let r = crate::router::Router::new().component_store(cleanup)?;
-    println!("actual {}, shared with Windows {}, backups {}, cache {}", mb(r.actual), mb(r.shared_with_windows), mb(r.backups_and_disabled), mb(r.cache_and_temporary));
-    println!("reclaimable packages {}, cleanup recommended {}, last cleanup {}", r.reclaimable_packages, r.cleanup_recommended, r.last_cleanup);
+    println!(
+        "actual {}, shared with Windows {}, backups {}, cache {}",
+        mb(r.actual),
+        mb(r.shared_with_windows),
+        mb(r.backups_and_disabled),
+        mb(r.cache_and_temporary)
+    );
+    println!(
+        "reclaimable packages {}, cleanup recommended {}, last cleanup {}",
+        r.reclaimable_packages, r.cleanup_recommended, r.last_cleanup
+    );
     Ok(())
 }
 
@@ -712,10 +1152,20 @@ fn events(log: Option<&String>, days: Option<&String>) -> Result<(), String> {
         Some("application" | "app") => "Application",
         Some(other) => return Err(format!("unknown log {other}; use system or application")),
     };
-    let days: u32 = days.map(|d| d.parse().map_err(|_| "days must be a number")).transpose()?.unwrap_or(7);
+    let days: u32 = days
+        .map(|d| d.parse().map_err(|_| "days must be a number"))
+        .transpose()?
+        .unwrap_or(7);
     for g in rwm_win::events::problems(log, days, 5000).map_err(|e| e.to_string())? {
         let first_line = g.message.lines().next().unwrap_or_default();
-        println!("{:<8} x{:<4} {:<40} {:>6}  {}", format!("{:?}", g.level).to_lowercase(), g.count, g.provider, g.id, first_line);
+        println!(
+            "{:<8} x{:<4} {:<40} {:>6}  {}",
+            format!("{:?}", g.level).to_lowercase(),
+            g.count,
+            g.provider,
+            g.id,
+            first_line
+        );
     }
     Ok(())
 }
@@ -743,7 +1193,15 @@ off = { sz = "default" }
 "#;
 
 fn check(name: &str, ok: bool, detail: impl std::fmt::Display) -> bool {
-    println!("[{}] {name}{}", if ok { "PASS" } else { "FAIL" }, if ok { String::new() } else { format!(" ({detail})") });
+    println!(
+        "[{}] {name}{}",
+        if ok { "PASS" } else { "FAIL" },
+        if ok {
+            String::new()
+        } else {
+            format!(" ({detail})")
+        }
+    );
     ok
 }
 
@@ -757,15 +1215,28 @@ fn selftest() -> Result<(), String> {
     let mut all = true;
 
     // Start from a known state: Name exists with its default, Flag absent.
-    rwm_win::registry::write(&name, Some(&RegData::Sz("default".into()))).map_err(|e| e.to_string())?;
+    rwm_win::registry::write(&name, Some(&RegData::Sz("default".into())))
+        .map_err(|e| e.to_string())?;
     rwm_win::registry::write(&flag, None).map_err(|e| e.to_string())?;
 
     let mut r = Router::for_selftest();
-    all &= check("state before apply is default", e.state(&mut r, "selftest.flag").map_err(|e| e.to_string())? == State::Off, "");
+    all &= check(
+        "state before apply is default",
+        e.state(&mut r, "selftest.flag")
+            .map_err(|e| e.to_string())?
+            == State::Off,
+        "",
+    );
 
-    let plan = e.plan(&mut r, "selftest.flag", true).map_err(|e| e.to_string())?;
+    let plan = e
+        .plan(&mut r, "selftest.flag", true)
+        .map_err(|e| e.to_string())?;
     let s = e.apply(&mut r, "selftest", plan.changes);
-    all &= check("apply through the helper process", s.is_ok() && r.broker_running(), format!("{:?}", s.as_ref().err()));
+    all &= check(
+        "apply through the helper process",
+        s.is_ok() && r.broker_running(),
+        format!("{:?}", s.as_ref().err()),
+    );
     let Ok(s) = s else {
         return Err("self-test failed".into());
     };
@@ -775,17 +1246,36 @@ fn selftest() -> Result<(), String> {
             && rwm_win::registry::read(&name).ok().flatten() == Some(RegData::Sz("اختبار".into())),
         "",
     );
-    all &= check("journal recorded previous values", s.changes.iter().any(|c| c.before.is_none()) && s.changes.iter().any(|c| c.before == Some(RegData::Sz("default".into()))), "");
+    all &= check(
+        "journal recorded previous values",
+        s.changes.iter().any(|c| c.before.is_none())
+            && s.changes
+                .iter()
+                .any(|c| c.before == Some(RegData::Sz("default".into()))),
+        "",
+    );
 
     let evil = RegTarget::parse(r"HKCU\Software\RwmTestEvil", "x").unwrap();
     let denied = r.write(&evil, Some(&RegData::Dword(1)));
-    all &= check("helper refuses targets outside the catalog", denied.as_ref().is_err_and(|m| m.contains("refused")), format!("{denied:?}"));
+    all &= check(
+        "helper refuses targets outside the catalog",
+        denied.as_ref().is_err_and(|m| m.contains("refused")),
+        format!("{denied:?}"),
+    );
     let run = RegTarget::parse(r"HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Run", "x").unwrap();
     let denied = r.write(&run, Some(&RegData::Sz("evil.exe".into())));
-    all &= check("helper refuses the Run key", denied.as_ref().is_err_and(|m| m.contains("refused")), format!("{denied:?}"));
+    all &= check(
+        "helper refuses the Run key",
+        denied.as_ref().is_err_and(|m| m.contains("refused")),
+        format!("{denied:?}"),
+    );
 
     let u = e.undo(&mut r, &s.id);
-    all &= check("undo through the helper", u.is_ok(), format!("{:?}", u.err()));
+    all &= check(
+        "undo through the helper",
+        u.is_ok(),
+        format!("{:?}", u.err()),
+    );
     all &= check(
         "undo restored exact previous values",
         rwm_win::registry::read(&flag).ok().flatten().is_none()
@@ -796,19 +1286,34 @@ fn selftest() -> Result<(), String> {
     drop(r); // closes the pipe; the helper exits
 
     // A helper told that some other process is its parent must refuse to serve us.
-    let other_parent = rwm_win::process::image_path(std::process::id()).ok().and(Some(4u32)); // PID 4 = System
+    let other_parent = rwm_win::process::image_path(std::process::id())
+        .ok()
+        .and(Some(4u32)); // PID 4 = System
     let impostor = (|| -> Result<Option<u32>, String> {
         let pipe = rwm_win::pipe::random_name();
         let server = rwm_win::pipe::PipeServer::create(&pipe).map_err(|e| e.to_string())?;
         let exe = std::env::current_exe().map_err(|e| e.to_string())?;
-        let args = format!("--broker --pipe {pipe} --parent {} --allow-test-key", other_parent.unwrap());
+        let args = format!(
+            "--broker --pipe {pipe} --parent {} --allow-test-key",
+            other_parent.unwrap()
+        );
         let p = rwm_win::process::launch(&exe, &args, false).map_err(|e| e.to_string())?;
         let _ = server.accept(&p, std::time::Duration::from_secs(5));
         Ok(p.wait_exit(5000))
     })();
-    all &= check("helper refuses a pipe not owned by its parent", impostor == Ok(Some(3)), format!("{impostor:?}"));
+    all &= check(
+        "helper refuses a pipe not owned by its parent",
+        impostor == Ok(Some(3)),
+        format!("{impostor:?}"),
+    );
 
     let _ = std::fs::remove_dir_all(&dir);
-    let _ = std::process::Command::new("reg").args(["delete", r"HKCU\Software\RwmTest", "/f"]).output();
-    if all { Ok(()) } else { Err("self-test failed".into()) }
+    let _ = std::process::Command::new("reg")
+        .args(["delete", r"HKCU\Software\RwmTest", "/f"])
+        .output();
+    if all {
+        Ok(())
+    } else {
+        Err("self-test failed".into())
+    }
 }

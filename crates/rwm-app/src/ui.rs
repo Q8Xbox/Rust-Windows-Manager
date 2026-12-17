@@ -3,10 +3,10 @@
 
 use crate::cleaner::{Cleaner, Pending};
 use crate::custom::Custom;
-use crate::network::Network;
-use crate::protect::Protect;
 use crate::menus::Menus;
+use crate::network::Network;
 use crate::programs::{Programs, Removing};
+use crate::protect::Protect;
 use crate::router::Router;
 use crate::tools::Tools;
 use rwm_core::journal::{Change, Journal, Session};
@@ -25,33 +25,224 @@ slint::include_modules!();
 /// (id, Arabic label, English label, Arabic subtitle, English subtitle, icon glyph)
 const PAGES: &[(&str, &str, &str, &str, &str, &str)] = &[
     ("home", "الرئيسية", "Home", "", "", "\u{E80F}"),
-    ("speed", "السرعة", "Speed", "الإقلاع والاستجابة والخدمات التي تعمل في الخلفية.", "Startup time, responsiveness and the services that run in the background.", "\u{EC4A}"),
-    ("explorer", "مستكشف الملفات", "File Explorer", "كيف يعرض Windows ملفاتك ومجلداتك.", "How Windows shows your files and folders.", "\u{EC50}"),
-    ("taskbar", "شريط المهام وابدأ", "Taskbar and Start", "ما يظهر في شريط المهام وقائمة ابدأ.", "What appears on the taskbar and in the Start menu.", "\u{E71D}"),
-    ("appearance", "المظهر", "Appearance", "الألوان والوضع الداكن وتفاصيل سطح المكتب.", "Colors, dark mode and desktop details.", "\u{E790}"),
-    ("privacy", "الخصوصية", "Privacy", "ما يسجّله Windows عن استخدامك وما يقترحه عليك.", "What Windows records about how you use it, and what it suggests to you.", "\u{E72E}"),
-    ("security", "الأمان", "Security", "إعدادات تصعّب الوصول غير المصرّح به إلى جهازك.", "Settings that make unauthorized access to your PC harder.", "\u{EA18}"),
-    ("updates", "التحديثات", "Updates", "متى ينزّل Windows التحديثات وكيف يثبّتها.", "When Windows downloads updates and how it installs them.", "\u{E895}"),
-    ("system", "النظام", "System", "مواصفات جهازك وحالته الآن.", "Your PC's specs and how it is doing right now.", "\u{E7F8}"),
-    ("processes", "العمليات", "Processes", "البرامج التي تعمل الآن، وما تستهلكه من المعالج والذاكرة.", "The programs running now, and how much processor and memory they use.", "\u{E9D9}"),
-    ("startup", "بدء التشغيل", "Startup apps", "البرامج التي تبدأ عند تسجيل الدخول. إيقافها يسرّع بدء Windows ولا يحذفها.", "Programs that start when you sign in. Turning them off makes Windows start faster and doesn't delete them.", "\u{E768}"),
-    ("services", "الخدمات", "Services", "اختر متى تبدأ كل خدمة. الخدمات الأساسية للنظام مقفلة لحمايتك.", "Choose when each service starts. Services Windows depends on are locked to protect you.", "\u{E912}"),
-    ("tasks", "المهام المجدولة", "Scheduled tasks", "ما يشغّله Windows والبرامج بجدول زمني. تعطيل المهمة يوقفها ولا يحذفها.", "What Windows and your programs run on a schedule. Turning a task off stops it without deleting it.", "\u{E787}"),
-    ("events", "الأحداث", "Events", "الأخطاء والتحذيرات التي سجّلها Windows في آخر 7 أيام، مجمّعة حسب مصدرها.", "Errors and warnings Windows logged in the last 7 days, grouped by source.", "\u{E7BA}"),
-    ("repair", "إصلاح", "Repair", "أدوات Windows نفسها لفحص ملفات النظام والقرص والشبكة وإصلاحها، ونقاط الاستعادة. يعمل إصلاح واحد في كل مرة.", "Windows' own tools for checking and repairing system files, the disk and the network, plus restore points. One repair runs at a time.", "\u{E90F}"),
-    ("cleaner", "التنظيف", "Cleanup", "ملفات مؤقتة وذاكرات تخزين تعيد البرامج إنشاءها. لا يُلمس أي ملف شخصي.", "Temporary files and caches that programs create again. Your personal files are never touched.", "\u{E74D}"),
-    ("disk", "مساحة القرص", "Disk space", "ما يشغل أقراصك، مجلدًا مجلدًا. الفحص قراءة فقط، والحذف إلى سلة المحذوفات.", "What fills your drives, folder by folder. Scanning is read-only, and deleting goes to the Recycle Bin.", "\u{EDA2}"),
-    ("duplicates", "الملفات المكررة", "Duplicate files", "نسخ متطابقة المحتوى تمامًا، لا بالاسم فقط. تبقى نسخة من كل ملف، والباقي إلى سلة المحذوفات.", "Copies with exactly the same content, not just the same name. One copy of each file stays; the rest go to the Recycle Bin.", "\u{E8C8}"),
-    ("apps", "البرامج", "Apps", "إزالة البرامج وتطبيقات Store، ثم البحث عما تتركه خلفها من مجلدات.", "Uninstall programs and Store apps, then find the folders they leave behind.", "\u{ECAA}"),
-    ("menus", "قائمة الزر الأيمن", "Context menu", "ما تضيفه البرامج وWindows إلى القائمة عند النقر بالزر الأيمن. الإخفاء لا يحذف شيئًا، ويمكن التراجع عنه.", "What programs and Windows add to the menu you get when you right-click. Hiding deletes nothing, and you can undo it.", "\u{E8FD}"),
-    ("custom", "القوائم والاختصارات", "Menus and shortcuts", "قائمة Win+X و«جديد» و«إرسال إلى» واختصارات قائمة ابدأ وأوامر التشغيل. كل إخفاء أو حذف يمكن التراجع عنه من السجل.", "The Win+X menu, “New”, “Send to”, Start menu shortcuts and Run commands. You can undo any hide or delete from History.", "\u{E80A}"),
-    ("network", "الشبكة", "Network", "بطاقات الشبكة وحركة بياناتها، وخوادم DNS، وملف HOSTS، وشبكات Wi-Fi المحفوظة، والبرامج المتصلة الآن.", "Network adapters and their traffic, DNS servers, the HOSTS file, saved Wi-Fi networks, and the programs connected now.", "\u{E968}"),
-    ("protect", "الحماية", "Protection", "آثار نشاطك على الجهاز، والبرامج الممنوعة، والأقراص المخفية، وصفحات الإعدادات، والملفات التي يستعملها برنامج آخر.", "Activity traces on your PC, blocked programs, hidden drives, Settings pages, and files in use by another program.", "\u{E8D7}"),
-    ("history", "السجل", "History", "كل تغيير طبّقته، مع إمكانية التراجع عنه.", "Every change you applied, ready to undo.", "\u{E81C}"),
-    ("about", "عن البرنامج", "About", "الإصدار والتحديثات، وأين يحفظ البرنامج بياناته.", "Version, updates, and where the app keeps its data.", "\u{E946}"),
+    (
+        "speed",
+        "السرعة",
+        "Speed",
+        "الإقلاع والاستجابة والخدمات التي تعمل في الخلفية.",
+        "Startup time, responsiveness and the services that run in the background.",
+        "\u{EC4A}",
+    ),
+    (
+        "explorer",
+        "مستكشف الملفات",
+        "File Explorer",
+        "كيف يعرض Windows ملفاتك ومجلداتك.",
+        "How Windows shows your files and folders.",
+        "\u{EC50}",
+    ),
+    (
+        "taskbar",
+        "شريط المهام وابدأ",
+        "Taskbar and Start",
+        "ما يظهر في شريط المهام وقائمة ابدأ.",
+        "What appears on the taskbar and in the Start menu.",
+        "\u{E71D}",
+    ),
+    (
+        "appearance",
+        "المظهر",
+        "Appearance",
+        "الألوان والوضع الداكن وتفاصيل سطح المكتب.",
+        "Colors, dark mode and desktop details.",
+        "\u{E790}",
+    ),
+    (
+        "privacy",
+        "الخصوصية",
+        "Privacy",
+        "ما يسجّله Windows عن استخدامك وما يقترحه عليك.",
+        "What Windows records about how you use it, and what it suggests to you.",
+        "\u{E72E}",
+    ),
+    (
+        "security",
+        "الأمان",
+        "Security",
+        "إعدادات تصعّب الوصول غير المصرّح به إلى جهازك.",
+        "Settings that make unauthorized access to your PC harder.",
+        "\u{EA18}",
+    ),
+    (
+        "updates",
+        "التحديثات",
+        "Updates",
+        "متى ينزّل Windows التحديثات وكيف يثبّتها.",
+        "When Windows downloads updates and how it installs them.",
+        "\u{E895}",
+    ),
+    (
+        "system",
+        "النظام",
+        "System",
+        "مواصفات جهازك وحالته الآن.",
+        "Your PC's specs and how it is doing right now.",
+        "\u{E7F8}",
+    ),
+    (
+        "processes",
+        "العمليات",
+        "Processes",
+        "البرامج التي تعمل الآن، وما تستهلكه من المعالج والذاكرة.",
+        "The programs running now, and how much processor and memory they use.",
+        "\u{E9D9}",
+    ),
+    (
+        "startup",
+        "بدء التشغيل",
+        "Startup apps",
+        "البرامج التي تبدأ عند تسجيل الدخول. إيقافها يسرّع بدء Windows ولا يحذفها.",
+        "Programs that start when you sign in. Turning them off makes Windows start faster and doesn't delete them.",
+        "\u{E768}",
+    ),
+    (
+        "services",
+        "الخدمات",
+        "Services",
+        "اختر متى تبدأ كل خدمة. الخدمات الأساسية للنظام مقفلة لحمايتك.",
+        "Choose when each service starts. Services Windows depends on are locked to protect you.",
+        "\u{E912}",
+    ),
+    (
+        "tasks",
+        "المهام المجدولة",
+        "Scheduled tasks",
+        "ما يشغّله Windows والبرامج بجدول زمني. تعطيل المهمة يوقفها ولا يحذفها.",
+        "What Windows and your programs run on a schedule. Turning a task off stops it without deleting it.",
+        "\u{E787}",
+    ),
+    (
+        "events",
+        "الأحداث",
+        "Events",
+        "الأخطاء والتحذيرات التي سجّلها Windows في آخر 7 أيام، مجمّعة حسب مصدرها.",
+        "Errors and warnings Windows logged in the last 7 days, grouped by source.",
+        "\u{E7BA}",
+    ),
+    (
+        "repair",
+        "إصلاح",
+        "Repair",
+        "أدوات Windows نفسها لفحص ملفات النظام والقرص والشبكة وإصلاحها، ونقاط الاستعادة. يعمل إصلاح واحد في كل مرة.",
+        "Windows' own tools for checking and repairing system files, the disk and the network, plus restore points. One repair runs at a time.",
+        "\u{E90F}",
+    ),
+    (
+        "checkup",
+        "فحص الأمان",
+        "Security check",
+        "يقرأ حالة مكافحة الفيروسات والجدار والتحديثات وغيرها دون أن يغيّر شيئًا. كل إصلاح يُراجع قبل تطبيقه، ويمكن التراجع عنه من السجل.",
+        "Reads how antivirus, the firewall, updates and more are set, without changing anything. Every fix is reviewed before it is applied, and you can undo it from History.",
+        "\u{E83D}",
+    ),
+    (
+        "modes",
+        "أوضاع الألعاب والعمل",
+        "Game and work modes",
+        "بنقرة واحدة: خطة طاقة أخرى وإيقاف الخدمات التي تختارها، ثم يعود كل شيء كما كان بنقرة أخرى.",
+        "One click switches the power plan and stops the services you choose. Another click puts everything back.",
+        "\u{E7FC}",
+    ),
+    (
+        "cleaner",
+        "التنظيف",
+        "Cleanup",
+        "ملفات مؤقتة وذاكرات تخزين تعيد البرامج إنشاءها. لا يُلمس أي ملف شخصي.",
+        "Temporary files and caches that programs create again. Your personal files are never touched.",
+        "\u{E74D}",
+    ),
+    (
+        "disk",
+        "مساحة القرص",
+        "Disk space",
+        "ما يشغل أقراصك، مجلدًا مجلدًا. الفحص قراءة فقط، والحذف إلى سلة المحذوفات.",
+        "What fills your drives, folder by folder. Scanning is read-only, and deleting goes to the Recycle Bin.",
+        "\u{EDA2}",
+    ),
+    (
+        "duplicates",
+        "الملفات المكررة",
+        "Duplicate files",
+        "نسخ متطابقة المحتوى تمامًا، لا بالاسم فقط. تبقى نسخة من كل ملف، والباقي إلى سلة المحذوفات.",
+        "Copies with exactly the same content, not just the same name. One copy of each file stays; the rest go to the Recycle Bin.",
+        "\u{E8C8}",
+    ),
+    (
+        "apps",
+        "البرامج",
+        "Apps",
+        "إزالة البرامج وتطبيقات Store، ثم البحث عما تتركه خلفها من مجلدات.",
+        "Uninstall programs and Store apps, then find the folders they leave behind.",
+        "\u{ECAA}",
+    ),
+    (
+        "menus",
+        "قائمة الزر الأيمن",
+        "Context menu",
+        "ما تضيفه البرامج وWindows إلى القائمة عند النقر بالزر الأيمن. الإخفاء لا يحذف شيئًا، ويمكن التراجع عنه.",
+        "What programs and Windows add to the menu you get when you right-click. Hiding deletes nothing, and you can undo it.",
+        "\u{E8FD}",
+    ),
+    (
+        "custom",
+        "القوائم والاختصارات",
+        "Menus and shortcuts",
+        "قائمة Win+X و«جديد» و«إرسال إلى» واختصارات قائمة ابدأ وأوامر التشغيل. كل إخفاء أو حذف يمكن التراجع عنه من السجل.",
+        "The Win+X menu, “New”, “Send to”, Start menu shortcuts and Run commands. You can undo any hide or delete from History.",
+        "\u{E80A}",
+    ),
+    (
+        "network",
+        "الشبكة",
+        "Network",
+        "بطاقات الشبكة وحركة بياناتها، وخوادم DNS، وملف HOSTS، وشبكات Wi-Fi المحفوظة، والبرامج المتصلة الآن.",
+        "Network adapters and their traffic, DNS servers, the HOSTS file, saved Wi-Fi networks, and the programs connected now.",
+        "\u{E968}",
+    ),
+    (
+        "protect",
+        "الحماية",
+        "Protection",
+        "آثار نشاطك على الجهاز، والبرامج الممنوعة، والأقراص المخفية، وصفحات الإعدادات، والملفات التي يستعملها برنامج آخر.",
+        "Activity traces on your PC, blocked programs, hidden drives, Settings pages, and files in use by another program.",
+        "\u{E8D7}",
+    ),
+    (
+        "history",
+        "السجل",
+        "History",
+        "كل تغيير طبّقته، مع إمكانية التراجع عنه.",
+        "Every change you applied, ready to undo.",
+        "\u{E81C}",
+    ),
+    (
+        "about",
+        "عن البرنامج",
+        "About",
+        "الإصدار والتحديثات، وأين يحفظ البرنامج بياناته.",
+        "Version, updates, and where the app keeps its data.",
+        "\u{E946}",
+    ),
 ];
 
-type PageRow = (&'static str, &'static str, &'static str, &'static str, &'static str, &'static str);
+type PageRow = (
+    &'static str,
+    &'static str,
+    &'static str,
+    &'static str,
+    &'static str,
+    &'static str,
+);
 
 /// A page's label in the interface language.
 fn page_title(p: &PageRow) -> &'static str {
@@ -116,7 +307,25 @@ fn glyph(name: &str) -> &'static str {
     }
 }
 
-const TOOL_PAGES: [&str; 14] = ["system", "processes", "startup", "services", "tasks", "events", "cleaner", "disk", "duplicates", "apps", "menus", "custom", "network", "protect"];
+const TOOL_PAGES: [&str; 17] = [
+    "system",
+    "processes",
+    "startup",
+    "services",
+    "tasks",
+    "events",
+    "repair",
+    "checkup",
+    "modes",
+    "cleaner",
+    "disk",
+    "duplicates",
+    "apps",
+    "menus",
+    "custom",
+    "network",
+    "protect",
+];
 
 fn is_category(id: &str) -> bool {
     id != "home" && id != "history" && id != "about" && !TOOL_PAGES.contains(&id)
@@ -169,6 +378,9 @@ struct Model {
     ignored: std::collections::BTreeSet<String>,
     updates: crate::update::Updates,
     repairs: crate::repair::Repairs,
+    checkup: crate::checkup::Checkup,
+    scan: crate::scan::Scan,
+    modes: crate::modes::Modes,
 }
 
 thread_local! {
@@ -192,27 +404,67 @@ pub(crate) fn count_ar(n: usize, one: &str, two: &str, few: &str, many: &str) ->
 }
 
 fn changes_ar(n: usize) -> String {
-    crate::lang::count(n, ["تغيير واحد", "تغييران", "تغييرات", "تغييرًا"], ["change", "changes"])
+    crate::lang::count(
+        n,
+        ["تغيير واحد", "تغييران", "تغييرات", "تغييرًا"],
+        ["change", "changes"],
+    )
 }
 
 pub(crate) fn ago_ar(unix: u64) -> String {
-    let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(unix);
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_secs())
+        .unwrap_or(unix);
     let s = now.saturating_sub(unix);
     match s {
         0..60 => l!("الآن", "just now").into(),
-        60..3600 => lf!("قبل {}", "{} ago", crate::lang::count((s / 60) as usize, ["دقيقة", "دقيقتين", "دقائق", "دقيقة"], ["minute", "minutes"])),
-        3600..86400 => lf!("قبل {}", "{} ago", crate::lang::count((s / 3600) as usize, ["ساعة", "ساعتين", "ساعات", "ساعة"], ["hour", "hours"])),
+        60..3600 => lf!(
+            "قبل {}",
+            "{} ago",
+            crate::lang::count(
+                (s / 60) as usize,
+                ["دقيقة", "دقيقتين", "دقائق", "دقيقة"],
+                ["minute", "minutes"]
+            )
+        ),
+        3600..86400 => lf!(
+            "قبل {}",
+            "{} ago",
+            crate::lang::count(
+                (s / 3600) as usize,
+                ["ساعة", "ساعتين", "ساعات", "ساعة"],
+                ["hour", "hours"]
+            )
+        ),
         86400..172800 => l!("أمس", "yesterday").into(),
-        _ => lf!("قبل {}", "{} ago", crate::lang::count((s / 86400) as usize, ["يوم", "يومين", "أيام", "يومًا"], ["day", "days"])),
+        _ => lf!(
+            "قبل {}",
+            "{} ago",
+            crate::lang::count(
+                (s / 86400) as usize,
+                ["يوم", "يومين", "أيام", "يومًا"],
+                ["day", "days"]
+            )
+        ),
     }
 }
 
 fn effect_note(e: Effect) -> &'static str {
     match e {
         Effect::Immediate => "",
-        Effect::Explorer => l!("ويظهر أثره بعد إعادة فتح نوافذ المستكشف", "and shows once you reopen File Explorer windows"),
-        Effect::Signout => l!("ويسري بعد تسجيل الخروج", "and takes effect after you sign out"),
-        Effect::NextBoot => l!("ويسري بعد إعادة تشغيل الجهاز", "and takes effect after you restart your PC"),
+        Effect::Explorer => l!(
+            "ويظهر أثره بعد إعادة فتح نوافذ المستكشف",
+            "and shows once you reopen File Explorer windows"
+        ),
+        Effect::Signout => l!(
+            "ويسري بعد تسجيل الخروج",
+            "and takes effect after you sign out"
+        ),
+        Effect::NextBoot => l!(
+            "ويسري بعد إعادة تشغيل الجهاز",
+            "and takes effect after you restart your PC"
+        ),
     }
 }
 
@@ -220,7 +472,9 @@ fn effect_note(e: Effect) -> &'static str {
 /// except the engine's own "undo of «…»" wording, which follows the interface.
 fn session_label(label: &str) -> String {
     if crate::lang::en()
-        && let Some(inner) = label.strip_prefix("التراجع عن «").and_then(|r| r.strip_suffix('»'))
+        && let Some(inner) = label
+            .strip_prefix("التراجع عن «")
+            .and_then(|r| r.strip_suffix('»'))
     {
         return format!("Undo of “{}”", session_label(inner));
     }
@@ -264,13 +518,24 @@ impl Model {
     }
 
     fn profile_wanted(&self, id: &str) -> Vec<(String, bool)> {
-        self.profiles.iter().find(|p| p.id == id).map(|p| rwm_tweaks::ProfileFile::from(p).resolve(&self.engine.catalog).0).unwrap_or_default()
+        self.profiles
+            .iter()
+            .find(|p| p.id == id)
+            .map(|p| {
+                rwm_tweaks::ProfileFile::from(p)
+                    .resolve(&self.engine.catalog)
+                    .0
+            })
+            .unwrap_or_default()
     }
 
     /// Stage a ready-made profile, or take it back out when all of it is staged already.
     fn toggle_profile(&mut self, id: &str) {
         let wanted = self.profile_wanted(id);
-        let missing: Vec<&(String, bool)> = wanted.iter().filter(|(t, on)| !self.is_as_wanted(t, *on)).collect();
+        let missing: Vec<&(String, bool)> = wanted
+            .iter()
+            .filter(|(t, on)| !self.is_as_wanted(t, *on))
+            .collect();
         if !missing.is_empty() && missing.iter().all(|(t, on)| self.staged.get(t) == Some(on)) {
             for (t, _) in missing {
                 self.staged.remove(t);
@@ -285,26 +550,53 @@ impl Model {
             .iter()
             .map(|p| {
                 let wanted = self.profile_wanted(&p.id);
-                let done = wanted.iter().filter(|(t, on)| self.is_as_wanted(t, *on)).count();
-                let missing: Vec<&(String, bool)> = wanted.iter().filter(|(t, on)| !self.is_as_wanted(t, *on)).collect();
-                let staged = missing.iter().filter(|(t, on)| self.staged.get(t) == Some(on)).count();
+                let done = wanted
+                    .iter()
+                    .filter(|(t, on)| self.is_as_wanted(t, *on))
+                    .count();
+                let missing: Vec<&(String, bool)> = wanted
+                    .iter()
+                    .filter(|(t, on)| !self.is_as_wanted(t, *on))
+                    .collect();
+                let staged = missing
+                    .iter()
+                    .filter(|(t, on)| self.staged.get(t) == Some(on))
+                    .count();
                 let n = wanted.len();
                 ProfileItem {
                     id: p.id.clone().into(),
                     icon: glyph(&p.icon).into(),
                     title: crate::lang::pick(&p.title).into(),
                     desc: crate::lang::pick(&p.desc).into(),
-                    status: if done == n { l!("مطبّق كله على هذا الجهاز", "All applied on this PC").to_string() } else { lf!("{done} من {n} مطبّقة", "{done} of {n} applied") }.into(),
+                    status: if done == n {
+                        l!("مطبّق كله على هذا الجهاز", "All applied on this PC").to_string()
+                    } else {
+                        lf!("{done} من {n} مطبّقة", "{done} of {n} applied")
+                    }
+                    .into(),
                     progress: if n == 0 { 0.0 } else { done as f32 / n as f32 },
                     // highlighted only when the whole profile waits to be applied,
                     // not when another profile staged some of the same tweaks
-                    staged: if !missing.is_empty() && staged == missing.len() { staged as i32 } else { 0 },
+                    staged: if !missing.is_empty() && staged == missing.len() {
+                        staged as i32
+                    } else {
+                        0
+                    },
                     action: if missing.is_empty() {
                         "".into()
                     } else if staged == missing.len() {
                         l!("أزل من التغييرات", "Remove from changes").into()
                     } else {
-                        lf!("أضف {}", "Add {}", crate::lang::count(missing.len() - staged, ["تعديلًا واحدًا", "تعديلين", "تعديلات", "تعديلًا"], ["tweak", "tweaks"])).into()
+                        lf!(
+                            "أضف {}",
+                            "Add {}",
+                            crate::lang::count(
+                                missing.len() - staged,
+                                ["تعديلًا واحدًا", "تعديلين", "تعديلات", "تعديلًا"],
+                                ["tweak", "tweaks"]
+                            )
+                        )
+                        .into()
                     },
                 }
             })
@@ -313,12 +605,91 @@ impl Model {
 
     /// Your own profile: every tweak that is on now.
     fn own_profile(&self) -> rwm_tweaks::ProfileFile {
-        let on: Vec<String> = self.engine.catalog.tweaks.iter().filter(|t| self.actual_on(&t.id)).map(|t| t.id.clone()).collect();
-        rwm_tweaks::ProfileFile { format: rwm_tweaks::profile::FORMAT, title: lf!("إعداداتي من {}", "My settings from {}", rwm_win::system::os_info().computer), on, default: Vec::new() }
+        let on: Vec<String> = self
+            .engine
+            .catalog
+            .tweaks
+            .iter()
+            .filter(|t| t.listed() && self.actual_on(&t.id))
+            .map(|t| t.id.clone())
+            .collect();
+        rwm_tweaks::ProfileFile {
+            format: rwm_tweaks::profile::FORMAT,
+            title: lf!(
+                "إعداداتي من {}",
+                "My settings from {}",
+                rwm_win::system::os_info().computer
+            ),
+            on,
+            default: Vec::new(),
+        }
     }
 
     fn reverted_shown(&self) -> Vec<&rwm_tweaks::engine::Chosen> {
-        self.reverted.iter().filter(|c| !self.ignored.contains(&format!("{}@{}", c.tweak, c.session))).collect()
+        self.reverted
+            .iter()
+            .filter(|c| !self.ignored.contains(&format!("{}@{}", c.tweak, c.session)))
+            .collect()
+    }
+
+    /// Startup entries that are on but whose program is gone.
+    fn scan_broken_startup(&self) -> impl Iterator<Item = &rwm_win::startup::Entry> {
+        self.tools
+            .startup
+            .iter()
+            .filter(|e| e.enabled && e.missing && !self.tools.staged_startup.contains_key(&e.id()))
+    }
+
+    /// What the full scan has read so far.
+    fn scan_found(&self) -> crate::scan::Found {
+        use crate::checkup::Status;
+        if let Some(f) = &self.scan.sample {
+            return f.clone();
+        }
+        use crate::scan::Tone;
+        let state = |id: &str| self.states.get(id).copied();
+        let security = (!self.checkup.probing && self.checkup.probe.is_some()).then(|| {
+            let list = self.checkup.checks(&state);
+            let bad: Vec<_> = list
+                .iter()
+                .filter(|c| matches!(c.status, Status::Risk | Status::Advice))
+                .collect();
+            let tone = if bad.iter().any(|c| c.status == Status::Risk) {
+                Tone::Risk
+            } else if bad.is_empty() {
+                Tone::Good
+            } else {
+                Tone::Advice
+            };
+            (tone, bad.iter().map(|c| c.title.to_string()).collect())
+        });
+        let c = &self.cleaner;
+        let junk = (c.measuring.is_empty() && !c.cleaning && !c.sizes.is_empty()).then(|| {
+            c.to_clean()
+                .iter()
+                .filter_map(|k| c.sizes.get(k))
+                .map(|s| s.bytes)
+                .sum()
+        });
+        let system = std::env::var("SystemDrive").unwrap_or_else(|_| "C:".into());
+        crate::scan::Found {
+            security,
+            junk,
+            startup: Some((
+                self.tools.startup.iter().filter(|e| e.enabled).count(),
+                self.tools
+                    .startup
+                    .iter()
+                    .filter(|e| e.enabled && e.missing)
+                    .count(),
+            )),
+            disk: c
+                .drives
+                .iter()
+                .find(|d| d.letter.eq_ignore_ascii_case(&system))
+                .map(|d| (d.free, d.total)),
+            reverted: self.reverted_shown().len(),
+        }
     }
 
     fn actual_on(&self, id: &str) -> bool {
@@ -326,7 +697,11 @@ impl Model {
     }
 
     fn toggle(&mut self, id: &str) {
-        let current = self.staged.get(id).copied().unwrap_or_else(|| self.actual_on(id));
+        let current = self
+            .staged
+            .get(id)
+            .copied()
+            .unwrap_or_else(|| self.actual_on(id));
         let wanted = !current;
         if wanted == self.actual_on(id) {
             self.staged.remove(id);
@@ -344,9 +719,12 @@ impl Model {
             .iter()
             .filter(|t| {
                 if q.is_empty() {
-                    t.page == self.page
+                    t.page == self.page && t.listed()
                 } else {
-                    [&t.title.ar, &t.title.en, &t.desc.ar, &t.desc.en].iter().any(|s| s.to_lowercase().contains(&q))
+                    t.listed()
+                        && [&t.title.ar, &t.title.en, &t.desc.ar, &t.desc.en]
+                            .iter()
+                            .any(|s| s.to_lowercase().contains(&q))
                 }
             })
             .collect();
@@ -356,18 +734,38 @@ impl Model {
             let heading = if q.is_empty() {
                 crate::lang::pick(&t.section).to_string()
             } else {
-                PAGES.iter().find(|p| p.0 == t.page).map(|p| page_title(p).to_string()).unwrap_or_default()
+                PAGES
+                    .iter()
+                    .find(|p| p.0 == t.page)
+                    .map(|p| page_title(p).to_string())
+                    .unwrap_or_default()
             };
             if heading != last_heading {
-                out.push(TweakItem { kind: 0, title: heading.clone().into(), ..Default::default() });
+                out.push(TweakItem {
+                    kind: 0,
+                    title: heading.clone().into(),
+                    ..Default::default()
+                });
                 last_heading = heading;
             }
             let staged = self.staged.get(&t.id).copied();
             let state = self.states.get(&t.id).copied().unwrap_or(State::Off);
             let note = match staged {
-                Some(true) => lf!("سيُفعَّل عند التطبيق {}", "Turns on when you apply {}", effect_note(t.effect)),
-                Some(false) => lf!("سيعود إلى إعداد Windows الافتراضي عند التطبيق {}", "Goes back to the Windows default when you apply {}", effect_note(t.effect)),
-                None if state == State::Custom => l!("مضبوط حاليًا على قيمة تختلف عن الإعداد الافتراضي", "Currently set to a value that differs from the default").into(),
+                Some(true) => lf!(
+                    "سيُفعَّل عند التطبيق {}",
+                    "Turns on when you apply {}",
+                    effect_note(t.effect)
+                ),
+                Some(false) => lf!(
+                    "سيعود إلى إعداد Windows الافتراضي عند التطبيق {}",
+                    "Goes back to the Windows default when you apply {}",
+                    effect_note(t.effect)
+                ),
+                None if state == State::Custom => l!(
+                    "مضبوط حاليًا على قيمة تختلف عن الإعداد الافتراضي",
+                    "Currently set to a value that differs from the default"
+                )
+                .into(),
                 None => String::new(),
             };
             out.push(TweakItem {
@@ -389,7 +787,10 @@ impl Model {
         }
         if !out.is_empty() {
             // room for the floating tray below the last card
-            out.push(TweakItem { kind: 2, ..Default::default() });
+            out.push(TweakItem {
+                kind: 2,
+                ..Default::default()
+            });
         }
         out
     }
@@ -400,16 +801,29 @@ impl Model {
             .filter(|p| is_category(p.0))
             .map(|p| {
                 let (id, icon) = (&p.0, &p.5);
-                let tweaks: Vec<_> = self.engine.catalog.tweaks.iter().filter(|t| t.page == *id).collect();
+                let tweaks: Vec<_> = self
+                    .engine
+                    .catalog
+                    .tweaks
+                    .iter()
+                    .filter(|t| t.page == *id)
+                    .collect();
                 let on = tweaks.iter().filter(|t| self.actual_on(&t.id)).count();
-                let staged = tweaks.iter().filter(|t| self.staged.contains_key(&t.id)).count();
+                let staged = tweaks
+                    .iter()
+                    .filter(|t| self.staged.contains_key(&t.id))
+                    .count();
                 CategoryItem {
                     id: (*id).into(),
                     label: page_title(p).into(),
                     desc: page_subtitle(p).into(),
                     icon: (*icon).into(),
                     status: lf!("{on} من {} مفعّلة", "{on} of {} on", tweaks.len()).into(),
-                    progress: if tweaks.is_empty() { 0.0 } else { on as f32 / tweaks.len() as f32 },
+                    progress: if tweaks.is_empty() {
+                        0.0
+                    } else {
+                        on as f32 / tweaks.len() as f32
+                    },
                     staged: staged as i32,
                 }
             })
@@ -431,7 +845,11 @@ impl Model {
                     "custom" => self.custom.staged.len() as i32,
                     "network" => self.network.staged_count() as i32,
                     "protect" => self.protect.staged_count() as i32,
-                    _ => self.staged.keys().filter(|k| self.engine.catalog.get(k).is_some_and(|t| t.page == *id)).count() as i32,
+                    _ => self
+                        .staged
+                        .keys()
+                        .filter(|k| self.engine.catalog.get(k).is_some_and(|t| t.page == *id))
+                        .count() as i32,
                 },
                 gap: matches!(*id, "system" | "cleaner" | "menus" | "network"),
             })
@@ -466,26 +884,63 @@ impl Model {
         let mut r = Reader;
         let mut out = Vec::new();
         for (id, on) in &self.staged {
-            out.extend(self.engine.plan(&mut r, id, *on).map_err(|e| e.to_string())?.changes);
+            out.extend(
+                self.engine
+                    .plan(&mut r, id, *on)
+                    .map_err(|e| e.to_string())?
+                    .changes,
+            );
         }
         out.extend(self.tools.changes(&mut r)?);
-        out.extend(self.menus.changes(&mut |t| rwm_win::setting::read(t).map_err(|e| e.to_string()))?);
-        out.extend(self.custom.changes(&mut |t| rwm_win::setting::read(t).map_err(|e| e.to_string()))?);
-        out.extend(self.network.changes(&mut |t| rwm_win::setting::read(t).map_err(|e| e.to_string()))?);
-        out.extend(self.protect.changes(&mut |t| rwm_win::setting::read(t).map_err(|e| e.to_string()))?);
+        out.extend(
+            self.menus
+                .changes(&mut |t| rwm_win::setting::read(t).map_err(|e| e.to_string()))?,
+        );
+        out.extend(
+            self.custom
+                .changes(&mut |t| rwm_win::setting::read(t).map_err(|e| e.to_string()))?,
+        );
+        out.extend(
+            self.network
+                .changes(&mut |t| rwm_win::setting::read(t).map_err(|e| e.to_string()))?,
+        );
+        out.extend(
+            self.protect
+                .changes(&mut |t| rwm_win::setting::read(t).map_err(|e| e.to_string()))?,
+        );
         Ok(out)
     }
 
     fn staged_label(&self) -> String {
-        let name = |id: &String| self.engine.catalog.get(id).map(|t| crate::lang::pick(&t.title).to_string()).unwrap_or_else(|| id.clone());
-        let on: Vec<_> = self.staged.iter().filter(|(_, v)| **v).map(|(k, _)| name(k)).collect();
-        let off: Vec<_> = self.staged.iter().filter(|(_, v)| !**v).map(|(k, _)| name(k)).collect();
+        let name = |id: &String| {
+            self.engine
+                .catalog
+                .get(id)
+                .map(|t| crate::lang::pick(&t.title).to_string())
+                .unwrap_or_else(|| id.clone())
+        };
+        let on: Vec<_> = self
+            .staged
+            .iter()
+            .filter(|(_, v)| **v)
+            .map(|(k, _)| name(k))
+            .collect();
+        let off: Vec<_> = self
+            .staged
+            .iter()
+            .filter(|(_, v)| !**v)
+            .map(|(k, _)| name(k))
+            .collect();
         let mut parts = Vec::new();
         if !on.is_empty() {
             parts.push(on.join(crate::lang::comma()));
         }
         if !off.is_empty() {
-            parts.push(lf!("إعادة إلى الافتراضي: {}", "Back to default: {}", off.join(crate::lang::comma())));
+            parts.push(lf!(
+                "إعادة إلى الافتراضي: {}",
+                "Back to default: {}",
+                off.join(crate::lang::comma())
+            ));
         }
         parts.extend(self.tools.label_parts());
         parts.extend(self.menus.label_parts());
@@ -496,11 +951,23 @@ impl Model {
     }
 
     fn staged_needs_admin(&self) -> bool {
-        self.staged.keys().any(|id| self.engine.catalog.get(id).is_some_and(|t| t.needs_admin())) || self.tools.needs_admin() || self.menus.needs_admin() || self.custom.needs_admin() || self.network.needs_admin() || self.protect.needs_admin()
+        self.staged
+            .keys()
+            .any(|id| self.engine.catalog.get(id).is_some_and(|t| t.needs_admin()))
+            || self.tools.needs_admin()
+            || self.menus.needs_admin()
+            || self.custom.needs_admin()
+            || self.network.needs_admin()
+            || self.protect.needs_admin()
     }
 
     fn staged_total(&self) -> usize {
-        self.staged.len() + self.tools.staged_count() + self.menus.staged.len() + self.custom.staged.len() + self.network.staged_count() + self.protect.staged_count()
+        self.staged.len()
+            + self.tools.staged_count()
+            + self.menus.staged.len()
+            + self.custom.staged.len()
+            + self.network.staged_count()
+            + self.protect.staged_count()
     }
 
     fn clear_staged(&mut self) {
@@ -521,7 +988,10 @@ impl Model {
         if self.staged_total() > 0 {
             let n = self.staged_total();
             let text = if crate::lang::en() {
-                format!("{} ready to apply", crate::lang::count(n, ["", "", "", ""], ["change", "changes"]))
+                format!(
+                    "{} ready to apply",
+                    crate::lang::count(n, ["", "", "", ""], ["change", "changes"])
+                )
             } else {
                 match n {
                     1 => "تغيير واحد جاهز للتطبيق".to_string(),
@@ -531,9 +1001,15 @@ impl Model {
                 }
             };
             let detail = if self.staged_needs_admin() {
-                l!("سيطلب Windows إذن المسؤول مرة واحدة عند التطبيق.", "Windows will ask for administrator permission once when you apply.")
+                l!(
+                    "سيطلب Windows إذن المسؤول مرة واحدة عند التطبيق.",
+                    "Windows will ask for administrator permission once when you apply."
+                )
             } else {
-                l!("لن يتغيّر شيء قبل أن تضغط تطبيق.", "Nothing changes until you select Apply.")
+                l!(
+                    "لن يتغيّر شيء قبل أن تضغط تطبيق.",
+                    "Nothing changes until you select Apply."
+                )
             };
             return (TRAY_STAGED, text, detail.into());
         }
@@ -556,6 +1032,7 @@ thread_local! {
     static CONNS: Rc<VecModel<ConnItem>> = Rc::new(VecModel::default());
     static PROT: Rc<VecModel<MenuItem>> = Rc::new(VecModel::default());
     static APPS: Rc<VecModel<AppItem>> = Rc::new(VecModel::default());
+    static CHECKS: Rc<VecModel<CheckItem>> = Rc::new(VecModel::default());
     static TICKER: slint::Timer = slint::Timer::default();
 }
 
@@ -582,6 +1059,8 @@ fn view_of(page: &str, searching: bool) -> i32 {
         "protect" => 16,
         "about" => 17,
         "repair" => 18,
+        "checkup" => 19,
+        "modes" => 20,
         _ => 1,
     }
 }
@@ -615,11 +1094,19 @@ fn render_network(m: &Model) {
 fn render(ui: &AppWindow) {
     with(|m| render_updates(ui, m));
     with(|m| {
-        let page = PAGES.iter().find(|p| p.0 == m.page).copied().unwrap_or(PAGES[0]);
+        let page = PAGES
+            .iter()
+            .find(|p| p.0 == m.page)
+            .copied()
+            .unwrap_or(PAGES[0]);
         let searching = !m.query.trim().is_empty();
         let home = page.0 == "home" && !searching;
         ui.set_view(view_of(page.0, searching));
-        ui.set_page(if searching { "search".into() } else { page.0.into() });
+        ui.set_page(if searching {
+            "search".into()
+        } else {
+            page.0.into()
+        });
         ui.set_page_title(if searching {
             l!("نتائج البحث", "Search results").into()
         } else if home {
@@ -639,9 +1126,27 @@ fn render(ui: &AppWindow) {
             page_subtitle(&page).into()
         });
         if home {
-            let total = m.engine.catalog.tweaks.len();
-            let on = m.engine.catalog.tweaks.iter().filter(|t| m.actual_on(&t.id)).count();
-            ui.set_summary(lf!("{on} من {total} إعدادات مفعّلة على هذا الجهاز", "{on} of {total} settings on for this PC").into());
+            let total = m
+                .engine
+                .catalog
+                .tweaks
+                .iter()
+                .filter(|t| t.listed())
+                .count();
+            let on = m
+                .engine
+                .catalog
+                .tweaks
+                .iter()
+                .filter(|t| t.listed() && m.actual_on(&t.id))
+                .count();
+            ui.set_summary(
+                lf!(
+                    "{on} من {total} إعدادات مفعّلة على هذا الجهاز",
+                    "{on} of {total} settings on for this PC"
+                )
+                .into(),
+            );
             // Rows of three; the last row is padded with invisible cards so widths stay equal.
             let rows: Vec<CategoryRow> = m
                 .categories()
@@ -649,20 +1154,42 @@ fn render(ui: &AppWindow) {
                 .map(|c| {
                     let mut items = c.to_vec();
                     items.resize(3, CategoryItem::default());
-                    CategoryRow { items: ModelRc::new(VecModel::from(items)) }
+                    CategoryRow {
+                        items: ModelRc::new(VecModel::from(items)),
+                    }
                 })
                 .collect();
             ui.set_category_rows(ModelRc::new(VecModel::from(rows)));
             ui.set_profile_items(ModelRc::new(VecModel::from(m.profile_items())));
-            let reverted = m.reverted_shown();
-            let names: Vec<String> = reverted.iter().take(3).filter_map(|c| m.engine.catalog.get(&c.tweak)).map(|t| lf!("«{}»", "“{}”", crate::lang::pick(&t.title))).collect();
+            let reverted = if m.scan.at.is_some() {
+                Vec::new()
+            } else {
+                m.reverted_shown()
+            };
+            let names: Vec<String> = reverted
+                .iter()
+                .take(3)
+                .filter_map(|c| m.engine.catalog.get(&c.tweak))
+                .map(|t| lf!("«{}»", "“{}”", crate::lang::pick(&t.title)))
+                .collect();
             let more = reverted.len().saturating_sub(3);
             ui.set_reverted_title(
                 match reverted.len() {
                     0 => String::new(),
-                    1 => l!("تغيّر أحد تعديلاتك بعد أن طبّقته", "One of your tweaks changed after you applied it").into(),
-                    2 => l!("تغيّر اثنان من تعديلاتك بعد أن طبّقتهما", "Two of your tweaks changed after you applied them").into(),
-                    n => lf!("تغيّرت {n} من تعديلاتك بعد أن طبّقتها", "{n} of your tweaks changed after you applied them"),
+                    1 => l!(
+                        "تغيّر أحد تعديلاتك بعد أن طبّقته",
+                        "One of your tweaks changed after you applied it"
+                    )
+                    .into(),
+                    2 => l!(
+                        "تغيّر اثنان من تعديلاتك بعد أن طبّقتهما",
+                        "Two of your tweaks changed after you applied them"
+                    )
+                    .into(),
+                    n => lf!(
+                        "تغيّرت {n} من تعديلاتك بعد أن طبّقتها",
+                        "{n} of your tweaks changed after you applied them"
+                    ),
                 }
                 .into(),
             );
@@ -732,18 +1259,72 @@ fn render(ui: &AppWindow) {
                     progress: -1.0,
                     ..Default::default()
                 }))
+                .chain(std::iter::once(CategoryItem {
+                    id: "checkup".into(),
+                    label: l!("فحص الأمان", "Security check").into(),
+                    icon: "\u{E83D}".into(),
+                    status: m
+                        .checkup
+                        .tool_card_status(&|id| m.states.get(id).copied())
+                        .into(),
+                    progress: -1.0,
+                    ..Default::default()
+                }))
                 .collect::<Vec<_>>()
                 .chunks(3)
                 .map(|c| {
                     let mut items = c.to_vec();
                     items.resize(3, CategoryItem::default());
-                    CategoryRow { items: ModelRc::new(VecModel::from(items)) }
+                    CategoryRow {
+                        items: ModelRc::new(VecModel::from(items)),
+                    }
                 })
                 .collect();
             ui.set_tool_rows(ModelRc::new(VecModel::from(tools)));
-            let (quick, quick_busy) = m.cleaner.quick_text();
-            ui.set_quick_clean_text(quick.into());
-            ui.set_quick_clean_busy(quick_busy || m.busy);
+            let started = m.scan.at.is_some();
+            let rows = if started {
+                crate::scan::rows(&m.scan_found())
+            } else {
+                Vec::new()
+            };
+            let (head, tone) = if started {
+                crate::scan::headline(&rows)
+            } else {
+                (l!("فحص شامل", "Full scan").into(), 0)
+            };
+            let running = started && tone == 0;
+            ui.set_scan_rows(ModelRc::new(VecModel::from(crate::scan::ui_rows(
+                &rows,
+                m.busy || m.cleaner.cleaning,
+            ))));
+            ui.set_scan_head(head.into());
+            ui.set_scan_sub(
+                if !started {
+                    l!(
+                        "الأمان، والملفات غير اللازمة، وبرامج بدء التشغيل، ومساحة القرص، وتعديلاتك، في فحص واحد. يقرأ فقط ولا يغيّر شيئًا.",
+                        "Security, unneeded files, startup programs, disk space and your tweaks in one scan. It only reads and changes nothing."
+                    )
+                    .to_string()
+                } else if running {
+                    l!("يقرأ فقط ولا يغيّر شيئًا.", "It only reads and changes nothing.").to_string()
+                } else {
+                    lf!("آخر فحص: {}. «أصلح الكل» يجهّز التغييرات للمراجعة، ويسأل قبل حذف أي ملف.", "Last scan: {}. “Fix all” gets changes ready for review and asks before deleting any file.", ago_ar(m.scan.at.unwrap_or_default()))
+                }
+                .into(),
+            );
+            ui.set_scan_tone(tone);
+            ui.set_scan_started(started);
+            ui.set_scan_running(running);
+            ui.set_scan_can_fix(
+                !running
+                    && rows.iter().any(|r| {
+                        r.key != "disk"
+                            && r.key != "startup"
+                            && matches!(r.tone, crate::scan::Tone::Advice | crate::scan::Tone::Risk)
+                    })
+                    || (!running && m.scan_broken_startup().next().is_some()),
+            );
+            ui.set_scan_busy(m.busy || m.cleaner.cleaning);
             let last = m.sessions().into_iter().next();
             ui.set_has_last(last.is_some());
             ui.set_last(last.unwrap_or_default());
@@ -752,9 +1333,17 @@ fn render(ui: &AppWindow) {
         ui.set_items(ModelRc::new(VecModel::from(m.items())));
         ui.set_empty_text(
             if searching {
-                lf!("لا توجد إعدادات تطابق «{}». جرّب كلمة أخرى أو امسح البحث.", "No settings match “{}”. Try another word or clear the search.", m.query.trim())
+                lf!(
+                    "لا توجد إعدادات تطابق «{}». جرّب كلمة أخرى أو امسح البحث.",
+                    "No settings match “{}”. Try another word or clear the search.",
+                    m.query.trim()
+                )
             } else {
-                l!("لا توجد إعدادات في هذه الصفحة بعد.", "There are no settings on this page yet.").to_string()
+                l!(
+                    "لا توجد إعدادات في هذه الصفحة بعد.",
+                    "There are no settings on this page yet."
+                )
+                .to_string()
             }
             .into(),
         );
@@ -762,7 +1351,10 @@ fn render(ui: &AppWindow) {
             let mut sessions = m.sessions();
             if !sessions.is_empty() {
                 // room for the floating tray below the last card
-                sessions.push(SessionItem { status: 3, ..Default::default() });
+                sessions.push(SessionItem {
+                    status: 3,
+                    ..Default::default()
+                });
             }
             ui.set_sessions(ModelRc::new(VecModel::from(sessions)));
         }
@@ -788,12 +1380,19 @@ fn render(ui: &AppWindow) {
             ui.set_junk_headline(head.into());
             ui.set_junk_sub(sub.into());
             ui.set_junk_busy(c.cleaning || !c.measuring.is_empty());
-            ui.set_junk_can_clean(!c.cleaning && c.measuring.is_empty() && !c.to_clean().is_empty() && !m.busy);
+            ui.set_junk_can_clean(
+                !c.cleaning && c.measuring.is_empty() && !c.to_clean().is_empty() && !m.busy,
+            );
             let (head, detail, can) = c.sxs_text();
             ui.set_sxs_head(head.into());
             ui.set_sxs_detail(detail.into());
             ui.set_sxs_busy(c.sxs_busy.is_some());
             ui.set_sxs_can_clean(can);
+            let (on, system, status) = c.maint_text();
+            ui.set_maint_on(on);
+            ui.set_maint_system(system);
+            ui.set_maint_busy(c.maint_busy);
+            ui.set_maint_status(status.into());
         }
         if page.0 == "repair" {
             let r = &m.repairs;
@@ -806,11 +1405,57 @@ fn render(ui: &AppWindow) {
             ui.set_rp_before(r.saved.restore_before_apply);
             ui.set_repair_busy(r.busy() || m.busy);
         }
+        // a mode undone from History is no longer on
+        m.modes.sync(&m.engine.journal);
+        if page.0 == "modes" {
+            let svc = m.tools.services.as_deref();
+            ui.set_mode_cards(ModelRc::new(VecModel::from(m.modes.cards(
+                svc,
+                m.busy,
+                crate::update::now(),
+            ))));
+            ui.set_pick_rows(ModelRc::new(VecModel::from(
+                svc.map(|l| m.modes.pick_rows(l)).unwrap_or_default(),
+            )));
+            ui.set_pick_loading(svc.is_none());
+        }
+        match m.modes.saved.active.as_ref().filter(|_| m.modes.carried) {
+            Some(a) => {
+                ui.set_mode_banner(lf!("{} لا يزال يعمل", "{} is still on", a.kind.title()).into());
+                ui.set_mode_banner_detail(
+                    lf!(
+                        "شُغّل {}، ثم أُغلق التطبيق أو أُعيد تشغيل الجهاز. «أعد كل شيء» يرجع خطة الطاقة والخدمات كما كانت.",
+                        "It was turned on {}, then the app closed or the PC restarted. “Restore everything” puts the power plan and services back.",
+                        ago_ar(a.at)
+                    )
+                    .into(),
+                );
+            }
+            None => ui.set_mode_banner("".into()),
+        }
+        if page.0 == "checkup" {
+            let state = |id: &str| m.states.get(id).copied();
+            let staged = |id: &str| m.staged.get(id).copied();
+            let c = &m.checkup;
+            CHECKS.with(|l| l.set_vec(c.items(&state, &staged, m.busy)));
+            let (head, sub, tone, fixable) = c.summary(&state, &staged);
+            ui.set_check_head(head.into());
+            ui.set_check_sub(sub.into());
+            ui.set_check_tone(tone);
+            ui.set_check_fixable(fixable as i32);
+            ui.set_check_probing(c.probing);
+        }
         if page.0 == "disk" {
             let c = &m.cleaner;
             ui.set_drives(ModelRc::new(VecModel::from(c.drive_chips())));
             ui.set_drive(c.drive.clone().into());
-            ui.set_disk_state(if c.scanning.is_some() { 1 } else if c.tree.is_some() { 2 } else { 0 });
+            ui.set_disk_state(if c.scanning.is_some() {
+                1
+            } else if c.tree.is_some() {
+                2
+            } else {
+                0
+            });
             ui.set_crumbs(ModelRc::new(VecModel::from(c.crumbs())));
             ui.set_disk_mode(c.mode);
             ui.set_list_summary(c.disk_summary().into());
@@ -820,7 +1465,13 @@ fn render(ui: &AppWindow) {
             let c = &m.cleaner;
             ui.set_dup_places(ModelRc::new(VecModel::from(c.dup_places())));
             ui.set_dup_where(c.dup_where.clone().into());
-            ui.set_dup_state(if c.dup_scan.is_some() { 1 } else if c.dups.is_some() { 2 } else { 0 });
+            ui.set_dup_state(if c.dup_scan.is_some() {
+                1
+            } else if c.dups.is_some() {
+                2
+            } else {
+                0
+            });
             ui.set_scan_text(c.dup_text().into());
             ui.set_dup_can_move(c.dup_scan.is_none() && !c.extra_copies().is_empty() && !m.busy);
             DUPS.with(|d| d.set_vec(c.dup_items()));
@@ -830,12 +1481,24 @@ fn render(ui: &AppWindow) {
             ui.set_apps_tab(p.tab);
             ui.set_apps_loading(p.apps.is_none() || p.store.is_none());
             ui.set_list_summary(p.summary().into());
-            ui.set_removing_name(p.removing.as_ref().map(|r| r.app.name.clone()).unwrap_or_default().into());
+            ui.set_removing_name(
+                p.removing
+                    .as_ref()
+                    .map(|r| r.app.name.clone())
+                    .unwrap_or_default()
+                    .into(),
+            );
             APPS.with(|a| a.set_vec(p.items(&m.tools.query)));
         }
         ui.set_show_leftovers(m.programs.leftovers.is_some());
         if let Some((name, _)) = &m.programs.leftovers {
-            ui.set_leftover_title(lf!("بقيت مجلدات بعد إزالة «{name}»", "Folders left behind after uninstalling “{name}”").into());
+            ui.set_leftover_title(
+                lf!(
+                    "بقيت مجلدات بعد إزالة «{name}»",
+                    "Folders left behind after uninstalling “{name}”"
+                )
+                .into(),
+            );
             ui.set_leftovers(ModelRc::new(VecModel::from(m.programs.leftover_items())));
         }
         if page.0 == "menus" {
@@ -857,7 +1520,9 @@ fn render(ui: &AppWindow) {
         }
         if page.0 == "network" {
             let n = &m.network;
-            ui.set_net_loading(n.snap.is_none() || (n.tab == crate::network::TAB_CONNS && n.conns.is_none()));
+            ui.set_net_loading(
+                n.snap.is_none() || (n.tab == crate::network::TAB_CONNS && n.conns.is_none()),
+            );
             ui.set_net_tab(n.tab);
             ui.set_list_summary(n.summary().into());
             ui.set_host_error(n.form_error.clone().into());
@@ -872,7 +1537,17 @@ fn render(ui: &AppWindow) {
                     let tweaks: Vec<crate::protect::TweakRow> = crate::protect::STOP_RECORDING
                         .iter()
                         .filter_map(|id| m.engine.catalog.get(id))
-                        .map(|t| (t.id.clone(), crate::lang::pick(&t.title).to_string(), m.staged.get(&t.id).copied().unwrap_or_else(|| m.actual_on(&t.id)), m.staged.contains_key(&t.id)))
+                        .map(|t| {
+                            (
+                                t.id.clone(),
+                                crate::lang::pick(&t.title).to_string(),
+                                m.staged
+                                    .get(&t.id)
+                                    .copied()
+                                    .unwrap_or_else(|| m.actual_on(&t.id)),
+                                m.staged.contains_key(&t.id),
+                            )
+                        })
                         .collect();
                     p.trace_items(&tweaks)
                 }
@@ -923,7 +1598,7 @@ fn ensure_loaded(ui: &AppWindow) {
     let job = with(|m| {
         let t = &mut m.tools;
         match m.page.as_str() {
-            "services" if t.services.is_none() && !t.services_loading => {
+            "services" | "modes" if t.services.is_none() && !t.services_loading => {
                 t.services_loading = true;
                 Some(Load::Services)
             }
@@ -935,7 +1610,10 @@ fn ensure_loaded(ui: &AppWindow) {
                 t.events_loading = true;
                 Some(Load::Events(t.event_log))
             }
-            "apps" if (m.programs.apps.is_none() || m.programs.store.is_none()) && !m.programs.loading => {
+            "apps"
+                if (m.programs.apps.is_none() || m.programs.store.is_none())
+                    && !m.programs.loading =>
+            {
                 m.programs.loading = true;
                 Some(Load::Apps)
             }
@@ -971,7 +1649,11 @@ fn ensure_loaded(ui: &AppWindow) {
                         Ok(list) => m.tools.services = Some(list),
                         Err(e) => {
                             m.tools.services = Some(Vec::new());
-                            m.tray = (TRAY_ERROR, l!("تعذّرت قراءة الخدمات.", "Couldn't read the services.").into(), e);
+                            m.tray = (
+                                TRAY_ERROR,
+                                l!("تعذّرت قراءة الخدمات.", "Couldn't read the services.").into(),
+                                e,
+                            );
                         }
                     }
                 })
@@ -984,7 +1666,15 @@ fn ensure_loaded(ui: &AppWindow) {
                         Ok(list) => m.tools.tasks = Some(list),
                         Err(e) => {
                             m.tools.tasks = Some(Vec::new());
-                            m.tray = (TRAY_ERROR, l!("تعذّرت قراءة المهام المجدولة.", "Couldn't read the scheduled tasks.").into(), e.to_string());
+                            m.tray = (
+                                TRAY_ERROR,
+                                l!(
+                                    "تعذّرت قراءة المهام المجدولة.",
+                                    "Couldn't read the scheduled tasks."
+                                )
+                                .into(),
+                                e.to_string(),
+                            );
                         }
                     }
                 })
@@ -994,7 +1684,9 @@ fn ensure_loaded(ui: &AppWindow) {
                 Box::new(move |m| {
                     m.menus.loading = false;
                     // ids that no longer exist (e.g. after an uninstall) drop out of the staging
-                    m.menus.staged.retain(|id, _| list.iter().any(|e| e.id == *id));
+                    m.menus
+                        .staged
+                        .retain(|id, _| list.iter().any(|e| e.id == *id));
                     m.menus.entries = Some(list);
                 })
             }
@@ -1002,7 +1694,10 @@ fn ensure_loaded(ui: &AppWindow) {
                 let list = crate::custom::load();
                 Box::new(move |m| {
                     m.custom.loading = false;
-                    m.custom.staged.retain(|id, _| list.iter().any(|t| t.id == *id) || m.custom.added.iter().any(|t| t.id == *id));
+                    m.custom.staged.retain(|id, _| {
+                        list.iter().any(|t| t.id == *id)
+                            || m.custom.added.iter().any(|t| t.id == *id)
+                    });
                     m.custom.items = Some(list);
                 })
             }
@@ -1012,7 +1707,13 @@ fn ensure_loaded(ui: &AppWindow) {
                     m.network.loading = false;
                     m.network.snap = Some(snap);
                     // a staged entry that is gone (a profile deleted elsewhere) drops out
-                    let ids: Vec<String> = m.network.forget.iter().filter(|id| m.network.wifi_of(id).is_none()).cloned().collect();
+                    let ids: Vec<String> = m
+                        .network
+                        .forget
+                        .iter()
+                        .filter(|id| m.network.wifi_of(id).is_none())
+                        .cloned()
+                        .collect();
                     for id in ids {
                         m.network.forget.remove(&id);
                     }
@@ -1036,13 +1737,25 @@ fn ensure_loaded(ui: &AppWindow) {
                         Ok(s) => m.programs.store = Some(s),
                         Err(e) => {
                             m.programs.store = Some(Vec::new());
-                            m.tray = (TRAY_ERROR, l!("تعذّرت قراءة تطبيقات Store.", "Couldn't read the Store apps.").into(), e.to_string());
+                            m.tray = (
+                                TRAY_ERROR,
+                                l!(
+                                    "تعذّرت قراءة تطبيقات Store.",
+                                    "Couldn't read the Store apps."
+                                )
+                                .into(),
+                                e.to_string(),
+                            );
                         }
                     }
                 })
             }
             Load::Events(log) => {
-                let r = rwm_win::events::problems(crate::tools::log_name(log), crate::tools::EVENT_DAYS, 20_000);
+                let r = rwm_win::events::problems(
+                    crate::tools::log_name(log),
+                    crate::tools::EVENT_DAYS,
+                    20_000,
+                );
                 Box::new(move |m| {
                     m.tools.events_loading = false;
                     // the log was switched while reading: drop this result, the next load follows
@@ -1053,7 +1766,12 @@ fn ensure_loaded(ui: &AppWindow) {
                         Ok(list) => m.tools.events = Some(list),
                         Err(e) => {
                             m.tools.events = Some(Vec::new());
-                            m.tray = (TRAY_ERROR, l!("تعذّرت قراءة سجل الأحداث.", "Couldn't read the event log.").into(), e.to_string());
+                            m.tray = (
+                                TRAY_ERROR,
+                                l!("تعذّرت قراءة سجل الأحداث.", "Couldn't read the event log.")
+                                    .into(),
+                                e.to_string(),
+                            );
                         }
                     }
                 })
@@ -1072,6 +1790,28 @@ fn ensure_loaded(ui: &AppWindow) {
 // ------------------------------------------------------------------ cleaner
 
 /// Measure every junk category, each on its own thread so the quick ones show at once.
+/// Read the security state on a worker thread (Security Center can take a moment to answer).
+fn probe_checkup(ui: &AppWindow) {
+    if with(|m| std::mem::replace(&mut m.checkup.probing, true)) {
+        return;
+    }
+    let weak = ui.as_weak();
+    std::thread::spawn(move || {
+        let probe = rwm_win::posture::probe();
+        let _ = slint::invoke_from_event_loop(move || {
+            with(|m| {
+                m.checkup.probe = Some(probe);
+                m.checkup.probing = false;
+                m.checkup.at = Some(crate::update::now());
+            });
+            if let Some(ui) = weak.upgrade() {
+                render(&ui);
+            }
+        });
+    });
+    render(ui);
+}
+
 fn measure_junk(ui: &AppWindow) {
     use rwm_core::junk::{Junk, JunkSize};
     let Some(router) = with(|m| {
@@ -1085,17 +1825,13 @@ fn measure_junk(ui: &AppWindow) {
     };
     fn deliver(weak: slint::Weak<AppWindow>, sizes: Vec<(Junk, JunkSize)>) {
         let _ = slint::invoke_from_event_loop(move || {
-            let quick = with(|m| {
+            with(|m| {
                 for (k, s) in sizes {
                     m.cleaner.measuring.remove(&k);
                     m.cleaner.sizes.insert(k, s);
                 }
-                m.cleaner.measuring.is_empty() && std::mem::take(&mut m.cleaner.quick)
             });
             if let Some(ui) = weak.upgrade() {
-                if quick {
-                    prompt_clean(&ui, true);
-                }
                 render(&ui);
             }
         });
@@ -1104,13 +1840,27 @@ fn measure_junk(ui: &AppWindow) {
         let weak = ui.as_weak();
         std::thread::spawn(move || deliver(weak, vec![(k, rwm_win::clean::measure(k))]));
     }
-    let machine: Vec<Junk> = Junk::ALL.into_iter().filter(|k| k.for_all_users()).collect();
+    let machine: Vec<Junk> = Junk::ALL
+        .into_iter()
+        .filter(|k| k.for_all_users())
+        .collect();
     let weak = ui.as_weak();
     std::thread::spawn(move || {
         // Through the helper only if it already runs: measuring never asks for permission.
         // A long repair may hold the helper: measure here then rather than wait for it.
-        let sizes = router.try_lock().ok().and_then(|mut r| r.measure_machine(&machine));
-        deliver(weak, sizes.unwrap_or_else(|| machine.iter().map(|&k| (k, rwm_win::clean::measure(k))).collect()));
+        let sizes = router
+            .try_lock()
+            .ok()
+            .and_then(|mut r| r.measure_machine(&machine));
+        deliver(
+            weak,
+            sizes.unwrap_or_else(|| {
+                machine
+                    .iter()
+                    .map(|&k| (k, rwm_win::clean::measure(k)))
+                    .collect()
+            }),
+        );
     });
     render(ui);
 }
@@ -1123,34 +1873,59 @@ fn clean_junk(ui: &AppWindow, kinds: Vec<rwm_core::junk::Junk>) {
         m.tray = (
             TRAY_BUSY,
             l!("جارٍ التنظيف…", "Cleaning up…").into(),
-            if admin { l!("وافق على طلب إذن المسؤول إن ظهر.", "Approve the administrator permission request if it appears.").into() } else { String::new() },
+            if admin {
+                l!(
+                    "وافق على طلب إذن المسؤول إن ظهر.",
+                    "Approve the administrator permission request if it appears."
+                )
+                .into()
+            } else {
+                String::new()
+            },
         );
         m.router.clone()
     });
     render(ui);
     let weak = ui.as_weak();
     std::thread::spawn(move || {
-        let result = router.lock().unwrap_or_else(|p| p.into_inner()).clean(&kinds);
+        let result = router
+            .lock()
+            .unwrap_or_else(|p| p.into_inner())
+            .clean(&kinds);
         let _ = slint::invoke_from_event_loop(move || {
             with(|m| {
                 m.busy = false;
                 m.cleaner.cleaning = false;
                 m.cleaner.sizes.clear();
+                // the full scan shows the system drive's free space
+                m.cleaner.drives = rwm_win::hardware::disks();
                 m.tray = match result {
                     Ok(r) => (
                         TRAY_DONE,
-                        if r.bytes > 0 { lf!("تم تحرير {}", "Freed {}", crate::manage::size_ar(r.bytes)) } else { l!("لم يكن هناك ما يُحذف", "There was nothing to delete").into() },
+                        if r.bytes > 0 {
+                            lf!("تم تحرير {}", "Freed {}", crate::manage::size_ar(r.bytes))
+                        } else {
+                            l!("لم يكن هناك ما يُحذف", "There was nothing to delete").into()
+                        },
                         if r.skipped > 0 {
                             lf!(
                                 "بقي {} لأنها مفتوحة في برامج تعمل الآن.",
                                 "Skipped {} that running programs have open.",
-                                crate::lang::count(r.skipped as usize, ["ملف واحد", "ملفان", "ملفات", "ملفًا"], ["file", "files"])
+                                crate::lang::count(
+                                    r.skipped as usize,
+                                    ["ملف واحد", "ملفان", "ملفات", "ملفًا"],
+                                    ["file", "files"]
+                                )
                             )
                         } else {
                             String::new()
                         },
                     ),
-                    Err(e) => (TRAY_ERROR, l!("لم يكتمل التنظيف.", "Cleanup didn't finish.").into(), e),
+                    Err(e) => (
+                        TRAY_ERROR,
+                        l!("لم يكتمل التنظيف.", "Cleanup didn't finish.").into(),
+                        e,
+                    ),
                 };
             });
             if let Some(ui) = weak.upgrade() {
@@ -1170,7 +1945,10 @@ fn scan_disk(ui: &AppWindow) {
         m.cleaner.scanning = Some(p.clone());
         m.cleaner.tree = None;
         m.cleaner.dir = 0;
-        Some((std::path::PathBuf::from(format!("{}\\", m.cleaner.drive)), p))
+        Some((
+            std::path::PathBuf::from(format!("{}\\", m.cleaner.drive)),
+            p,
+        ))
     }) else {
         return;
     };
@@ -1181,13 +1959,25 @@ fn scan_disk(ui: &AppWindow) {
         let _ = slint::invoke_from_event_loop(move || {
             with(|m| {
                 // a cancelled or replaced scan
-                if !m.cleaner.scanning.as_ref().is_some_and(|p| Arc::ptr_eq(p, &progress)) || progress.cancel.load(Ordering::Relaxed) {
+                if !m
+                    .cleaner
+                    .scanning
+                    .as_ref()
+                    .is_some_and(|p| Arc::ptr_eq(p, &progress))
+                    || progress.cancel.load(Ordering::Relaxed)
+                {
                     return;
                 }
                 m.cleaner.scanning = None;
                 match result {
                     Ok(t) => m.cleaner.tree = Some(t),
-                    Err(e) => m.tray = (TRAY_ERROR, lf!("تعذّر فحص {}", "Couldn't scan {}", ltr(&m.cleaner.drive)), e.to_string()),
+                    Err(e) => {
+                        m.tray = (
+                            TRAY_ERROR,
+                            lf!("تعذّر فحص {}", "Couldn't scan {}", ltr(&m.cleaner.drive)),
+                            e.to_string(),
+                        )
+                    }
                 }
             });
             if let Some(ui) = weak.upgrade() {
@@ -1200,7 +1990,14 @@ fn scan_disk(ui: &AppWindow) {
 fn recycle(ui: &AppWindow, key: String, path: std::path::PathBuf, name: String) {
     with(|m| {
         m.busy = true;
-        m.tray = (TRAY_BUSY, lf!("جارٍ نقل «{name}» إلى سلة المحذوفات…", "Moving “{name}” to the Recycle Bin…"), String::new());
+        m.tray = (
+            TRAY_BUSY,
+            lf!(
+                "جارٍ نقل «{name}» إلى سلة المحذوفات…",
+                "Moving “{name}” to the Recycle Bin…"
+            ),
+            String::new(),
+        );
     });
     render(ui);
     let weak = ui.as_weak();
@@ -1214,11 +2011,22 @@ fn recycle(ui: &AppWindow, key: String, path: std::path::PathBuf, name: String) 
                         m.cleaner.forget(&key);
                         (
                             TRAY_DONE,
-                            lf!("نُقل «{name}» إلى سلة المحذوفات", "Moved “{name}” to the Recycle Bin"),
-                            l!("تتحرّر المساحة حين تُفرغ سلة المحذوفات.", "The space is freed when you empty the Recycle Bin.").into(),
+                            lf!(
+                                "نُقل «{name}» إلى سلة المحذوفات",
+                                "Moved “{name}” to the Recycle Bin"
+                            ),
+                            l!(
+                                "تتحرّر المساحة حين تُفرغ سلة المحذوفات.",
+                                "The space is freed when you empty the Recycle Bin."
+                            )
+                            .into(),
                         )
                     }
-                    Err(e) => (TRAY_ERROR, lf!("لم يُنقل «{name}»", "“{name}” wasn't moved"), e.to_string()),
+                    Err(e) => (
+                        TRAY_ERROR,
+                        lf!("لم يُنقل «{name}»", "“{name}” wasn't moved"),
+                        e.to_string(),
+                    ),
                 };
             });
             if let Some(ui) = weak.upgrade() {
@@ -1247,13 +2055,29 @@ fn find_dups(ui: &AppWindow) {
         let result = rwm_win::dupes::find(&roots, 1 << 20, &progress);
         let _ = slint::invoke_from_event_loop(move || {
             with(|m| {
-                if !m.cleaner.dup_scan.as_ref().is_some_and(|p| Arc::ptr_eq(p, &progress)) || progress.cancel.load(Ordering::Relaxed) {
+                if !m
+                    .cleaner
+                    .dup_scan
+                    .as_ref()
+                    .is_some_and(|p| Arc::ptr_eq(p, &progress))
+                    || progress.cancel.load(Ordering::Relaxed)
+                {
                     return;
                 }
                 m.cleaner.dup_scan = None;
                 match result {
                     Ok(groups) => m.cleaner.set_dups(groups),
-                    Err(e) => m.tray = (TRAY_ERROR, l!("تعذّر البحث عن الملفات المكررة", "Couldn't search for duplicate files").into(), e.to_string()),
+                    Err(e) => {
+                        m.tray = (
+                            TRAY_ERROR,
+                            l!(
+                                "تعذّر البحث عن الملفات المكررة",
+                                "Couldn't search for duplicate files"
+                            )
+                            .into(),
+                            e.to_string(),
+                        )
+                    }
                 }
             });
             if let Some(ui) = weak.upgrade() {
@@ -1266,7 +2090,15 @@ fn find_dups(ui: &AppWindow) {
 fn dedupe(ui: &AppWindow, paths: Vec<std::path::PathBuf>) {
     with(|m| {
         m.busy = true;
-        m.tray = (TRAY_BUSY, l!("جارٍ نقل النسخ الزائدة إلى سلة المحذوفات…", "Moving the extra copies to the Recycle Bin…").into(), String::new());
+        m.tray = (
+            TRAY_BUSY,
+            l!(
+                "جارٍ نقل النسخ الزائدة إلى سلة المحذوفات…",
+                "Moving the extra copies to the Recycle Bin…"
+            )
+            .into(),
+            String::new(),
+        );
     });
     render(ui);
     let weak = ui.as_weak();
@@ -1277,14 +2109,26 @@ fn dedupe(ui: &AppWindow, paths: Vec<std::path::PathBuf>) {
             with(|m| {
                 m.busy = false;
                 m.cleaner.forget_copies(&gone);
-                let n = crate::lang::count(gone.len(), ["نسخة واحدة", "نسختان", "نسخ", "نسخة"], ["copy", "copies"]);
+                let n = crate::lang::count(
+                    gone.len(),
+                    ["نسخة واحدة", "نسختان", "نسخ", "نسخة"],
+                    ["copy", "copies"],
+                );
                 m.tray = match result {
                     Ok(()) => (
                         TRAY_DONE,
                         lf!("نُقلت {n} إلى سلة المحذوفات", "Moved {n} to the Recycle Bin"),
-                        l!("تتحرّر المساحة حين تُفرغ سلة المحذوفات.", "The space is freed when you empty the Recycle Bin.").into(),
+                        l!(
+                            "تتحرّر المساحة حين تُفرغ سلة المحذوفات.",
+                            "The space is freed when you empty the Recycle Bin."
+                        )
+                        .into(),
                     ),
-                    Err(e) => (TRAY_ERROR, lf!("نُقلت {n} فقط", "Only {n} moved"), e.to_string()),
+                    Err(e) => (
+                        TRAY_ERROR,
+                        lf!("نُقلت {n} فقط", "Only {n} moved"),
+                        e.to_string(),
+                    ),
                 };
             });
             if let Some(ui) = weak.upgrade() {
@@ -1309,7 +2153,10 @@ fn component_store(ui: &AppWindow, cleanup: bool) {
     let weak = ui.as_weak();
     std::thread::spawn(move || {
         let before = system_free_space();
-        let result = router.lock().unwrap_or_else(|p| p.into_inner()).component_store(cleanup);
+        let result = router
+            .lock()
+            .unwrap_or_else(|p| p.into_inner())
+            .component_store(cleanup);
         let freed = system_free_space().saturating_sub(before);
         let _ = slint::invoke_from_event_loop(move || {
             with(|m| {
@@ -1320,12 +2167,30 @@ fn component_store(ui: &AppWindow, cleanup: bool) {
                         if cleanup {
                             m.tray = (
                                 TRAY_DONE,
-                                l!("انتهى تنظيف مخزن المكونات", "Component store cleanup finished").into(),
-                                if freed > 0 { lf!("زادت المساحة الفارغة {}.", "Free space grew by {}.", crate::manage::size_ar(freed)) } else { String::new() },
+                                l!(
+                                    "انتهى تنظيف مخزن المكونات",
+                                    "Component store cleanup finished"
+                                )
+                                .into(),
+                                if freed > 0 {
+                                    lf!(
+                                        "زادت المساحة الفارغة {}.",
+                                        "Free space grew by {}.",
+                                        crate::manage::size_ar(freed)
+                                    )
+                                } else {
+                                    String::new()
+                                },
                             );
                         }
                     }
-                    Err(e) => m.tray = (TRAY_ERROR, l!("لم يكتمل عمل DISM.", "DISM didn't finish.").into(), e),
+                    Err(e) => {
+                        m.tray = (
+                            TRAY_ERROR,
+                            l!("لم يكتمل عمل DISM.", "DISM didn't finish.").into(),
+                            e,
+                        )
+                    }
                 }
             });
             if let Some(ui) = weak.upgrade() {
@@ -1335,17 +2200,14 @@ fn component_store(ui: &AppWindow, cleanup: bool) {
     });
 }
 
-/// Ask before deleting junk. `quick`: from Home, right after measuring.
-fn prompt_clean(ui: &AppWindow, quick: bool) {
+/// Ask before deleting junk.
+fn prompt_clean(ui: &AppWindow) {
     let prompt = with(|m| {
         let kinds = m.cleaner.to_clean();
         if m.busy || m.cleaner.cleaning {
             return None;
         }
         if kinds.is_empty() {
-            if quick {
-                m.tray = (TRAY_DONE, l!("لا شيء يستحق التنظيف الآن", "Nothing worth cleaning right now").into(), String::new());
-            }
             return None;
         }
         let p = m.cleaner.clean_prompt(&kinds);
@@ -1368,8 +2230,19 @@ fn run_repair(ui: &AppWindow, repair: rwm_core::repair::Repair) {
             return None;
         }
         m.repairs.start(repair);
-        if repair.needs_admin() && !m.repairs.elevated && !m.router.try_lock().is_ok_and(|r| r.broker_running()) {
-            m.tray = (TRAY_INFO, l!("وافق على طلب إذن المسؤول إن ظهر.", "Approve the administrator permission request if it appears.").into(), String::new());
+        if repair.needs_admin()
+            && !m.repairs.elevated
+            && !m.router.try_lock().is_ok_and(|r| r.broker_running())
+        {
+            m.tray = (
+                TRAY_INFO,
+                l!(
+                    "وافق على طلب إذن المسؤول إن ظهر.",
+                    "Approve the administrator permission request if it appears."
+                )
+                .into(),
+                String::new(),
+            );
         }
         Some(m.router.clone())
     }) else {
@@ -1394,7 +2267,10 @@ fn run_repair(ui: &AppWindow, repair: rwm_core::repair::Repair) {
             });
         };
         let result = if repair.needs_admin() {
-            router.lock().unwrap_or_else(|p| p.into_inner()).repair(repair, &mut progress)
+            router
+                .lock()
+                .unwrap_or_else(|p| p.into_inner())
+                .repair(repair, &mut progress)
         } else {
             rwm_win::repair::run(repair, &mut progress).map_err(|e| e.to_string())
         };
@@ -1425,13 +2301,24 @@ fn make_restore_point(ui: &AppWindow) {
     render(ui);
     let weak = ui.as_weak();
     std::thread::spawn(move || {
-        let result = router.lock().unwrap_or_else(|p| p.into_inner()).restore_point("Rust Windows Manager");
+        let result = router
+            .lock()
+            .unwrap_or_else(|p| p.into_inner())
+            .restore_point("Rust Windows Manager");
         let _ = slint::invoke_from_event_loop(move || {
             with(|m| {
                 m.repairs.finish_restore(&result, crate::update::now());
                 m.tray = match crate::repair::restore_failure(&result) {
-                    None => (TRAY_DONE, l!("أُنشئت نقطة استعادة", "Restore point created").into(), String::new()),
-                    Some(why) => (TRAY_ERROR, l!("لم تُنشأ نقطة استعادة", "No restore point was created").into(), why),
+                    None => (
+                        TRAY_DONE,
+                        l!("أُنشئت نقطة استعادة", "Restore point created").into(),
+                        String::new(),
+                    ),
+                    Some(why) => (
+                        TRAY_ERROR,
+                        l!("لم تُنشأ نقطة استعادة", "No restore point was created").into(),
+                        why,
+                    ),
                 };
             });
             if let Some(ui) = weak.upgrade() {
@@ -1450,13 +2337,26 @@ fn restore_description(label: &str) -> String {
 /// Free bytes on the system drive.
 fn system_free_space() -> u64 {
     let system = std::env::var("SystemDrive").unwrap_or_else(|_| "C:".into());
-    rwm_win::hardware::disks().into_iter().find(|d| d.letter.eq_ignore_ascii_case(&system)).map(|d| d.free).unwrap_or(0)
+    rwm_win::hardware::disks()
+        .into_iter()
+        .find(|d| d.letter.eq_ignore_ascii_case(&system))
+        .map(|d| d.free)
+        .unwrap_or(0)
 }
 
 /// Run a program's own uninstaller, wait for it, then look for the folders it left.
 fn uninstall(ui: &AppWindow, id: &str) {
     use std::sync::atomic::{AtomicBool, Ordering};
-    let Some(app) = with(|m| m.programs.apps.iter().flatten().find(|a| a.id() == id).cloned()) else { return };
+    let Some(app) = with(|m| {
+        m.programs
+            .apps
+            .iter()
+            .flatten()
+            .find(|a| a.id() == id)
+            .cloned()
+    }) else {
+        return;
+    };
     let handle = match rwm_win::apps::run_uninstaller(&app) {
         Ok(h) => h,
         Err(rwm_win::process::LaunchError::Cancelled) => {
@@ -1464,20 +2364,39 @@ fn uninstall(ui: &AppWindow, id: &str) {
                 m.tray = (
                     TRAY_INFO,
                     lf!("لم تُزل «{}»", "“{}” wasn't uninstalled", app.name),
-                    l!("رُفض إذن المسؤول، فلم يتغيّر شيء.", "Administrator permission was declined, so nothing changed.").into(),
+                    l!(
+                        "رُفض إذن المسؤول، فلم يتغيّر شيء.",
+                        "Administrator permission was declined, so nothing changed."
+                    )
+                    .into(),
                 )
             });
             render(ui);
             return;
         }
         Err(e) => {
-            with(|m| m.tray = (TRAY_ERROR, lf!("تعذّر تشغيل برنامج إزالة «{}»", "Couldn't start the uninstaller for “{}”", app.name), e.to_string()));
+            with(|m| {
+                m.tray = (
+                    TRAY_ERROR,
+                    lf!(
+                        "تعذّر تشغيل برنامج إزالة «{}»",
+                        "Couldn't start the uninstaller for “{}”",
+                        app.name
+                    ),
+                    e.to_string(),
+                )
+            });
             render(ui);
             return;
         }
     };
     let stop = Arc::new(AtomicBool::new(false));
-    with(|m| m.programs.removing = Some(Removing { app: app.clone(), stop: stop.clone() }));
+    with(|m| {
+        m.programs.removing = Some(Removing {
+            app: app.clone(),
+            stop: stop.clone(),
+        })
+    });
     render(ui);
     let weak = ui.as_weak();
     std::thread::spawn(move || {
@@ -1485,12 +2404,19 @@ fn uninstall(ui: &AppWindow, id: &str) {
         // the process ends, wait for the registration to go (or for "Done").
         while handle.wait_exit(500).is_none() && !stop.load(Ordering::Relaxed) {}
         let start = std::time::Instant::now();
-        while app.still_installed() && !stop.load(Ordering::Relaxed) && start.elapsed().as_secs() < 30 * 60 {
+        while app.still_installed()
+            && !stop.load(Ordering::Relaxed)
+            && start.elapsed().as_secs() < 30 * 60
+        {
             std::thread::sleep(std::time::Duration::from_millis(1000));
         }
         let gone = !app.still_installed();
         let list = rwm_win::apps::list();
-        let leftovers = if gone { rwm_win::apps::leftovers(&app, &list) } else { Vec::new() };
+        let leftovers = if gone {
+            rwm_win::apps::leftovers(&app, &list)
+        } else {
+            Vec::new()
+        };
         let _ = slint::invoke_from_event_loop(move || {
             with(|m| {
                 m.programs.removing = None;
@@ -1507,9 +2433,17 @@ fn uninstall(ui: &AppWindow, id: &str) {
                         .into(),
                     );
                 } else if leftovers.is_empty() {
-                    m.tray = (TRAY_DONE, lf!("أُزيل «{}»", "Uninstalled “{}”", app.name), l!("ولم يترك خلفه مجلدات.", "It left no folders behind.").into());
+                    m.tray = (
+                        TRAY_DONE,
+                        lf!("أُزيل «{}»", "Uninstalled “{}”", app.name),
+                        l!("ولم يترك خلفه مجلدات.", "It left no folders behind.").into(),
+                    );
                 } else {
-                    m.tray = (TRAY_DONE, lf!("أُزيل «{}»", "Uninstalled “{}”", app.name), String::new());
+                    m.tray = (
+                        TRAY_DONE,
+                        lf!("أُزيل «{}»", "Uninstalled “{}”", app.name),
+                        String::new(),
+                    );
                     let rows = leftovers.into_iter().map(|l| {
                         let on = l.user || elevated;
                         (l, on)
@@ -1527,7 +2461,12 @@ fn uninstall(ui: &AppWindow, id: &str) {
 fn recycle_leftovers(ui: &AppWindow) {
     let Some(paths) = with(|m| {
         let (_, l) = m.programs.leftovers.take()?;
-        Some(l.into_iter().filter(|x| x.1).map(|x| x.0.path).collect::<Vec<_>>())
+        Some(
+            l.into_iter()
+                .filter(|x| x.1)
+                .map(|x| x.0.path)
+                .collect::<Vec<_>>(),
+        )
     }) else {
         return;
     };
@@ -1548,13 +2487,29 @@ fn recycle_leftovers(ui: &AppWindow) {
                 m.tray = if failed.is_empty() {
                     (
                         TRAY_DONE,
-                        lf!("نُقل {} إلى سلة المحذوفات", "Moved {} to the Recycle Bin", crate::lang::count(moved, ["مجلد واحد", "مجلدان", "مجلدات", "مجلدًا"], ["folder", "folders"])),
+                        lf!(
+                            "نُقل {} إلى سلة المحذوفات",
+                            "Moved {} to the Recycle Bin",
+                            crate::lang::count(
+                                moved,
+                                ["مجلد واحد", "مجلدان", "مجلدات", "مجلدًا"],
+                                ["folder", "folders"]
+                            )
+                        ),
                         String::new(),
                     )
                 } else {
                     (
                         TRAY_ERROR,
-                        lf!("بقي {} في مكانه", "Couldn't move {}", crate::lang::count(failed.len(), ["مجلد واحد", "مجلدان", "مجلدات", "مجلدًا"], ["folder", "folders"])),
+                        lf!(
+                            "بقي {} في مكانه",
+                            "Couldn't move {}",
+                            crate::lang::count(
+                                failed.len(),
+                                ["مجلد واحد", "مجلدان", "مجلدات", "مجلدًا"],
+                                ["folder", "folders"]
+                            )
+                        ),
                         failed.join(crate::lang::comma()),
                     )
                 };
@@ -1569,7 +2524,11 @@ fn recycle_leftovers(ui: &AppWindow) {
 fn remove_store_app(ui: &AppWindow, full_name: String, name: String) {
     with(|m| {
         m.busy = true;
-        m.tray = (TRAY_BUSY, lf!("جارٍ إزالة «{name}»…", "Uninstalling “{name}”…"), String::new());
+        m.tray = (
+            TRAY_BUSY,
+            lf!("جارٍ إزالة «{name}»…", "Uninstalling “{name}”…"),
+            String::new(),
+        );
     });
     render(ui);
     let weak = ui.as_weak();
@@ -1583,8 +2542,20 @@ fn remove_store_app(ui: &AppWindow, full_name: String, name: String) {
                     m.programs.store = Some(s);
                 }
                 m.tray = match result {
-                    Ok(()) => (TRAY_DONE, lf!("أُزيل «{name}»", "Uninstalled “{name}”"), l!("يمكنك تثبيته من جديد من Microsoft Store.", "You can install it again from Microsoft Store.").into()),
-                    Err(e) => (TRAY_ERROR, lf!("لم يُزل «{name}»", "“{name}” wasn't uninstalled"), e.to_string()),
+                    Ok(()) => (
+                        TRAY_DONE,
+                        lf!("أُزيل «{name}»", "Uninstalled “{name}”"),
+                        l!(
+                            "يمكنك تثبيته من جديد من Microsoft Store.",
+                            "You can install it again from Microsoft Store."
+                        )
+                        .into(),
+                    ),
+                    Err(e) => (
+                        TRAY_ERROR,
+                        lf!("لم يُزل «{name}»", "“{name}” wasn't uninstalled"),
+                        e.to_string(),
+                    ),
                 };
             });
             if let Some(ui) = weak.upgrade() {
@@ -1599,7 +2570,14 @@ fn remove_store_app(ui: &AppWindow, full_name: String, name: String) {
 fn render_updates(ui: &AppWindow, m: &Model) {
     let u = &m.updates;
     ui.set_app_version(lf!("الإصدار {}", "Version {}", ltr(crate::update::CURRENT)).into());
-    ui.set_developer(if crate::lang::en() { format!("By {}", crate::update::DEVELOPER_EN) } else { format!("تطوير {}", crate::update::DEVELOPER) }.into());
+    ui.set_developer(
+        if crate::lang::en() {
+            format!("By {}", crate::update::DEVELOPER_EN)
+        } else {
+            format!("تطوير {}", crate::update::DEVELOPER)
+        }
+        .into(),
+    );
     ui.set_instagram(format!("@{}", crate::update::INSTAGRAM).into());
     ui.set_up_phase(u.phase_code());
     let (title, detail) = u.texts();
@@ -1609,20 +2587,37 @@ fn render_updates(ui: &AppWindow, m: &Model) {
         crate::update::Phase::Downloading(done, total) if total > 0 => done as f32 / total as f32,
         _ => 0.0,
     });
-    let notes: Vec<slint::SharedString> = u.offer.as_ref().map(|o| o.manifest.notes_in(crate::lang::en()).iter().map(|n| n.into()).collect()).unwrap_or_default();
+    let notes: Vec<slint::SharedString> = u
+        .offer
+        .as_ref()
+        .map(|o| {
+            o.manifest
+                .notes_in(crate::lang::en())
+                .iter()
+                .map(|n| n.into())
+                .collect()
+        })
+        .unwrap_or_default();
     ui.set_up_notes(ModelRc::new(VecModel::from(notes)));
     ui.set_up_auto(u.settings.auto_check);
     let (banner, banner_detail) = u.banner();
     ui.set_update_banner(banner.into());
     ui.set_update_banner_detail(banner_detail.into());
     if m.page == "about" {
-        let data = crate::journal_dir().parent().map(|p| p.to_path_buf()).unwrap_or_default();
+        let data = crate::journal_dir()
+            .parent()
+            .map(|p| p.to_path_buf())
+            .unwrap_or_default();
         let exe = std::env::current_exe().unwrap_or_default();
         let lines = [
             (
                 l!("هذه النسخة", "This copy"),
                 if crate::portable_dir().is_some() {
-                    l!("محمولة: بياناتها في مجلد بجانب البرنامج", "Portable: its data is in a folder next to the app").to_string()
+                    l!(
+                        "محمولة: بياناتها في مجلد بجانب البرنامج",
+                        "Portable: its data is in a folder next to the app"
+                    )
+                    .to_string()
                 } else if crate::install::is_installed_copy() {
                     l!(
                         "مثبّتة لحسابك. تُزال من الإعدادات، ثم «التطبيقات المثبّتة»",
@@ -1633,15 +2628,34 @@ fn render_updates(ui: &AppWindow, m: &Model) {
                     l!("غير مثبّتة: تعمل من مكانها، وبياناتها في مجلد حسابك", "Not installed: it runs from where it is, and its data is in your account folder").to_string()
                 },
             ),
-            (l!("مكان البرنامج", "App location"), format!("\u{2068}{}\u{2069}", exe.display())),
-            (l!("مكان البيانات", "Data location"), format!("\u{2068}{}\u{2069}", data.display())),
+            (
+                l!("مكان البرنامج", "App location"),
+                format!("\u{2068}{}\u{2069}", exe.display()),
+            ),
+            (
+                l!("مكان البيانات", "Data location"),
+                format!("\u{2068}{}\u{2069}", data.display()),
+            ),
             (
                 l!("التوقيع", "Signature"),
-                lf!("شهادة Rust Windows Manager، بصمتها {}", "Rust Windows Manager certificate, fingerprint {}", ltr("E64D1D20 … 7E42EB4F")),
+                lf!(
+                    "شهادة Rust Windows Manager، بصمتها {}",
+                    "Rust Windows Manager certificate, fingerprint {}",
+                    ltr("E64D1D20 … 7E42EB4F")
+                ),
             ),
-            (l!("موقع التحديثات", "Update site"), ltr("https://apps.fsworx.com/rwm/")),
+            (
+                l!("موقع التحديثات", "Update site"),
+                ltr("https://apps.fsworx.com/rwm/"),
+            ),
         ];
-        let lines: Vec<InfoLine> = lines.into_iter().map(|(l, v)| InfoLine { label: l.into(), value: v.into() }).collect();
+        let lines: Vec<InfoLine> = lines
+            .into_iter()
+            .map(|(l, v)| InfoLine {
+                label: l.into(),
+                value: v.into(),
+            })
+            .collect();
         ui.set_about_lines(ModelRc::new(VecModel::from(lines)));
     }
 }
@@ -1672,10 +2686,18 @@ fn check_update(ui: &AppWindow, manual: bool) {
                         u.offer = None;
                         u.phase = Phase::Current;
                     }
-                    Err(e) => u.phase = if manual { Phase::Failed(e) } else { Phase::Idle },
+                    Err(e) => {
+                        u.phase = if manual {
+                            Phase::Failed(e)
+                        } else {
+                            Phase::Idle
+                        }
+                    }
                 }
             });
-            let go_on = with(|m| std::mem::take(&mut m.updates.then_install) && m.updates.phase == Phase::Available);
+            let go_on = with(|m| {
+                std::mem::take(&mut m.updates.then_install) && m.updates.phase == Phase::Available
+            });
             if let Some(ui) = weak.upgrade() {
                 render(&ui);
                 if go_on {
@@ -1746,10 +2768,13 @@ fn install_update(ui: &AppWindow) {
             Ok(mut router) => crate::update::install(&offer, &data, &mut router),
             Err(_) => Err("the helper is unavailable".into()),
         };
-        set(&weak, match r {
-            Ok(()) => Phase::Installed,
-            Err(e) => Phase::Failed(e),
-        });
+        set(
+            &weak,
+            match r {
+                Ok(()) => Phase::Installed,
+                Err(e) => Phase::Failed(e),
+            },
+        );
     });
 }
 
@@ -1759,7 +2784,10 @@ fn ignored_path() -> std::path::PathBuf {
 }
 
 fn load_ignored() -> std::collections::BTreeSet<String> {
-    std::fs::read(ignored_path()).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default()
+    std::fs::read(ignored_path())
+        .ok()
+        .and_then(|b| serde_json::from_slice(&b).ok())
+        .unwrap_or_default()
 }
 
 /// Clear activity traces (confirmed by the user; not journaled).
@@ -1778,7 +2806,11 @@ fn clear_traces(ui: &AppWindow, list: Vec<rwm_win::traces::Trace>) {
         m.protect.open = None;
         let left = m.protect.traces_total();
         m.tray = if !failed.is_empty() {
-            (TRAY_ERROR, l!("لم يُمسح كل شيء.", "Not everything was cleared.").into(), failed.join(l!("؛ ", "; ")))
+            (
+                TRAY_ERROR,
+                l!("لم يُمسح كل شيء.", "Not everything was cleared.").into(),
+                failed.join(l!("؛ ", "; ")),
+            )
         } else if left > 0 && list.len() > 1 {
             (
                 TRAY_DONE,
@@ -1793,7 +2825,11 @@ fn clear_traces(ui: &AppWindow, list: Vec<rwm_win::traces::Trace>) {
             (
                 TRAY_DONE,
                 if list.len() == 1 {
-                    lf!("مُسح «{}»", "Cleared “{}”", crate::protect::trace_words(list[0]).0)
+                    lf!(
+                        "مُسح «{}»",
+                        "Cleared “{}”",
+                        crate::protect::trace_words(list[0]).0
+                    )
                 } else {
                     l!("مُسحت آثار النشاط", "Activity traces cleared").into()
                 },
@@ -1829,8 +2865,15 @@ fn scan_locks(ui: &AppWindow, path: std::path::PathBuf) {
 
 enum Job {
     /// `restore`: ask Windows for a restore point first.
-    Apply { label: String, changes: Vec<Change>, effects: Vec<Effect>, restore: bool },
-    Undo { session: String },
+    Apply {
+        label: String,
+        changes: Vec<Change>,
+        effects: Vec<Effect>,
+        restore: bool,
+    },
+    Undo {
+        session: String,
+    },
 }
 
 fn run_job(ui: &AppWindow, job: Job) {
@@ -1839,7 +2882,15 @@ fn run_job(ui: &AppWindow, job: Job) {
         m.tray = (
             TRAY_BUSY,
             l!("جارٍ التطبيق…", "Applying…").into(),
-            if m.staged_needs_admin() { l!("وافق على طلب إذن المسؤول إن ظهر.", "Approve the administrator permission request if it appears.").into() } else { String::new() },
+            if m.staged_needs_admin() {
+                l!(
+                    "وافق على طلب إذن المسؤول إن ظهر.",
+                    "Approve the administrator permission request if it appears."
+                )
+                .into()
+            } else {
+                String::new()
+            },
         );
         (m.engine.clone(), m.router.clone())
     });
@@ -1850,13 +2901,20 @@ fn run_job(ui: &AppWindow, job: Job) {
         let result: Result<(Session, Option<Vec<Effect>>), String> = {
             let mut r = router.lock().unwrap_or_else(|p| p.into_inner());
             match job {
-                Job::Apply { label, changes, effects, restore } => {
+                Job::Apply {
+                    label,
+                    changes,
+                    effects,
+                    restore,
+                } => {
                     if restore {
                         let weak = weak.clone();
                         let _ = slint::invoke_from_event_loop(move || {
                             with(|m| {
                                 m.repairs.restoring = true;
-                                m.tray.1 = l!("جارٍ إنشاء نقطة استعادة…", "Creating a restore point…").into();
+                                m.tray.1 =
+                                    l!("جارٍ إنشاء نقطة استعادة…", "Creating a restore point…")
+                                        .into();
                             });
                             if let Some(ui) = weak.upgrade() {
                                 render(&ui);
@@ -1864,9 +2922,15 @@ fn run_job(ui: &AppWindow, job: Job) {
                         });
                         restore_point = Some(r.restore_point(&restore_description(&label)));
                     }
-                    engine.apply(&mut *r, &label, changes).map(|s| (s, Some(effects))).map_err(|e| e.to_string())
+                    engine
+                        .apply(&mut *r, &label, changes)
+                        .map(|s| (s, Some(effects)))
+                        .map_err(|e| e.to_string())
                 }
-                Job::Undo { session } => engine.undo(&mut *r, &session).map(|s| (s, None)).map_err(|e| e.to_string()),
+                Job::Undo { session } => engine
+                    .undo(&mut *r, &session)
+                    .map(|s| (s, None))
+                    .map_err(|e| e.to_string()),
             }
         };
         // Explorer caches the New menu: drop the cache whenever its entries changed
@@ -1877,7 +2941,11 @@ fn run_job(ui: &AppWindow, job: Job) {
         }
         // hidden drives and Settings pages are policies: tell Explorer to read them again
         if let Ok((s, _)) = &result
-            && s.changes.iter().any(|c| c.target.key.eq_ignore_ascii_case(rwm_core::policy::EXPLORER_POLICIES))
+            && s.changes.iter().any(|c| {
+                c.target
+                    .key
+                    .eq_ignore_ascii_case(rwm_core::policy::EXPLORER_POLICIES)
+            })
         {
             rwm_win::protect::notify_policy_change();
         }
@@ -1894,32 +2962,72 @@ fn run_job(ui: &AppWindow, job: Job) {
                         m.clear_staged();
                         m.last_session = Some(session.id.clone());
                         let detail = if Custom::touches_winx(&session.changes) {
-                            l!("تظهر قائمة Win+X الجديدة بعد إعادة تشغيل المستكشف أو تسجيل الخروج.", "The new Win+X menu appears after File Explorer restarts or you sign out.")
+                            l!(
+                                "تظهر قائمة Win+X الجديدة بعد إعادة تشغيل المستكشف أو تسجيل الخروج.",
+                                "The new Win+X menu appears after File Explorer restarts or you sign out."
+                            )
                         } else if effects.contains(&Effect::NextBoot) {
-                            l!("بعض التغييرات تسري بعد إعادة تشغيل الجهاز.", "Some changes take effect after you restart your PC.")
+                            l!(
+                                "بعض التغييرات تسري بعد إعادة تشغيل الجهاز.",
+                                "Some changes take effect after you restart your PC."
+                            )
                         } else if effects.contains(&Effect::Signout) {
-                            l!("بعض التغييرات تسري بعد تسجيل الخروج.", "Some changes take effect after you sign out.")
+                            l!(
+                                "بعض التغييرات تسري بعد تسجيل الخروج.",
+                                "Some changes take effect after you sign out."
+                            )
                         } else if effects.contains(&Effect::Explorer) {
-                            l!("أعد فتح نوافذ المستكشف لرؤية التغيير.", "Reopen File Explorer windows to see the change.")
+                            l!(
+                                "أعد فتح نوافذ المستكشف لرؤية التغيير.",
+                                "Reopen File Explorer windows to see the change."
+                            )
                         } else {
-                            l!("يمكنك التراجع عنها في أي وقت من السجل.", "You can undo them at any time from History.")
+                            l!(
+                                "يمكنك التراجع عنها في أي وقت من السجل.",
+                                "You can undo them at any time from History."
+                            )
                         };
                         let detail = match restore_failed {
-                            Some(why) => lf!("{} لم تُنشأ نقطة استعادة: {}", "{} No restore point was created: {}", detail, why),
+                            Some(why) => lf!(
+                                "{} لم تُنشأ نقطة استعادة: {}",
+                                "{} No restore point was created: {}",
+                                detail,
+                                why
+                            ),
                             None => detail.to_string(),
                         };
-                        m.tray = (TRAY_APPLIED, lf!("تم تطبيق {}", "Applied {}", changes_ar(session.changes.len())), detail);
+                        m.tray = (
+                            TRAY_APPLIED,
+                            lf!(
+                                "تم تطبيق {}",
+                                "Applied {}",
+                                changes_ar(session.changes.len())
+                            ),
+                            detail,
+                        );
                     }
                     Ok((session, None)) => {
                         m.last_session = None;
                         m.tray = (
                             TRAY_INFO,
-                            lf!("تم التراجع عن {}", "Undid {}", changes_ar(session.changes.len())),
-                            l!("عادت القيم كما كانت قبل التطبيق.", "The values are back to what they were before you applied.").into(),
+                            lf!(
+                                "تم التراجع عن {}",
+                                "Undid {}",
+                                changes_ar(session.changes.len())
+                            ),
+                            l!(
+                                "عادت القيم كما كانت قبل التطبيق.",
+                                "The values are back to what they were before you applied."
+                            )
+                            .into(),
                         );
                     }
                     Err(e) => {
-                        m.tray = (TRAY_ERROR, l!("لم يُطبَّق أي تغيير.", "No changes were applied.").into(), e);
+                        m.tray = (
+                            TRAY_ERROR,
+                            l!("لم يُطبَّق أي تغيير.", "No changes were applied.").into(),
+                            e,
+                        );
                     }
                 }
                 m.refresh_states();
@@ -1930,6 +3038,214 @@ fn run_job(ui: &AppWindow, job: Job) {
                 m.custom.items = None;
                 m.network.snap = None;
                 m.protect.snap = None;
+            });
+            ensure_loaded(&ui);
+            if with(|m| m.checkup.probe.is_some()) {
+                probe_checkup(&ui);
+            }
+            render(&ui);
+        });
+    });
+}
+
+/// Turn a mode on (`Some`), turning off whichever mode is on first, or turn the mode off (`None`).
+fn run_mode(ui: &AppWindow, turn_on: Option<crate::modes::Kind>) {
+    use crate::modes::{Active, Kind};
+    let (engine, router, active, setup) = with(|m| {
+        let setup = turn_on.map(|k| m.modes.setup(k));
+        let on_services = m
+            .modes
+            .active()
+            .is_some_and(|k| !m.modes.setup(k).services.is_empty());
+        let admin = (on_services || setup.as_ref().is_some_and(|s| !s.services.is_empty()))
+            && !rwm_win::process::is_elevated();
+        m.busy = true;
+        m.modes.picking = None;
+        m.tray = (
+            TRAY_BUSY,
+            if turn_on.is_some() {
+                l!("جارٍ تشغيل الوضع…", "Turning the mode on…")
+            } else {
+                l!("جارٍ إعادة كل شيء…", "Putting everything back…")
+            }
+            .into(),
+            if admin {
+                l!(
+                    "وافق على طلب إذن المسؤول إن ظهر.",
+                    "Approve the administrator permission request if it appears."
+                )
+                .into()
+            } else {
+                String::new()
+            },
+        );
+        (
+            m.engine.clone(),
+            m.router.clone(),
+            m.modes.saved.active.clone(),
+            setup,
+        )
+    });
+    render(ui);
+    let weak = ui.as_weak();
+    std::thread::spawn(move || {
+        let mut r = router.lock().unwrap_or_else(|p| p.into_inner());
+        // whichever mode is on goes off first, so the other one starts from how things were
+        let undo: Option<Result<(), String>> = active.as_ref().map(|a| {
+            if a.session.is_empty() {
+                Ok(())
+            } else {
+                engine
+                    .undo(&mut *r, &a.session)
+                    .map(|_| ())
+                    .map_err(|e| e.to_string())
+            }
+        });
+        let undo_ok = !matches!(undo, Some(Err(_)));
+        let on: Option<(Kind, Result<Option<Session>, String>)> = match (turn_on, setup) {
+            (Some(k), Some(s)) if undo_ok => {
+                let changes = crate::modes::changes(k, &s);
+                let label = lf!("تشغيل {}", "Turn on {}", k.title());
+                let res = if changes.is_empty() {
+                    Ok(None)
+                } else {
+                    engine
+                        .apply(&mut *r, &label, changes)
+                        .map(Some)
+                        .map_err(|e| e.to_string())
+                };
+                Some((k, res))
+            }
+            _ => None,
+        };
+        drop(r);
+        let _ = slint::invoke_from_event_loop(move || {
+            let Some(ui) = weak.upgrade() else { return };
+            with(|m| {
+                m.busy = false;
+                m.modes.carried = false;
+                let mut error = None;
+                match undo {
+                    Some(Err(e)) => error = Some(e),
+                    Some(Ok(())) => m.modes.saved.active = None,
+                    None => {}
+                }
+                match on {
+                    Some((k, Ok(session))) => {
+                        let none = session.is_none();
+                        m.modes.saved.active = Some(Active {
+                            kind: k,
+                            session: session.map(|s| s.id).unwrap_or_default(),
+                            at: crate::update::now(),
+                        });
+                        m.tray = (
+                            TRAY_APPLIED,
+                            lf!("{} يعمل الآن", "{} is on", k.title()),
+                            if none {
+                                l!("كانت خطة الطاقة والخدمات كما يريدها الوضع بالفعل.", "The power plan and services were already set the way this mode wants.").into()
+                            } else {
+                                l!(
+                                    "لإعادة كل شيء كما كان، أوقفه من «أوضاع الألعاب والعمل».",
+                                    "To put everything back, turn it off in Game and work modes."
+                                )
+                                .into()
+                            },
+                        );
+                    }
+                    Some((_, Err(e))) => error = Some(e),
+                    None if error.is_none() => {
+                        m.tray = (
+                            TRAY_INFO,
+                            l!("عاد كل شيء كما كان", "Everything is back as it was").into(),
+                            l!("عادت خطة الطاقة، وعادت الخدمات التي توقفت إلى العمل.", "The power plan is back, and the services that were stopped are running again.").into(),
+                        );
+                    }
+                    None => {}
+                }
+                if let Some(e) = error {
+                    m.tray = (
+                        TRAY_ERROR,
+                        l!("لم يتغيّر الوضع.", "The mode did not change.").into(),
+                        e,
+                    );
+                }
+                m.modes.save();
+                m.refresh_states();
+                // the running state changed: read the services again
+                m.tools.services = None;
+            });
+            ensure_loaded(&ui);
+            render(&ui);
+        });
+    });
+}
+
+/// Turn the weekly cleanup on or off (`system`: its Windows-files task) on a worker thread.
+fn set_maintenance(ui: &AppWindow, system: bool) {
+    use crate::maintenance as mt;
+    let Some((user_on, system_on)) = with(|m| {
+        if m.cleaner.maint_busy {
+            return None;
+        }
+        let st = m.cleaner.maint.clone().unwrap_or_else(mt::status);
+        m.cleaner.maint_busy = true;
+        Some((st.user.is_some(), st.system))
+    }) else {
+        return;
+    };
+    render(ui);
+    let weak = ui.as_weak();
+    std::thread::spawn(move || {
+        let elevated = rwm_win::process::is_elevated();
+        let set_system = |on: bool| -> Result<(), String> {
+            if elevated {
+                if on {
+                    mt::enable_system()
+                } else {
+                    mt::disable_system()
+                }
+                .map_err(|e| e.to_string())
+            } else {
+                mt::set_system_elevated(on)
+            }
+        };
+        // (turned on, result): turning the weekly cleanup off takes its Windows-files task with it
+        let (now_on, result) = if system {
+            (!system_on, set_system(!system_on))
+        } else if user_on {
+            let r = mt::disable_user().map_err(|e| e.to_string());
+            (
+                false,
+                r.and_then(|_| if system_on { set_system(false) } else { Ok(()) }),
+            )
+        } else {
+            (true, mt::enable_user().map_err(|e| e.to_string()))
+        };
+        let st = mt::status();
+        let _ = slint::invoke_from_event_loop(move || {
+            let Some(ui) = weak.upgrade() else { return };
+            with(|m| {
+                m.cleaner.maint_busy = false;
+                m.cleaner.maint = Some(st);
+                m.tray = match result {
+                    Err(e) => (TRAY_ERROR, l!("لم يتغيّر التنظيف الأسبوعي.", "The weekly cleanup did not change.").into(), e),
+                    Ok(()) if system && now_on => (
+                        TRAY_DONE,
+                        l!("ستُنظَّف ملفات Windows أيضًا", "Windows files will be cleaned too").into(),
+                        l!("تعمل المهمة باسم النظام من نسخة في Program Files لا يغيّرها إلا المسؤول.", "The task runs as System from a copy in Program Files that only administrators can change.").into(),
+                    ),
+                    Ok(()) if now_on => (
+                        TRAY_DONE,
+                        l!("التنظيف الأسبوعي يعمل", "Weekly cleanup is on").into(),
+                        l!("يعمل يوم الأحد ظهرًا حين يكون الجهاز غير مستخدم، أو بعد ذلك بقليل إن كان مطفأً.", "It runs on Sundays at noon when the PC is idle, or soon after if the PC was off.").into(),
+                    ),
+                    Ok(()) => (
+                        TRAY_DONE,
+                        if system { l!("لن تُنظَّف ملفات Windows", "Windows files won't be cleaned") } else { l!("أُوقف التنظيف الأسبوعي", "Weekly cleanup is off") }.into(),
+                        l!("حُذفت المهمة من «جدولة المهام».", "The task was removed from Task Scheduler.").into(),
+                    ),
+                };
+                m.tools.tasks = None;
             });
             ensure_loaded(&ui);
             render(&ui);
@@ -2008,9 +3324,15 @@ fn rgb(c: u32) -> slint::Color {
 
 /// Follow the user's Windows accent, unless it is amber/yellow: that hue means "waiting" here.
 fn apply_accent(ui: &AppWindow) {
-    let Some(p) = rwm_win::system::accent_palette() else { return };
+    let Some(p) = rwm_win::system::accent_palette() else {
+        return;
+    };
     let base = rgb(p[3]);
-    let (r, g, b) = (base.red() as f32 / 255.0, base.green() as f32 / 255.0, base.blue() as f32 / 255.0);
+    let (r, g, b) = (
+        base.red() as f32 / 255.0,
+        base.green() as f32 / 255.0,
+        base.blue() as f32 / 255.0,
+    );
     let (max, min) = (r.max(g).max(b), r.min(g).min(b));
     let sat = if max == 0.0 { 0.0 } else { (max - min) / max };
     let hue = if max == min {
@@ -2058,7 +3380,11 @@ fn style_title_bar(ui: &AppWindow, dark: bool) {
 fn label_static(ui: &AppWindow) {
     ui.global::<L>().set_en(crate::lang::en());
     let os = rwm_win::system::os_info();
-    ui.set_device_name(if os.computer.is_empty() { l!("هذا الجهاز", "This PC").into() } else { os.computer.clone().into() });
+    ui.set_device_name(if os.computer.is_empty() {
+        l!("هذا الجهاز", "This PC").into()
+    } else {
+        os.computer.clone().into()
+    });
     ui.set_os_line(os_line(&os).into());
 }
 
@@ -2087,13 +3413,21 @@ fn build() -> Option<AppWindow> {
         ignored: load_ignored(),
         updates: crate::update::Updates::new(),
         repairs: crate::repair::Repairs::load(rwm_win::process::is_elevated()),
+        checkup: crate::checkup::Checkup::default(),
+        scan: crate::scan::Scan::default(),
+        modes: {
+            let mut md = crate::modes::Modes::load();
+            md.load_plans();
+            md
+        },
     };
     model.refresh_states();
     MODEL.with(|m| *m.borrow_mut() = Some(model));
 
     let ui = AppWindow::new().ok()?;
     install_shortcut_layout_fix(&ui);
-    ui.global::<Theme>().set_icon_font(rwm_win::system::icon_font().into());
+    ui.global::<Theme>()
+        .set_icon_font(rwm_win::system::icon_font().into());
     apply_accent(&ui);
     label_static(&ui);
 
@@ -2127,25 +3461,144 @@ fn build() -> Option<AppWindow> {
             install_update(&ui);
         }
     });
-    ui.on_cancel_update(|| with(|m| m.updates.cancel.store(true, std::sync::atomic::Ordering::Relaxed)));
+    ui.on_cancel_update(|| {
+        with(|m| {
+            m.updates
+                .cancel
+                .store(true, std::sync::atomic::Ordering::Relaxed)
+        })
+    });
     let w = ui.as_weak();
-    ui.on_restart_app(move || {
-        match crate::update::restart() {
-            Ok(()) => {
-                let _ = slint::quit_event_loop();
-            }
-            Err(e) => {
-                with(|m| m.updates.phase = crate::update::Phase::Failed(e));
-                if let Some(ui) = w.upgrade() {
-                    render(&ui);
-                }
+    ui.on_restart_app(move || match crate::update::restart() {
+        Ok(()) => {
+            let _ = slint::quit_event_loop();
+        }
+        Err(e) => {
+            with(|m| m.updates.phase = crate::update::Phase::Failed(e));
+            if let Some(ui) = w.upgrade() {
+                render(&ui);
             }
         }
     });
     let w = ui.as_weak();
+    ui.on_maint_toggle(move || {
+        if let Some(ui) = w.upgrade() {
+            set_maintenance(&ui, false);
+        }
+    });
+    let w = ui.as_weak();
+    ui.on_maint_system_toggle(move || {
+        if let Some(ui) = w.upgrade() {
+            set_maintenance(&ui, true);
+        }
+    });
+    let w = ui.as_weak();
+    ui.on_mode_toggle(move |i| {
+        let Some(ui) = w.upgrade() else { return };
+        let Some(k) = crate::modes::Kind::from_index(i) else {
+            return;
+        };
+        if with(|m| m.busy) {
+            return;
+        }
+        let on = with(|m| m.modes.active() == Some(k));
+        run_mode(&ui, (!on).then_some(k));
+    });
+    let w = ui.as_weak();
+    ui.on_mode_plan(move |i, id| {
+        let Some(ui) = w.upgrade() else { return };
+        if let Some(k) = crate::modes::Kind::from_index(i) {
+            with(|m| m.modes.set_plan(k, &id));
+            render(&ui);
+        }
+    });
+    let w = ui.as_weak();
+    ui.on_mode_pick_open(move |i| {
+        let Some(ui) = w.upgrade() else { return };
+        with(|m| m.modes.picking = crate::modes::Kind::from_index(i));
+        ensure_loaded(&ui);
+        render(&ui);
+    });
+    let w = ui.as_weak();
+    ui.on_mode_pick(move |name| {
+        let Some(ui) = w.upgrade() else { return };
+        with(|m| {
+            if let Some(k) = m.modes.picking {
+                m.modes.toggle_service(k, &name);
+            }
+        });
+        render(&ui);
+    });
+    let w = ui.as_weak();
+    ui.on_mode_restore(move || {
+        let Some(ui) = w.upgrade() else { return };
+        if with(|m| !m.busy && m.modes.active().is_some()) {
+            run_mode(&ui, None);
+        }
+    });
+    let w = ui.as_weak();
+    ui.on_mode_keep(move || {
+        let Some(ui) = w.upgrade() else { return };
+        with(|m| m.modes.carried = false);
+        render(&ui);
+    });
+    let w = ui.as_weak();
+    ui.on_check_refresh(move || {
+        if let Some(ui) = w.upgrade() {
+            probe_checkup(&ui);
+        }
+    });
+    let w = ui.as_weak();
+    ui.on_check_fix(move |key| {
+        use crate::checkup::Fix;
+        let Some(fix) = with(|m| {
+            let state = |id: &str| m.states.get(id).copied();
+            m.checkup.find(&key, &state).map(|c| c.fix)
+        }) else {
+            return;
+        };
+        match fix {
+            Fix::Stage(list) => edit(&w, |m| {
+                // the same button stages the fix and takes it back out
+                if list.iter().all(|(id, on)| m.staged.get(*id) == Some(on)) {
+                    for (id, _) in &list {
+                        m.staged.remove(*id);
+                    }
+                } else {
+                    for (id, on) in list {
+                        m.staged.insert(id.to_string(), on);
+                    }
+                }
+            }),
+            Fix::Page(uri) => {
+                let _ = rwm_win::files::open_settings(uri);
+            }
+            Fix::Program(exe) => {
+                let exe = std::path::Path::new(
+                    &std::env::var("SystemRoot").unwrap_or_else(|_| r"C:\Windows".into()),
+                )
+                .join("System32")
+                .join(exe);
+                let _ = rwm_win::process::launch_shown(&exe, "");
+            }
+            Fix::None => {}
+        }
+    });
+    let w = ui.as_weak();
+    ui.on_check_fix_all(move || {
+        edit(&w, |m| {
+            let state = |id: &str| m.states.get(id).copied();
+            for (id, on) in m.checkup.fix_all(&state) {
+                m.staged.insert(id.to_string(), on);
+            }
+        })
+    });
+    let w = ui.as_weak();
     ui.on_run_repair(move |key| {
         let Some(ui) = w.upgrade() else { return };
-        let Some(r) = rwm_core::repair::Repair::from_key(&key) else { return };
+        let Some(r) = rwm_core::repair::Repair::from_key(&key) else {
+            return;
+        };
         match crate::repair::confirm_text(r) {
             Some((title, body, action)) => ask(&ui, Pending::Repair(r), title, body, action),
             None => run_repair(&ui, r),
@@ -2156,9 +3609,16 @@ fn build() -> Option<AppWindow> {
         let Some(ui) = w.upgrade() else { return };
         // the disk row's second button: a full check at the next restart
         if key == rwm_core::repair::Repair::DiskScan.key()
-            && let Some((title, body, action)) = crate::repair::confirm_text(rwm_core::repair::Repair::DiskAtRestart)
+            && let Some((title, body, action)) =
+                crate::repair::confirm_text(rwm_core::repair::Repair::DiskAtRestart)
         {
-            ask(&ui, Pending::Repair(rwm_core::repair::Repair::DiskAtRestart), title, body, action);
+            ask(
+                &ui,
+                Pending::Repair(rwm_core::repair::Repair::DiskAtRestart),
+                title,
+                body,
+                action,
+            );
         }
     });
     let w = ui.as_weak();
@@ -2175,7 +3635,10 @@ fn build() -> Option<AppWindow> {
         }
     });
     ui.on_open_protection(|| {
-        let exe = std::path::Path::new(&std::env::var("SystemRoot").unwrap_or_else(|_| r"C:\Windows".into())).join(r"System32\SystemPropertiesProtection.exe");
+        let exe = std::path::Path::new(
+            &std::env::var("SystemRoot").unwrap_or_else(|_| r"C:\Windows".into()),
+        )
+        .join(r"System32\SystemPropertiesProtection.exe");
         let _ = rwm_win::process::launch_shown(&exe, "");
     });
     let w = ui.as_weak();
@@ -2222,8 +3685,15 @@ fn build() -> Option<AppWindow> {
         });
         let Some(ui) = w.upgrade() else { return };
         ensure_loaded(&ui);
-        if id == "cleaner" && with(|m| m.cleaner.sizes.is_empty() && m.cleaner.measuring.is_empty()) {
+        if id == "cleaner" && with(|m| m.cleaner.maint.is_none() && !m.cleaner.maint_busy) {
+            with(|m| m.cleaner.maint = Some(crate::maintenance::status()));
+        }
+        if id == "cleaner" && with(|m| m.cleaner.sizes.is_empty() && m.cleaner.measuring.is_empty())
+        {
             measure_junk(&ui);
+        }
+        if id == "checkup" {
+            probe_checkup(&ui);
         }
         render(&ui);
     });
@@ -2278,7 +3748,13 @@ fn build() -> Option<AppWindow> {
         let weak = ui.as_weak();
         // the Open dialog is modal to the window but must not block its event loop
         std::thread::spawn(move || {
-            let picked = rwm_win::files::pick_program(owner, l!("اختر البرنامج الذي يفتحه الأمر", "Choose the program the command opens"));
+            let picked = rwm_win::files::pick_program(
+                owner,
+                l!(
+                    "اختر البرنامج الذي يفتحه الأمر",
+                    "Choose the program the command opens"
+                ),
+            );
             let _ = slint::invoke_from_event_loop(move || {
                 let Some(path) = picked else { return };
                 edit(&weak, |m| {
@@ -2333,23 +3809,44 @@ fn build() -> Option<AppWindow> {
     let w = ui.as_weak();
     ui.on_net_action(move |id| {
         // a revealed password: copy it; otherwise read it (the helper asks for permission if Windows requires it)
-        let copy = with(|m| m.network.revealed.as_ref().filter(|r| *r.0 == *id.as_str()).and_then(|r| r.1.clone()));
+        let copy = with(|m| {
+            m.network
+                .revealed
+                .as_ref()
+                .filter(|r| *r.0 == *id.as_str())
+                .and_then(|r| r.1.clone())
+        });
         if let Some(pw) = copy {
             let ok = rwm_win::files::copy_text(&pw).is_ok();
             edit(&w, |m| m.network.copied = ok);
             return;
         }
-        let Some((interface, name, router)) = with(|m| m.network.wifi_of(&id).map(|(i, n)| (i, n, m.router.clone()))) else { return };
+        let Some((interface, name, router)) = with(|m| {
+            m.network
+                .wifi_of(&id)
+                .map(|(i, n)| (i, n, m.router.clone()))
+        }) else {
+            return;
+        };
         let weak = w.clone();
         std::thread::spawn(move || {
-            let r = router.lock().unwrap_or_else(|p| p.into_inner()).wifi_password(&interface, &name);
+            let r = router
+                .lock()
+                .unwrap_or_else(|p| p.into_inner())
+                .wifi_password(&interface, &name);
             let _ = slint::invoke_from_event_loop(move || {
                 edit(&weak, |m| match r {
                     Ok(pw) => {
                         m.network.revealed = Some((id.to_string(), pw, std::time::Instant::now()));
                         m.network.copied = false;
                     }
-                    Err(e) => m.tray = (TRAY_ERROR, l!("تعذّر عرض كلمة المرور.", "Couldn't show the password.").into(), e),
+                    Err(e) => {
+                        m.tray = (
+                            TRAY_ERROR,
+                            l!("تعذّر عرض كلمة المرور.", "Couldn't show the password.").into(),
+                            e,
+                        )
+                    }
                 });
             });
         });
@@ -2359,18 +3856,32 @@ fn build() -> Option<AppWindow> {
     let w = ui.as_weak();
     ui.on_reapply_reverted(move || {
         edit(&w, |m| {
-            let wanted: Vec<(String, bool)> = m.reverted_shown().iter().map(|c| (c.tweak.clone(), true)).collect();
+            let wanted: Vec<(String, bool)> = m
+                .reverted_shown()
+                .iter()
+                .map(|c| (c.tweak.clone(), true))
+                .collect();
             m.stage_wanted(&wanted);
         })
     });
     let w = ui.as_weak();
     ui.on_dismiss_reverted(move || {
         edit(&w, |m| {
-            let keys: Vec<String> = m.reverted_shown().iter().map(|c| format!("{}@{}", c.tweak, c.session)).collect();
+            let keys: Vec<String> = m
+                .reverted_shown()
+                .iter()
+                .map(|c| format!("{}@{}", c.tweak, c.session))
+                .collect();
             m.ignored.extend(keys);
-            let saved = serde_json::to_vec_pretty(&m.ignored).map_err(|e| e.to_string()).and_then(|b| std::fs::write(ignored_path(), b).map_err(|e| e.to_string()));
+            let saved = serde_json::to_vec_pretty(&m.ignored)
+                .map_err(|e| e.to_string())
+                .and_then(|b| std::fs::write(ignored_path(), b).map_err(|e| e.to_string()));
             if let Err(e) = saved {
-                m.tray = (TRAY_ERROR, l!("تعذّر حفظ اختيارك.", "Couldn't save your choice.").into(), e);
+                m.tray = (
+                    TRAY_ERROR,
+                    l!("تعذّر حفظ اختيارك.", "Couldn't save your choice.").into(),
+                    e,
+                );
             }
         })
     });
@@ -2383,30 +3894,66 @@ fn build() -> Option<AppWindow> {
             let picked = rwm_win::files::pick_file(
                 owner,
                 l!("اختر ملف التعريف", "Choose a profile"),
-                (l!("ملفات تعريف Rust Windows Manager", "Rust Windows Manager profiles"), "*.toml"),
+                (
+                    l!(
+                        "ملفات تعريف Rust Windows Manager",
+                        "Rust Windows Manager profiles"
+                    ),
+                    "*.toml",
+                ),
             );
             let _ = slint::invoke_from_event_loop(move || {
                 let Some(path) = picked else { return };
-                let read = std::fs::read_to_string(&path).map_err(|e| e.to_string()).and_then(|t| rwm_tweaks::ProfileFile::parse(&t));
+                let read = std::fs::read_to_string(&path)
+                    .map_err(|e| e.to_string())
+                    .and_then(|t| rwm_tweaks::ProfileFile::parse(&t));
                 edit(&weak, |m| match read {
-                    Err(e) => m.tray = (TRAY_ERROR, l!("لم يُستورد الملف.", "The file wasn't imported.").into(), e),
+                    Err(e) => {
+                        m.tray = (
+                            TRAY_ERROR,
+                            l!("لم يُستورد الملف.", "The file wasn't imported.").into(),
+                            e,
+                        )
+                    }
                     Ok(f) => {
                         let (wanted, unknown) = f.resolve(&m.engine.catalog);
                         let n = m.stage_wanted(&wanted);
-                        let name = if f.title.trim().is_empty() { path.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default() } else { f.title.clone() };
-                        let mut detail = if n == 0 {
-                            l!("كل ما فيه مطبّق على هذا الجهاز بالفعل.", "Everything in it is already applied on this PC.").to_string()
+                        let name = if f.title.trim().is_empty() {
+                            path.file_stem()
+                                .map(|s| s.to_string_lossy().into_owned())
+                                .unwrap_or_default()
                         } else {
-                            l!("راجع التغييرات ثم طبّقها.", "Review the changes, then apply them.").to_string()
+                            f.title.clone()
+                        };
+                        let mut detail = if n == 0 {
+                            l!(
+                                "كل ما فيه مطبّق على هذا الجهاز بالفعل.",
+                                "Everything in it is already applied on this PC."
+                            )
+                            .to_string()
+                        } else {
+                            l!(
+                                "راجع التغييرات ثم طبّقها.",
+                                "Review the changes, then apply them."
+                            )
+                            .to_string()
                         };
                         if !unknown.is_empty() {
                             detail.push_str(&lf!(
                                 " تُخطّي {} لا يعرفها هذا الإصدار.",
                                 " Skipped {} this version doesn't know.",
-                                crate::lang::count(unknown.len(), ["تعديل واحد", "تعديلان", "تعديلات", "تعديلًا"], ["tweak", "tweaks"])
+                                crate::lang::count(
+                                    unknown.len(),
+                                    ["تعديل واحد", "تعديلان", "تعديلات", "تعديلًا"],
+                                    ["tweak", "tweaks"]
+                                )
                             ));
                         }
-                        m.tray = (TRAY_INFO, lf!("استُورد «{name}»", "Imported “{name}”"), detail);
+                        m.tray = (
+                            TRAY_INFO,
+                            lf!("استُورد «{name}»", "Imported “{name}”"),
+                            detail,
+                        );
                     }
                 });
             });
@@ -2488,9 +4035,17 @@ fn build() -> Option<AppWindow> {
         let (kind, rest) = id.split_once(':').unwrap_or(("", ""));
         match kind {
             "t" => {
-                let Some(t) = rwm_win::traces::Trace::from_id(rest) else { return };
+                let Some(t) = rwm_win::traces::Trace::from_id(rest) else {
+                    return;
+                };
                 let (title, body) = with(|m| m.protect.clear_prompt(&[t]));
-                ask(&ui, Pending::ClearTraces(vec![t]), title, body, l!("امسح", "Clear"));
+                ask(
+                    &ui,
+                    Pending::ClearTraces(vec![t]),
+                    title,
+                    body,
+                    l!("امسح", "Clear"),
+                );
             }
             "d" => {
                 if let Some(l) = rest.chars().next() {
@@ -2498,7 +4053,11 @@ fn build() -> Option<AppWindow> {
                 }
             }
             "l" => {
-                if let Some((pid, name)) = rest.parse::<u32>().ok().and_then(|p| with(|m| m.protect.locker(p))) {
+                if let Some((pid, name)) = rest
+                    .parse::<u32>()
+                    .ok()
+                    .and_then(|p| with(|m| m.protect.locker(p)))
+                {
                     ui.invoke_end_process(pid as i32, name.into());
                 }
             }
@@ -2513,7 +4072,13 @@ fn build() -> Option<AppWindow> {
             return;
         }
         let (title, body) = with(|m| m.protect.clear_prompt(&list));
-        ask(&ui, Pending::ClearTraces(list), title, body, l!("امسح الكل", "Clear all"));
+        ask(
+            &ui,
+            Pending::ClearTraces(list),
+            title,
+            body,
+            l!("امسح الكل", "Clear all"),
+        );
     });
     let w = ui.as_weak();
     ui.on_prot_input_edited(move |t| {
@@ -2553,9 +4118,23 @@ fn build() -> Option<AppWindow> {
         let weak = ui.as_weak();
         std::thread::spawn(move || {
             let picked = if tab == crate::protect::TAB_UNLOCK {
-                rwm_win::files::pick_path(owner, if folder { l!("اختر المجلد", "Choose the folder") } else { l!("اختر الملف", "Choose the file") }, folder)
+                rwm_win::files::pick_path(
+                    owner,
+                    if folder {
+                        l!("اختر المجلد", "Choose the folder")
+                    } else {
+                        l!("اختر الملف", "Choose the file")
+                    },
+                    folder,
+                )
             } else {
-                rwm_win::files::pick_program(owner, l!("اختر البرنامج الذي تريد منعه", "Choose the program to block"))
+                rwm_win::files::pick_program(
+                    owner,
+                    l!(
+                        "اختر البرنامج الذي تريد منعه",
+                        "Choose the program to block"
+                    ),
+                )
             };
             let _ = slint::invoke_from_event_loop(move || {
                 let Some(path) = picked else { return };
@@ -2745,23 +4324,63 @@ fn build() -> Option<AppWindow> {
     let w = ui.as_weak();
     ui.on_clean_junk(move || {
         if let Some(ui) = w.upgrade() {
-            prompt_clean(&ui, false);
+            prompt_clean(&ui);
         }
     });
     let w = ui.as_weak();
-    ui.on_quick_clean(move || {
+    ui.on_start_scan(move || {
         let Some(ui) = w.upgrade() else { return };
-        let measure = with(|m| {
-            if m.busy || m.cleaner.cleaning || !m.cleaner.measuring.is_empty() {
-                return None;
-            }
-            // sizes from earlier may be stale: measure again, then ask
-            m.cleaner.quick = true;
-            Some(())
+        with(|m| {
+            m.scan.at = Some(crate::update::now());
+            m.tools.startup = rwm_win::startup::list();
+            m.cleaner.drives = rwm_win::hardware::disks();
         });
-        if measure.is_some() {
-            measure_junk(&ui);
+        probe_checkup(&ui);
+        measure_junk(&ui);
+        render(&ui);
+    });
+    let w = ui.as_weak();
+    ui.on_scan_action(move |key| {
+        let Some(ui) = w.upgrade() else { return };
+        match key.as_str() {
+            "security" => ui.invoke_select_page("checkup".into()),
+            "junk" => prompt_clean(&ui),
+            "startup" => ui.invoke_select_page("startup".into()),
+            "disk" => ui.invoke_select_page("disk".into()),
+            "reverted" => ui.invoke_reapply_reverted(),
+            _ => {}
         }
+    });
+    let w = ui.as_weak();
+    ui.on_scan_fix_all(move || {
+        let Some(ui) = w.upgrade() else { return };
+        // settings and startup entries are staged for review; deleting files asks first
+        let clean = with(|m| {
+            if m.busy || m.cleaner.cleaning {
+                return false;
+            }
+            let state = |id: &str| m.states.get(id).copied();
+            for (id, on) in m.checkup.fix_all(&state) {
+                m.staged.insert(id.to_string(), on);
+            }
+            let wanted: Vec<(String, bool)> = m
+                .reverted_shown()
+                .iter()
+                .map(|c| (c.tweak.clone(), true))
+                .collect();
+            m.stage_wanted(&wanted);
+            let broken: Vec<String> = m.scan_broken_startup().map(|e| e.id()).collect();
+            for id in broken {
+                m.tools.staged_startup.insert(id, false);
+            }
+            m.scan_found()
+                .junk
+                .is_some_and(|b| b >= crate::scan::JUNK_WORTH)
+        });
+        if clean {
+            prompt_clean(&ui);
+        }
+        render(&ui);
     });
     let w = ui.as_weak();
     ui.on_pick_drive(move |d| {
@@ -2803,7 +4422,16 @@ fn build() -> Option<AppWindow> {
         if let Some((path, name)) = target
             && rwm_win::files::show_in_explorer(&path).is_err()
         {
-            edit(&w, |m| m.tray = (TRAY_ERROR, lf!("تعذّر فتح موقع «{name}»", "Couldn't open the location of “{name}”"), String::new()));
+            edit(&w, |m| {
+                m.tray = (
+                    TRAY_ERROR,
+                    lf!(
+                        "تعذّر فتح موقع «{name}»",
+                        "Couldn't open the location of “{name}”"
+                    ),
+                    String::new(),
+                )
+            });
         }
     });
     let w = ui.as_weak();
@@ -2912,22 +4540,30 @@ fn build() -> Option<AppWindow> {
     let w = ui.as_weak();
     DUPS.with(|s| ui.set_dups(ModelRc::from(s.clone())));
     APPS.with(|s| ui.set_apps(ModelRc::from(s.clone())));
+    CHECKS.with(|s| ui.set_check_items(ModelRc::from(s.clone())));
     TICKER.with(|t| {
-        t.start(slint::TimerMode::Repeated, std::time::Duration::from_millis(1500), move || {
-            let Some(ui) = w.upgrade() else { return };
-            with(|m| {
-                let view = view_of(&m.page, !m.query.trim().is_empty());
-                if view == 15 {
-                    m.network.tick();
-                    render_live(&ui, m);
-                    return;
-                }
-                if matches!(view, 3 | 4) || (view == 10 && m.cleaner.scanning.is_some()) || (view == 11 && m.cleaner.dup_scan.is_some()) {
-                    m.tools.tick();
-                    render_live(&ui, m);
-                }
-            });
-        });
+        t.start(
+            slint::TimerMode::Repeated,
+            std::time::Duration::from_millis(1500),
+            move || {
+                let Some(ui) = w.upgrade() else { return };
+                with(|m| {
+                    let view = view_of(&m.page, !m.query.trim().is_empty());
+                    if view == 15 {
+                        m.network.tick();
+                        render_live(&ui, m);
+                        return;
+                    }
+                    if matches!(view, 3 | 4)
+                        || (view == 10 && m.cleaner.scanning.is_some())
+                        || (view == 11 && m.cleaner.dup_scan.is_some())
+                    {
+                        m.tools.tick();
+                        render_live(&ui, m);
+                    }
+                });
+            },
+        );
     });
     let w = ui.as_weak();
     ui.on_toggle(move |id| {
@@ -2958,17 +4594,40 @@ fn build() -> Option<AppWindow> {
                 .iter()
                 .filter(|c| m.engine.catalog.get(&c.tweak).is_some())
                 .map(|c| PreviewItem {
-                    title: m.engine.catalog.get(&c.tweak).map(|t| crate::lang::pick(&t.title).to_string()).unwrap_or_default().into(),
+                    title: m
+                        .engine
+                        .catalog
+                        .get(&c.tweak)
+                        .map(|t| crate::lang::pick(&t.title).to_string())
+                        .unwrap_or_default()
+                        .into(),
                     target: c.target.to_string().into(),
-                    before: if c.before.is_none() { l!("غير موجودة", "Not set").into() } else { show(&c.before).into() },
-                    after: if c.after.is_none() { l!("حذف القيمة", "Delete the value").into() } else { show(&c.after).into() },
+                    before: if c.before.is_none() {
+                        l!("غير موجودة", "Not set").into()
+                    } else {
+                        show(&c.before).into()
+                    },
+                    after: if c.after.is_none() {
+                        l!("حذف القيمة", "Delete the value").into()
+                    } else {
+                        show(&c.after).into()
+                    },
                 })
-                .chain(m.tools.preview().into_iter().chain(m.menus.preview()).chain(m.custom.preview()).chain(m.network.preview()).chain(m.protect.preview()).map(|(title, target, before, after)| PreviewItem {
-                    title: title.into(),
-                    target: target.into(),
-                    before: before.into(),
-                    after: after.into(),
-                }))
+                .chain(
+                    m.tools
+                        .preview()
+                        .into_iter()
+                        .chain(m.menus.preview())
+                        .chain(m.custom.preview())
+                        .chain(m.network.preview())
+                        .chain(m.protect.preview())
+                        .map(|(title, target, before, after)| PreviewItem {
+                            title: title.into(),
+                            target: target.into(),
+                            before: before.into(),
+                            after: after.into(),
+                        }),
+                )
                 .collect::<Vec<_>>(),
             Err(_) => Vec::new(),
         });
@@ -3041,7 +4700,12 @@ fn build() -> Option<AppWindow> {
     ui.on_undo_session(move |id| {
         let Some(ui) = w.upgrade() else { return };
         if !with(|m| m.busy) {
-            run_job(&ui, Job::Undo { session: id.to_string() });
+            run_job(
+                &ui,
+                Job::Undo {
+                    session: id.to_string(),
+                },
+            );
         }
     });
     let w = ui.as_weak();
@@ -3059,13 +4723,17 @@ fn build() -> Option<AppWindow> {
 pub fn run() -> ExitCode {
     crate::update::tidy();
     crate::install::refresh();
-    let Some(ui) = build() else { return ExitCode::FAILURE };
+    let Some(ui) = build() else {
+        return ExitCode::FAILURE;
+    };
     if ui.show().is_err() {
         return ExitCode::FAILURE;
     }
     if with(|m| m.updates.settings.due(crate::update::now())) {
         check_update(&ui, false);
     }
+    // read-only: the Home card shows the result
+    probe_checkup(&ui);
     style_title_bar(&ui, ui.global::<Theme>().get_dark());
     let r = slint::run_event_loop();
     let _ = ui.hide();
@@ -3080,7 +4748,9 @@ pub fn run() -> ExitCode {
 /// It only reads settings; nothing is applied.
 #[cfg(feature = "shots")]
 pub fn shots(dir: &std::path::Path, english: bool) -> ExitCode {
-    use slint::platform::software_renderer::{MinimalSoftwareWindow, PremultipliedRgbaColor, RepaintBufferType};
+    use slint::platform::software_renderer::{
+        MinimalSoftwareWindow, PremultipliedRgbaColor, RepaintBufferType,
+    };
     use slint::platform::{Key, Platform, PointerEventButton, WindowAdapter, WindowEvent};
     use slint::{LogicalPosition, PhysicalSize};
     use std::rc::Rc;
@@ -3100,8 +4770,12 @@ pub fn shots(dir: &std::path::Path, english: bool) -> ExitCode {
         return ExitCode::FAILURE;
     }
     crate::lang::use_for_now(english);
-    let Some(ui) = build() else { return ExitCode::FAILURE };
-    window.dispatch_event(WindowEvent::ScaleFactorChanged { scale_factor: SCALE });
+    let Some(ui) = build() else {
+        return ExitCode::FAILURE;
+    };
+    window.dispatch_event(WindowEvent::ScaleFactorChanged {
+        scale_factor: SCALE,
+    });
     let (pw, ph) = ((W * SCALE) as u32, (H * SCALE) as u32);
     ui.window().set_size(PhysicalSize::new(pw, ph));
     if ui.show().is_err() {
@@ -3122,20 +4796,31 @@ pub fn shots(dir: &std::path::Path, english: bool) -> ExitCode {
         window.draw_if_needed(|r| {
             r.render(&mut buf, pw as usize);
         });
-        let rgba: Vec<u8> = buf.iter().flat_map(|p| [p.red, p.green, p.blue, 255]).collect();
+        let rgba: Vec<u8> = buf
+            .iter()
+            .flat_map(|p| [p.red, p.green, p.blue, 255])
+            .collect();
         let file = std::fs::File::create(dir.join(format!("{name}.png"))).expect("create png");
         let mut enc = png::Encoder::new(std::io::BufWriter::new(file), pw, ph);
         enc.set_color(png::ColorType::Rgba);
         enc.set_depth(png::BitDepth::Eight);
-        enc.write_header().and_then(|mut w| w.write_image_data(&rgba)).expect("write png");
+        enc.write_header()
+            .and_then(|mut w| w.write_image_data(&rgba))
+            .expect("write png");
     };
     // Coordinates below are for the Arabic layout; English is its mirror image.
     let click = |x: f32, y: f32| {
         let x = if english { W - x } else { x };
         let position = LogicalPosition::new(x, y);
         window.dispatch_event(WindowEvent::PointerMoved { position });
-        window.dispatch_event(WindowEvent::PointerPressed { position, button: PointerEventButton::Left });
-        window.dispatch_event(WindowEvent::PointerReleased { position, button: PointerEventButton::Left });
+        window.dispatch_event(WindowEvent::PointerPressed {
+            position,
+            button: PointerEventButton::Left,
+        });
+        window.dispatch_event(WindowEvent::PointerReleased {
+            position,
+            button: PointerEventButton::Left,
+        });
         window.dispatch_event(WindowEvent::PointerExited);
         settle();
     };
@@ -3160,7 +4845,8 @@ pub fn shots(dir: &std::path::Path, english: bool) -> ExitCode {
         }
         // read-only walk of one folder, standing in for a drive
         let folder = std::env::var("RWM_SHOTS_DISK").unwrap_or_else(|_| r"C:\Program Files".into());
-        m.cleaner.tree = rwm_win::diskscan::scan(std::path::Path::new(&folder), &Default::default()).ok();
+        m.cleaner.tree =
+            rwm_win::diskscan::scan(std::path::Path::new(&folder), &Default::default()).ok();
         // read-only: duplicates in your folders, installed programs and Store apps
         let roots = m.cleaner.dup_roots();
         if let Ok(g) = rwm_win::dupes::find(&roots, 1 << 20, &Default::default()) {
@@ -3194,7 +4880,10 @@ pub fn shots(dir: &std::path::Path, english: bool) -> ExitCode {
         .ok()
         .map(|v| {
             v.split(';')
-                .filter_map(|p| p.split_once(',').and_then(|(x, y)| Some((x.parse().ok()?, y.parse().ok()?))))
+                .filter_map(|p| {
+                    p.split_once(',')
+                        .and_then(|(x, y)| Some((x.parse().ok()?, y.parse().ok()?)))
+                })
                 .collect()
         })
         .unwrap_or_default();
@@ -3207,7 +4896,11 @@ pub fn shots(dir: &std::path::Path, english: bool) -> ExitCode {
     key(Key::Escape.into());
     click(rail, 113.0);
     shot("06-home-dark");
-    window.dispatch_event(WindowEvent::PointerScrolled { position: LogicalPosition::new(500.0, 500.0), delta_x: 0.0, delta_y: -700.0 });
+    window.dispatch_event(WindowEvent::PointerScrolled {
+        position: LogicalPosition::new(500.0, 500.0),
+        delta_x: 0.0,
+        delta_y: -700.0,
+    });
     shot("06b-home-tools-dark");
     click(rail, 288.0);
     shot("07-privacy-dark");
@@ -3256,16 +4949,58 @@ pub fn shots(dir: &std::path::Path, english: bool) -> ExitCode {
             cleanup_recommended: true,
         })
     });
-    window.dispatch_event(WindowEvent::PointerScrolled { position: LogicalPosition::new(500.0, 500.0), delta_x: 0.0, delta_y: -900.0 });
+    window.dispatch_event(WindowEvent::PointerScrolled {
+        position: LogicalPosition::new(500.0, 500.0),
+        delta_x: 0.0,
+        delta_y: -900.0,
+    });
     ui.invoke_select_page("cleaner".into());
-    window.dispatch_event(WindowEvent::PointerScrolled { position: LogicalPosition::new(500.0, 500.0), delta_x: 0.0, delta_y: -900.0 });
+    window.dispatch_event(WindowEvent::PointerScrolled {
+        position: LogicalPosition::new(500.0, 500.0),
+        delta_x: 0.0,
+        delta_y: -900.0,
+    });
     shot("23b-cleaner-sxs-dark");
+    // the weekly cleanup, on: a sample status, not this PC's (nothing is registered here)
+    with(|m| {
+        let now = crate::update::now();
+        m.cleaner.maint = Some(crate::maintenance::Status {
+            user: Some(rwm_win::tasks::RunInfo {
+                enabled: true,
+                last_run: None,
+                last_result: 0,
+                next_run: Some(crate::tools::now_unix() + 3 * 86_400 + 3_600),
+            }),
+            system: true,
+            last: Some(crate::maintenance::LastRun {
+                at: now - 4 * 86_400,
+                bytes: 640 << 20,
+                files: 2_314,
+                skipped: 12,
+            }),
+        });
+    });
+    render(&ui);
+    window.dispatch_event(WindowEvent::PointerScrolled {
+        position: LogicalPosition::new(500.0, 500.0),
+        delta_x: 0.0,
+        delta_y: -900.0,
+    });
+    shot("75-cleaner-weekly-dark");
+    click(rail, 748.0);
+    shot("76-cleaner-weekly-light");
+    click(rail, 748.0);
+    with(|m| m.cleaner.maint = Some(crate::maintenance::Status::default()));
     ui.invoke_select_page("disk".into());
     shot("24-disk-dark");
     click(rail, 748.0);
     shot("25-disk-light");
     // the rail scrolls to reach the last rows
-    window.dispatch_event(WindowEvent::PointerScrolled { position: LogicalPosition::new(rail, 400.0), delta_x: 0.0, delta_y: -300.0 });
+    window.dispatch_event(WindowEvent::PointerScrolled {
+        position: LogicalPosition::new(rail, 400.0),
+        delta_x: 0.0,
+        delta_y: -300.0,
+    });
     ui.invoke_select_page("duplicates".into());
     shot("26-duplicates-light");
     click(rail, 748.0);
@@ -3280,10 +5015,27 @@ pub fn shots(dir: &std::path::Path, english: bool) -> ExitCode {
         if let Some(app) = m.programs.apps.iter().flatten().next().cloned() {
             let base = std::env::var("LOCALAPPDATA").unwrap_or_default();
             let left = vec![
-                (rwm_win::apps::Leftover { path: format!(r"{base}\{}", app.name).into(), bytes: 48_000_000, user: true }, true),
-                (rwm_win::apps::Leftover { path: format!(r"C:\ProgramData\{}", app.name).into(), bytes: 2_300_000, user: false }, true),
+                (
+                    rwm_win::apps::Leftover {
+                        path: format!(r"{base}\{}", app.name).into(),
+                        bytes: 48_000_000,
+                        user: true,
+                    },
+                    true,
+                ),
+                (
+                    rwm_win::apps::Leftover {
+                        path: format!(r"C:\ProgramData\{}", app.name).into(),
+                        bytes: 2_300_000,
+                        user: false,
+                    },
+                    true,
+                ),
             ];
-            m.programs.removing = Some(crate::programs::Removing { app: app.clone(), stop: Default::default() });
+            m.programs.removing = Some(crate::programs::Removing {
+                app: app.clone(),
+                stop: Default::default(),
+            });
             m.programs.leftovers = Some((app.name, left));
         }
     });
@@ -3296,7 +5048,14 @@ pub fn shots(dir: &std::path::Path, english: bool) -> ExitCode {
     ui.invoke_select_page("menus".into());
     shot("31-menus-dark");
     // stage the first entry that can be turned off
-    let first = with(|m| m.menus.entries.iter().flatten().find(|e| !e.microsoft && !e.protected).map(|e| e.id.clone()));
+    let first = with(|m| {
+        m.menus
+            .entries
+            .iter()
+            .flatten()
+            .find(|e| !e.microsoft && !e.protected)
+            .map(|e| e.id.clone())
+    });
     if let Some(id) = first {
         ui.invoke_toggle_menu(id.into());
     }
@@ -3305,11 +5064,22 @@ pub fn shots(dir: &std::path::Path, english: bool) -> ExitCode {
     ui.invoke_filter_menus(1);
     shot("33-menus-windows-dark");
     ui.invoke_select_page("explorer".into());
-    window.dispatch_event(WindowEvent::PointerScrolled { position: LogicalPosition::new(500.0, 500.0), delta_x: 0.0, delta_y: -1200.0 });
+    window.dispatch_event(WindowEvent::PointerScrolled {
+        position: LogicalPosition::new(500.0, 500.0),
+        delta_x: 0.0,
+        delta_y: -1200.0,
+    });
     shot("34-explorer-menus-dark");
     ui.invoke_select_page("custom".into());
     shot("35-winx-dark");
-    let first = with(|m| m.custom.items.iter().flatten().find(|t| t.tab == crate::custom::TAB_WINX && !t.locked).map(|t| t.id.clone()));
+    let first = with(|m| {
+        m.custom
+            .items
+            .iter()
+            .flatten()
+            .find(|t| t.tab == crate::custom::TAB_WINX && !t.locked)
+            .map(|t| t.id.clone())
+    });
     if let Some(id) = first {
         ui.invoke_toggle_custom(id.into());
     }
@@ -3324,7 +5094,9 @@ pub fn shots(dir: &std::path::Path, english: bool) -> ExitCode {
     ui.invoke_pick_custom_tab(crate::custom::TAB_RUN);
     with(|m| {
         m.custom.alias = "np".into();
-        let _ = m.custom.add_run_command(std::path::Path::new(r"C:\Windows\notepad.exe"));
+        let _ = m
+            .custom
+            .add_run_command(std::path::Path::new(r"C:\Windows\notepad.exe"));
     });
     ui.invoke_pick_custom_tab(crate::custom::TAB_RUN);
     shot("40-run-dark");
@@ -3338,7 +5110,14 @@ pub fn shots(dir: &std::path::Path, english: bool) -> ExitCode {
     ui.invoke_page_query("".into());
     ui.invoke_select_page("network".into());
     shot("42-network-dark");
-    let card = with(|m| m.network.snap.as_ref().and_then(|s| s.adapters.iter().find(|a| !a.a.virtual_ && a.a.up).map(|a| a.a.guid.clone())));
+    let card = with(|m| {
+        m.network.snap.as_ref().and_then(|s| {
+            s.adapters
+                .iter()
+                .find(|a| !a.a.virtual_ && a.a.up)
+                .map(|a| a.a.guid.clone())
+        })
+    });
     if let Some(guid) = card {
         ui.invoke_pick_dns(guid.into(), 1);
     }
@@ -3382,15 +5161,29 @@ pub fn shots(dir: &std::path::Path, english: bool) -> ExitCode {
     // home: a sample of tweaks changed back (the real journal is left alone), then the profiles
     ui.invoke_select_page("home".into());
     with(|m| {
-        m.reverted = ["taskbar.hide_widgets", "privacy.copilot_off", "explorer.show_extensions", "updates.no_auto_restart"]
-            .iter()
-            .map(|t| rwm_tweaks::engine::Chosen { tweak: (*t).into(), on: true, session: "sample".into(), when: 0 })
-            .collect();
+        m.reverted = [
+            "taskbar.hide_widgets",
+            "privacy.copilot_off",
+            "explorer.show_extensions",
+            "updates.no_auto_restart",
+        ]
+        .iter()
+        .map(|t| rwm_tweaks::engine::Chosen {
+            tweak: (*t).into(),
+            on: true,
+            session: "sample".into(),
+            when: 0,
+        })
+        .collect();
     });
     render(&ui);
     shot("52-home-changed-dark");
     ui.invoke_profile_action("quiet".into());
-    window.dispatch_event(WindowEvent::PointerScrolled { position: LogicalPosition::new(500.0, 500.0), delta_x: 0.0, delta_y: -560.0 });
+    window.dispatch_event(WindowEvent::PointerScrolled {
+        position: LogicalPosition::new(500.0, 500.0),
+        delta_x: 0.0,
+        delta_y: -560.0,
+    });
     shot("53-home-profiles-dark");
     // updates: a sample release (nothing is fetched or installed)
     with(|m| {
@@ -3400,7 +5193,11 @@ pub fn shots(dir: &std::path::Path, english: bool) -> ExitCode {
         m.updates.phase = crate::update::Phase::Available;
     });
     ui.invoke_select_page("home".into());
-    window.dispatch_event(WindowEvent::PointerScrolled { position: LogicalPosition::new(500.0, 500.0), delta_x: 0.0, delta_y: 2000.0 });
+    window.dispatch_event(WindowEvent::PointerScrolled {
+        position: LogicalPosition::new(500.0, 500.0),
+        delta_x: 0.0,
+        delta_y: 2000.0,
+    });
     shot("54-home-update-dark");
     ui.invoke_select_page("about".into());
     shot("55-about-available-dark");
@@ -3411,7 +5208,9 @@ pub fn shots(dir: &std::path::Path, english: bool) -> ExitCode {
     render(&ui);
     shot("57-about-installed-dark");
     with(|m| {
-        m.updates.phase = crate::update::Phase::Failed("the release is not signed with Rust Windows Manager's key".into());
+        m.updates.phase = crate::update::Phase::Failed(
+            "the release is not signed with Rust Windows Manager's key".into(),
+        );
         m.updates.settings.last_check = crate::update::now() - 3 * 3600;
     });
     render(&ui);
@@ -3424,7 +5223,12 @@ pub fn shots(dir: &std::path::Path, english: bool) -> ExitCode {
     shot("59-about-current-dark");
     // Repair: sample results only. Nothing on this page is clicked here, so no tool runs,
     // and nothing is saved (the samples are set directly, not through finish()).
-    with(|m| m.repairs = crate::repair::Repairs { elevated: false, ..Default::default() });
+    with(|m| {
+        m.repairs = crate::repair::Repairs {
+            elevated: false,
+            ..Default::default()
+        }
+    });
     ui.invoke_select_page("repair".into());
     shot("61-repair-dark");
     with(|m| {
@@ -3432,10 +5236,22 @@ pub fn shots(dir: &std::path::Path, english: bool) -> ExitCode {
         use rwm_core::repair::{Repair, RestorePoint, Verdict};
         let now = crate::update::now();
         let r = &mut m.repairs;
-        r.saved.restore = Some(LastRestore { at: now - 2 * 86400, result: Some(RestorePoint::Made), error: String::new() });
+        r.saved.restore = Some(LastRestore {
+            at: now - 2 * 86400,
+            result: Some(RestorePoint::Made),
+            error: String::new(),
+        });
         r.saved.restore_before_apply = true;
         let mut last = |key: &str, ago: u64, verdict: Verdict, detail: &str| {
-            r.saved.last.insert(key.into(), Last { at: now - ago, verdict: Some(verdict), detail: detail.into(), error: String::new() });
+            r.saved.last.insert(
+                key.into(),
+                Last {
+                    at: now - ago,
+                    verdict: Some(verdict),
+                    detail: detail.into(),
+                    error: String::new(),
+                },
+            );
         };
         last("dism", 3 * 3600, Verdict::Healthy, "");
         last("chkdsk", 26 * 3600, Verdict::Unfixed, "");
@@ -3446,7 +5262,11 @@ pub fn shots(dir: &std::path::Path, english: bool) -> ExitCode {
     });
     render(&ui);
     shot("62-repair-running-dark");
-    window.dispatch_event(WindowEvent::PointerScrolled { position: LogicalPosition::new(500.0, 500.0), delta_x: 0.0, delta_y: -900.0 });
+    window.dispatch_event(WindowEvent::PointerScrolled {
+        position: LogicalPosition::new(500.0, 500.0),
+        delta_x: 0.0,
+        delta_y: -900.0,
+    });
     shot("63-repair-network-dark");
     with(|m| {
         let r = &mut m.repairs;
@@ -3454,22 +5274,225 @@ pub fn shots(dir: &std::path::Path, english: bool) -> ExitCode {
         r.percent = None;
         r.saved.last.insert(
             "sfc".into(),
-            crate::repair::Last { at: crate::update::now() - 120, verdict: Some(rwm_core::repair::Verdict::Fixed), detail: "3/0".into(), error: String::new() },
+            crate::repair::Last {
+                at: crate::update::now() - 120,
+                verdict: Some(rwm_core::repair::Verdict::Fixed),
+                detail: "3/0".into(),
+                error: String::new(),
+            },
         );
-        r.saved.restore = Some(crate::repair::LastRestore { at: crate::update::now() - 60, result: Some(rwm_core::repair::RestorePoint::ProtectionOff), error: String::new() });
+        r.saved.restore = Some(crate::repair::LastRestore {
+            at: crate::update::now() - 60,
+            result: Some(rwm_core::repair::RestorePoint::ProtectionOff),
+            error: String::new(),
+        });
     });
     click(rail, 748.0);
     render(&ui);
-    window.dispatch_event(WindowEvent::PointerScrolled { position: LogicalPosition::new(500.0, 500.0), delta_x: 0.0, delta_y: 2000.0 });
+    window.dispatch_event(WindowEvent::PointerScrolled {
+        position: LogicalPosition::new(500.0, 500.0),
+        delta_x: 0.0,
+        delta_y: 2000.0,
+    });
     shot("64-repair-light");
     click(rail, 748.0);
+    // Security check: a sample reading, not this machine's. Marking it as probing first keeps
+    // the page from reading the real state when it opens.
+    with(|m| {
+        use rwm_win::posture::{Health, Probe, Product};
+        m.checkup.probing = true;
+        m.checkup.probe = Some(Probe {
+            antivirus: Some(Health::NotMonitored),
+            antivirus_products: vec![Product {
+                name: "Example Antivirus".into(),
+                on: false,
+                up_to_date: true,
+            }],
+            firewall: Some(Health::Good),
+            auto_update: Some(Health::Good),
+            uac: Some(Health::Good),
+            smartscreen_apps: None,
+            secure_boot: Some(false),
+            memory_integrity: true,
+            guest_enabled: Some(false),
+            smb1_installed: false,
+            wdigest_plaintext: true,
+        });
+        m.states.insert("checkup.rdp_on".into(), State::On);
+        m.staged.clear();
+    });
+    ui.invoke_select_page("checkup".into());
+    with(|m| m.checkup.probing = false);
+    render(&ui);
+    shot("65-checkup-dark");
+    ui.invoke_check_fix_all();
+    shot("66-checkup-staged-dark");
+    window.dispatch_event(WindowEvent::PointerScrolled {
+        position: LogicalPosition::new(500.0, 500.0),
+        delta_x: 0.0,
+        delta_y: -900.0,
+    });
+    shot("67-checkup-remote-dark");
+    with(|m| {
+        use rwm_win::posture::{Health, Product};
+        m.staged.clear();
+        m.checkup.probing = true;
+        m.states.insert("checkup.rdp_on".into(), State::Off);
+        if let Some(p) = &mut m.checkup.probe {
+            p.antivirus = Some(Health::Good);
+            p.antivirus_products = vec![Product {
+                name: "Microsoft Defender Antivirus".into(),
+                on: true,
+                up_to_date: true,
+            }];
+            p.secure_boot = Some(true);
+            p.wdigest_plaintext = false;
+        }
+    });
+    click(rail, 748.0);
+    ui.invoke_select_page("checkup".into());
+    with(|m| m.checkup.probing = false);
+    render(&ui);
+    shot("68-checkup-good-light");
+    click(rail, 748.0);
+    // Full scan on Home: sample readings, not this machine's.
+    with(|m| {
+        use crate::scan::Found;
+        m.staged.clear();
+        m.scan.at = Some(crate::update::now() - 90);
+        m.scan.sample = Some(Found {
+            security: None,
+            junk: None,
+            startup: Some((7, 1)),
+            disk: Some((61 << 30, 476 << 30)),
+            reverted: 0,
+        });
+    });
+    ui.invoke_select_page("home".into());
+    shot("69-home-scanning-dark");
+    with(|m| {
+        use crate::scan::Tone;
+        if let Some(f) = &mut m.scan.sample {
+            f.security = Some((
+                Tone::Risk,
+                vec![
+                    l!("مكافحة الفيروسات", "Antivirus").into(),
+                    l!("الإقلاع الآمن", "Secure Boot").into(),
+                ],
+            ));
+            f.junk = Some(2_700 << 20);
+            f.reverted = 2;
+        }
+    });
+    render(&ui);
+    shot("70-home-scan-dark");
+    click(rail, 748.0);
+    with(|m| {
+        use crate::scan::{Found, Tone};
+        m.scan.sample = Some(Found {
+            security: Some((Tone::Good, vec![])),
+            junk: Some(40 << 20),
+            startup: Some((6, 0)),
+            disk: Some((210 << 30, 476 << 30)),
+            reverted: 0,
+        });
+    });
+    render(&ui);
+    shot("71-home-scan-good-light");
+    click(rail, 748.0);
+    with(|m| {
+        m.scan.at = None;
+        m.scan.sample = None;
+    });
+    // Game and work modes: sample plans and services, not this machine's; nothing is saved or switched.
+    let real_services = with(|m| {
+        use crate::tools::SvcRow;
+        use rwm_core::policy::StartMode;
+        use rwm_win::power;
+        use rwm_win::services::{Service, Status};
+        m.modes.saved = crate::modes::Saved::default();
+        m.modes.plans = [
+            (power::BALANCED, l!("متوازن", "Balanced")),
+            (power::HIGH_PERFORMANCE, l!("أداء عالٍ", "High performance")),
+            (power::ULTIMATE, l!("أداء فائق", "Ultimate Performance")),
+            (power::POWER_SAVER, l!("موفر الطاقة", "Power saver")),
+        ]
+        .into_iter()
+        .map(|(g, n)| power::Plan {
+            guid: g.into(),
+            name: n.into(),
+        })
+        .collect();
+        m.modes.saved.game = Some(crate::modes::Setup {
+            scheme: Some(power::ULTIMATE.into()),
+            services: vec!["DiagTrack".into(), "Spooler".into(), "WSearch".into()],
+        });
+        m.modes.picking = Some(crate::modes::Kind::Game);
+        let row = |name: &str, display: &str, third_party: bool| SvcRow {
+            s: Service {
+                name: name.into(),
+                display: display.into(),
+                description: String::new(),
+                status: Status::Running,
+                pid: 0,
+                image: String::new(),
+                per_user: false,
+            },
+            mode: StartMode::Auto,
+            third_party,
+        };
+        let sample = vec![
+            row(
+                "DiagTrack",
+                "Connected User Experiences and Telemetry",
+                false,
+            ),
+            row("Spooler", "Print Spooler", false),
+            row("WSearch", "Windows Search", false),
+            row("SysMain", "SysMain", false),
+            row(
+                "TabletInputService",
+                "Touch Keyboard and Handwriting Panel Service",
+                false,
+            ),
+            row("SampleUpdate", "Sample App Update Service", true),
+            row("RpcSs", "Remote Procedure Call (RPC)", false),
+        ];
+        m.tools.services.replace(sample)
+    });
+    ui.invoke_select_page("modes".into());
+    shot("72-modes-pick-dark");
+    click(rail, 748.0);
+    with(|m| {
+        m.modes.picking = None;
+        m.modes.saved.active = Some(crate::modes::Active {
+            kind: crate::modes::Kind::Game,
+            session: String::new(),
+            at: crate::update::now() - 1500,
+        });
+    });
+    render(&ui);
+    shot("73-modes-on-light");
+    click(rail, 748.0);
+    with(|m| m.modes.carried = true);
+    ui.invoke_select_page("home".into());
+    shot("74-home-mode-left-on-dark");
+    with(|m| {
+        m.modes.saved = crate::modes::Saved::default();
+        m.modes.carried = false;
+        m.tools.services = real_services;
+    });
     ui.invoke_select_page("home".into());
     with(|m| {
         m.reverted.clear();
         m.staged.clear();
     });
     click(1000.0, 71.0);
-    let typed: &[&str] = if english { &["s", "h", "o", "w"] } else { &["إ", "ظ", "ه", "ا", "ر"] };
+    let typed: &[&str] = if english {
+        &["s", "h", "o", "w"]
+    } else {
+        &["إ", "ظ", "ه", "ا", "ر"]
+    };
     for c in typed {
         key((*c).into());
     }

@@ -1640,3 +1640,126 @@ value = "AutoUpdateEnabled"
 on = { dword = 0 }
 off = { dword = 1 }
 absent_is_off = true
+
+# ---------------------------------------------------------------- Security check
+# Page "checkup": not a settings page. Each tweak is a risky state that the Security check
+# looks for; "on" is that risky state and the check only ever turns it off, back to the
+# Windows default, through review and History like any other change.
+
+[[tweak]]
+id = "checkup.uac_off"
+icon = "shield"
+page = "checkup"
+section = { ar = "فحص الأمان", en = "Security check" }
+title = { ar = "إيقاف التحكم في حساب المستخدم", en = "Turn off User Account Control" }
+desc = { ar = "كل البرامج تعمل بصلاحيات المسؤول دون أن تسأل.", en = "Every program runs with administrator rights without asking." }
+risk = "expert"
+effect = "next_boot"
+[[tweak.set]]
+key = 'HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System'
+value = "EnableLUA"
+on = { dword = 0 }
+off = { dword = 1 }
+
+[[tweak]]
+id = "checkup.smartscreen_policy_off"
+icon = "shield"
+page = "checkup"
+section = { ar = "فحص الأمان", en = "Security check" }
+title = { ar = "إيقاف SmartScreen بسياسة", en = "Turn off SmartScreen with a policy" }
+desc = { ar = "لا يحذّر Windows من البرامج والملفات المنزّلة غير المعروفة أو الضارة.", en = "Windows doesn't warn about unknown or harmful downloaded apps and files." }
+risk = "expert"
+effect = "immediate"
+[[tweak.set]]
+key = 'HKLM\SOFTWARE\Policies\Microsoft\Windows\System'
+value = "EnableSmartScreen"
+on = { dword = 0 }
+
+[[tweak]]
+id = "checkup.updates_policy_off"
+icon = "shield"
+page = "checkup"
+section = { ar = "فحص الأمان", en = "Security check" }
+title = { ar = "إيقاف التحديث التلقائي بسياسة", en = "Turn off automatic updates with a policy" }
+desc = { ar = "لا ينزّل Windows تحديثات الأمان ولا يثبّتها بنفسه.", en = "Windows doesn't download or install security updates by itself." }
+risk = "expert"
+effect = "immediate"
+[[tweak.set]]
+key = 'HKLM\SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate\AU'
+value = "NoAutoUpdate"
+on = { dword = 1 }
+
+[[tweak]]
+id = "checkup.updates_service_off"
+icon = "shield"
+page = "checkup"
+section = { ar = "فحص الأمان", en = "Security check" }
+title = { ar = "تعطيل خدمة Windows Update", en = "Disable the Windows Update service" }
+desc = { ar = "لا يستطيع Windows البحث عن التحديثات ولا تثبيتها.", en = "Windows can't look for updates or install them." }
+risk = "expert"
+effect = "next_boot"
+[[tweak.set]]
+key = 'HKLM\SYSTEM\CurrentControlSet\Services\wuauserv'
+value = "Start"
+on = { dword = 4 }
+off = { dword = 3 }
+
+[[tweak]]
+id = "checkup.lm_hash_on"
+icon = "shield"
+page = "checkup"
+section = { ar = "فحص الأمان", en = "Security check" }
+title = { ar = "حفظ كلمات المرور بتجزئة LAN Manager القديمة", en = "Store passwords as old LAN Manager hashes" }
+desc = { ar = "صيغة قديمة يسهل كسرها إن وصل أحد إلى ملفات الجهاز.", en = "An old format that is easy to crack if someone gets to the PC's files." }
+risk = "expert"
+effect = "next_boot"
+[[tweak.set]]
+key = 'HKLM\SYSTEM\CurrentControlSet\Control\Lsa'
+value = "NoLMHash"
+on = { dword = 0 }
+off = { dword = 1 }
+
+[[tweak]]
+id = "checkup.anonymous_sam_on"
+icon = "shield"
+page = "checkup"
+section = { ar = "فحص الأمان", en = "Security check" }
+title = { ar = "السماح بسرد الحسابات دون تسجيل دخول", en = "Let anyone on the network list accounts" }
+desc = { ar = "يرى أي جهاز على الشبكة أسماء الحسابات دون كلمة مرور، فيسهل تخمينها.", en = "Any device on the network can see account names without a password, which makes them easier to guess." }
+risk = "expert"
+effect = "next_boot"
+[[tweak.set]]
+key = 'HKLM\SYSTEM\CurrentControlSet\Control\Lsa'
+value = "RestrictAnonymousSAM"
+on = { dword = 0 }
+off = { dword = 1 }
+
+[[tweak]]
+id = "checkup.rdp_on"
+icon = "network"
+page = "checkup"
+section = { ar = "فحص الأمان", en = "Security check" }
+title = { ar = "السماح بسطح المكتب البعيد", en = "Allow Remote Desktop" }
+desc = { ar = "يمكن الدخول إلى هذا الجهاز من جهاز آخر بكلمة مرور الحساب.", en = "This PC can be signed in to from another device with an account password." }
+risk = "expert"
+effect = "immediate"
+[[tweak.set]]
+key = 'HKLM\SYSTEM\CurrentControlSet\Control\Terminal Server'
+value = "fDenyTSConnections"
+on = { dword = 0 }
+off = { dword = 1 }
+
+[[tweak]]
+id = "checkup.remote_registry_on"
+icon = "network"
+page = "checkup"
+section = { ar = "فحص الأمان", en = "Security check" }
+title = { ar = "تشغيل خدمة السجل البعيد تلقائيًا", en = "Start the Remote Registry service automatically" }
+desc = { ar = "يمكن قراءة سجل هذا الجهاز وتعديله من الشبكة بحساب مسؤول.", en = "This PC's registry can be read and changed over the network with an administrator account." }
+risk = "expert"
+effect = "next_boot"
+[[tweak.set]]
+key = 'HKLM\SYSTEM\CurrentControlSet\Services\RemoteRegistry'
+value = "Start"
+on = { dword = 2 }
+off = { dword = 4 }
