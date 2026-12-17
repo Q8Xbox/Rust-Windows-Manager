@@ -6,6 +6,7 @@ pub mod journal;
 pub mod junk;
 pub mod policy;
 pub mod reg;
+pub mod repair;
 pub mod update;
 
 pub use reg::{Hive, RegData, RegTarget};

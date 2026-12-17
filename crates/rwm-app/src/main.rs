@@ -7,6 +7,10 @@
 //!   rwm.exe --blocked <program> started by Windows instead of a program blocked on the Protection page
 //!   rwm.exe --uninstall         what Settings > Apps runs to remove the installed copy
 
+// First, so l! and lf! are in scope in every module below.
+#[macro_use]
+mod lang;
+
 mod broker;
 mod cleaner;
 mod cli;
@@ -17,6 +21,7 @@ mod menus;
 mod network;
 mod programs;
 mod protect;
+mod repair;
 mod router;
 mod tools;
 mod ui;
@@ -27,12 +32,16 @@ use std::process::ExitCode;
 
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
+    lang::load();
     match args.first().map(String::as_str) {
         Some("--broker") => broker::run(&args[1..]),
         Some(rwm_core::policy::BLOCKED_ARG) => protect::blocked_start(&args[1..]),
         Some("--uninstall") => install::uninstall(&args[1..]),
         #[cfg(feature = "shots")]
-        Some("--shots") => ui::shots(std::path::Path::new(args.get(1).map(String::as_str).unwrap_or("shots"))),
+        Some("--shots") => ui::shots(
+            std::path::Path::new(args.get(1).map(String::as_str).unwrap_or("shots")),
+            args.get(2).map(String::as_str) == Some("en"),
+        ),
         Some(_) => cli::run(&args),
         None => ui::run(),
     }

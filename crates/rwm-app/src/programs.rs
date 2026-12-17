@@ -1,7 +1,8 @@
 //! State and wording of the Programs page: desktop programs and Store apps.
 
 use crate::manage::size_ar;
-use crate::ui::{AppItem, LeftoverItem, count_ar, ltr};
+use crate::lang::count;
+use crate::ui::{AppItem, LeftoverItem, ltr};
 use rwm_win::apps::{App, Leftover};
 use rwm_win::appx::StoreApp;
 use std::sync::Arc;
@@ -62,19 +63,19 @@ impl Programs {
                     detail.push(a.publisher.clone());
                 }
                 if !a.version.is_empty() {
-                    detail.push(format!("الإصدار {}", ltr(&a.version)));
+                    detail.push(lf!("الإصدار {}", "Version {}", ltr(&a.version)));
                 }
                 let date = date_of(&a.install_date);
                 if !date.is_empty() {
-                    detail.push(format!("ثُبّت في {}", ltr(&date)));
+                    detail.push(lf!("ثُبّت في {}", "Installed on {}", ltr(&date)));
                 }
                 out.push(AppItem {
                     kind: 1,
                     id: a.id().into(),
                     name: a.name.clone().into(),
-                    detail: detail.join("، ").into(),
+                    detail: detail.join(crate::lang::comma()).into(),
                     size: if a.size > 0 { size_ar(a.size).into() } else { "".into() },
-                    tag: if a.for_all_users() { "".into() } else { "لحسابك فقط".into() },
+                    tag: if a.for_all_users() { "".into() } else { l!("لحسابك فقط", "Only for you").into() },
                     removable: self.removing.is_none(),
                     lock_text: "".into(),
                 });
@@ -89,17 +90,17 @@ impl Programs {
                     detail.push(a.publisher.clone());
                 }
                 if let Some(t) = a.installed {
-                    detail.push(format!("ثُبّت في {}", ltr(&date_of_unix(t))));
+                    detail.push(lf!("ثُبّت في {}", "Installed on {}", ltr(&date_of_unix(t))));
                 }
                 out.push(AppItem {
                     kind: 2,
                     id: a.full_name.clone().into(),
                     name: a.display.clone().into(),
-                    detail: detail.join("، ").into(),
+                    detail: detail.join(crate::lang::comma()).into(),
                     size: "".into(),
-                    tag: if a.microsoft && a.removable { "من Microsoft".into() } else { "".into() },
+                    tag: if a.microsoft && a.removable { l!("من Microsoft", "Microsoft").into() } else { "".into() },
                     removable: a.removable,
-                    lock_text: if a.removable { "".into() } else { "جزء من Windows".into() },
+                    lock_text: if a.removable { "".into() } else { l!("جزء من Windows", "Part of Windows").into() },
                 });
             }
         }
@@ -113,13 +114,15 @@ impl Programs {
         if self.tab == 0 {
             let Some(l) = &self.apps else { return String::new() };
             let total: u64 = l.iter().map(|a| a.size).sum();
-            format!("{}، تشغل نحو {} بحسب ما سجّلته", count_ar(l.len(), "برنامج واحد", "برنامجان", "برامج", "برنامجًا"), size_ar(total))
+            let n = count(l.len(), ["برنامج واحد", "برنامجان", "برامج", "برنامجًا"], ["app", "apps"]);
+            lf!("{}، تشغل نحو {} بحسب ما سجّلته", "{}, using about {} as the apps report it", n, size_ar(total))
         } else {
             let Some(l) = &self.store else { return String::new() };
             let removable = l.iter().filter(|a| a.removable).count();
-            format!(
+            lf!(
                 "{}، يمكن إزالة {} منها، وتُثبَّت من جديد من Microsoft Store متى شئت",
-                count_ar(l.len(), "تطبيق واحد", "تطبيقان", "تطبيقات", "تطبيقًا"),
+                "{}, {} of them removable; you can reinstall them from Microsoft Store anytime",
+                count(l.len(), ["تطبيق واحد", "تطبيقان", "تطبيقات", "تطبيقًا"], ["app", "apps"]),
                 removable
             )
         }
@@ -135,15 +138,15 @@ impl Programs {
                 path: ltr(&x.path.to_string_lossy()).into(),
                 size: size_ar(x.bytes).into(),
                 checked: *on,
-                note: if x.user || elevated { "".into() } else { "يحتاج إذن المسؤول: احذفه من المستكشف".into() },
+                note: if x.user || elevated { "".into() } else { l!("يحتاج إذن المسؤول: احذفه من المستكشف", "Needs administrator permission: delete it in File Explorer").into() },
             })
             .collect()
     }
 
     pub fn tool_card_status(&self) -> String {
         match &self.apps {
-            Some(l) => count_ar(l.len(), "برنامج واحد مثبّت", "برنامجان مثبّتان", "برامج مثبّتة", "برنامجًا مثبّتًا"),
-            None => "إزالة البرامج وما تتركه خلفها".into(),
+            Some(l) => count(l.len(), ["برنامج واحد مثبّت", "برنامجان مثبّتان", "برامج مثبّتة", "برنامجًا مثبّتًا"], ["installed app", "installed apps"]),
+            None => l!("إزالة البرامج وما تتركه خلفها", "Uninstall apps and what they leave behind").into(),
         }
     }
 }

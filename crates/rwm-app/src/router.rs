@@ -22,7 +22,7 @@ impl Broker {
         let server = PipeServer::create(&name).map_err(|e| format!("could not create the pipe: {e}"))?;
         let args = format!("--broker --pipe {name} --parent {} {extra_args}", std::process::id());
         let proc = launch(&exe, &args, elevate).map_err(|e| match e {
-            LaunchError::Cancelled => "تم رفض إذن المسؤول، فلم يُطبَّق شيء.".to_string(),
+            LaunchError::Cancelled => l!("تم رفض إذن المسؤول، فلم يُطبَّق شيء.", "Administrator permission was refused, so nothing was applied.").to_string(),
             LaunchError::Other(e) => format!("could not start the helper: {e}"),
         })?;
         let mut conn = server.accept(&proc, Duration::from_secs(30)).map_err(|e| e.to_string())?;
@@ -45,6 +45,19 @@ impl Broker {
             Response::Denied { reason } => Err(format!("refused by the helper: {reason}")),
             Response::Failed { message } => Err(message),
             other => Err(format!("unexpected helper reply: {other:?}")),
+        }
+    }
+
+    /// A request answered by `Progress` frames, then one final reply.
+    fn ask_with_progress(&mut self, req: &Request, progress: &mut dyn FnMut(u8)) -> Result<Response, String> {
+        write_frame(&mut self.conn, req).map_err(|e| e.to_string())?;
+        loop {
+            match read_frame(&mut self.conn).map_err(|e| e.to_string())? {
+                Response::Progress { percent } => progress(percent),
+                Response::Denied { reason } => return Err(format!("refused by the helper: {reason}")),
+                Response::Failed { message } => return Err(message),
+                r => return Ok(r),
+            }
         }
     }
 
@@ -154,6 +167,33 @@ impl Router {
         }
         match self.broker()?.ask(&Request::ComponentStore { cleanup }) {
             Ok(Response::ComponentStore { report }) => Ok(report),
+            Ok(other) => Err(format!("unexpected helper reply: {other:?}")),
+            Err(e) => Err(e),
+        }
+    }
+}
+
+impl Router {
+    /// Run a repair: here when it needs no administrator rights (or the app has them),
+    /// else in the helper, which streams its progress back.
+    pub fn repair(&mut self, repair: rwm_core::repair::Repair, progress: &mut dyn FnMut(u8)) -> Result<rwm_core::repair::RepairOutcome, String> {
+        if !repair.needs_admin() || (is_elevated() && !self.force_broker) {
+            return rwm_win::repair::run(repair, progress).map_err(|e| e.to_string());
+        }
+        match self.broker()?.ask_with_progress(&Request::Repair { repair }, progress) {
+            Ok(Response::Repaired { outcome }) => Ok(outcome),
+            Ok(other) => Err(format!("unexpected helper reply: {other:?}")),
+            Err(e) => Err(e),
+        }
+    }
+
+    /// Ask Windows for a restore point (needs administrator rights, so usually the helper).
+    pub fn restore_point(&mut self, description: &str) -> Result<rwm_core::repair::RestorePoint, String> {
+        if is_elevated() && !self.force_broker {
+            return Ok(rwm_win::repair::restore_point(description));
+        }
+        match self.broker()?.ask(&Request::RestorePoint { description: description.into() }) {
+            Ok(Response::RestorePoint { result }) => Ok(result),
             Ok(other) => Err(format!("unexpected helper reply: {other:?}")),
             Err(e) => Err(e),
         }

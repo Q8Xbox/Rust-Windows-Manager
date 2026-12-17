@@ -1,0 +1,7 @@
+New Repair page: check system files, repair the Windows image, check the disk, reset the network, clear the DNS cache, restart File Explorer and rebuild the icon cache.
+Create a restore point with one click, or automatically before applying changes that need administrator permission.
+One-click cleanup on Home.
+Full English interface, with a button at the top of the sidebar to switch between Arabic and English.
+The app remembers the language you choose.
+Category and profile cards now read in the same order as the sidebar.
+Long buttons and text no longer run past the edge of the page.

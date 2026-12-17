@@ -55,11 +55,11 @@ pub fn task_change(ex: &mut dyn Executor, path: &str, on: bool) -> Result<Option
 
 pub fn mode_ar(m: StartMode) -> &'static str {
     match m {
-        StartMode::Auto => "تلقائي",
-        StartMode::Delayed => "تلقائي مؤجَّل",
-        StartMode::Manual => "يدوي",
-        StartMode::Disabled => "معطَّل",
-        StartMode::Other => "يبدأ مع النظام",
+        StartMode::Auto => l!("تلقائي", "Automatic"),
+        StartMode::Delayed => l!("تلقائي مؤجَّل", "Automatic (delayed start)"),
+        StartMode::Manual => l!("يدوي", "Manual"),
+        StartMode::Disabled => l!("معطَّل", "Disabled"),
+        StartMode::Other => l!("يبدأ مع النظام", "Starts with Windows"),
     }
 }
 
@@ -83,16 +83,18 @@ pub fn parse_mode(s: &str) -> Option<StartMode> {
     })
 }
 
-/// "1.5 غيغابايت" style sizes, base 1024.
+/// "1.5 غيغابايت" style sizes, base 1024 ("1.5 GB" in English).
 pub fn size_ar(bytes: u64) -> String {
     const UNITS: [&str; 5] = ["بايت", "كيلوبايت", "ميغابايت", "غيغابايت", "تيرابايت"];
+    const UNITS_EN: [&str; 5] = ["bytes", "KB", "MB", "GB", "TB"];
+    let units = if crate::lang::en() { UNITS_EN } else { UNITS };
     let mut v = bytes as f64;
     let mut i = 0;
-    while v >= 1024.0 && i < UNITS.len() - 1 {
+    while v >= 1024.0 && i < units.len() - 1 {
         v /= 1024.0;
         i += 1;
     }
-    if i == 0 || v >= 100.0 { format!("{v:.0} {}", UNITS[i]) } else { format!("{v:.1} {}", UNITS[i]) }
+    if i == 0 || v >= 100.0 { format!("{v:.0} {}", units[i]) } else { format!("{v:.1} {}", units[i]) }
 }
 
 #[cfg(test)]

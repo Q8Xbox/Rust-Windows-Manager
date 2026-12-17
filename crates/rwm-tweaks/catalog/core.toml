@@ -65,7 +65,7 @@ icon = "cancel"
 page = "speed"
 section = { ar = "الإقلاع والإيقاف", en = "Startup and shutdown" }
 title = { ar = "إنهاء البرامج تلقائيًا عند الإيقاف", en = "End apps automatically at shutdown" }
-desc = { ar = "لا تظهر شاشة «هذا التطبيق يمنع إيقاف التشغيل». قد تضيع التغييرات غير المحفوظة في البرامج المفتوحة.", en = "Skip the \"this app is preventing shutdown\" screen. Unsaved work in open apps can be lost." }
+desc = { ar = "لا تظهر شاشة «هذا التطبيق يمنع إيقاف التشغيل». قد تضيع التغييرات غير المحفوظة في البرامج المفتوحة.", en = "Skip the “This app is preventing shutdown” screen. Unsaved work in open apps can be lost." }
 risk = "advanced"
 effect = "signout"
 [[tweak.set]]
@@ -95,7 +95,7 @@ icon = "list"
 page = "speed"
 section = { ar = "الإقلاع والإيقاف", en = "Startup and shutdown" }
 title = { ar = "رسائل مفصّلة عند الإقلاع والإيقاف", en = "Detailed startup and shutdown messages" }
-desc = { ar = "يعرض ما يفعله Windows أثناء البدء والإيقاف بدل «يرجى الانتظار»، فيسهل معرفة سبب البطء.", en = "Show what Windows is doing during startup and shutdown instead of \"Please wait\"." }
+desc = { ar = "يعرض ما يفعله Windows أثناء البدء والإيقاف بدل «يرجى الانتظار»، فيسهل معرفة سبب البطء.", en = "Show what Windows is doing during startup and shutdown instead of “Please wait”." }
 risk = "safe"
 effect = "next_boot"
 [[tweak.set]]
@@ -142,7 +142,7 @@ id = "response.minimize_animation_off"
 icon = "window"
 page = "speed"
 section = { ar = "الاستجابة", en = "Responsiveness" }
-title = { ar = "إيقاف حركة تصغير النوافذ وتكبيرها", en = "Turn off minimise and maximise animation" }
+title = { ar = "إيقاف حركة تصغير النوافذ وتكبيرها", en = "Turn off minimize and maximize animations" }
 desc = { ar = "تختفي النوافذ وتظهر فورًا دون حركة، فيبدو الجهاز أسرع خصوصًا على الأجهزة الضعيفة.", en = "Windows appear and disappear instantly, which feels faster on modest hardware." }
 risk = "safe"
 effect = "signout"
@@ -204,7 +204,7 @@ icon = "search"
 page = "speed"
 section = { ar = "الخلفية والتخزين", en = "Background and storage" }
 title = { ar = "إيقاف فهرسة البحث", en = "Turn off search indexing" }
-desc = { ar = "يوقف خدمة الفهرسة فيقلّ نشاط القرص، لكن البحث في ابدأ والمستكشف يصبح أبطأ بكثير.", en = "Stop the indexing service. Less disk activity, but searching Start and Explorer becomes much slower." }
+desc = { ar = "يوقف خدمة الفهرسة فيقلّ نشاط القرص، لكن البحث في ابدأ والمستكشف يصبح أبطأ بكثير.", en = "Stop the indexing service. Less disk activity, but searching Start and File Explorer becomes much slower." }
 risk = "expert"
 effect = "next_boot"
 [[tweak.set]]
@@ -343,7 +343,7 @@ icon = "folder"
 page = "explorer"
 section = { ar = "الملفات", en = "Files" }
 title = { ar = "المسار الكامل في عنوان النافذة", en = "Full path in the title bar" }
-desc = { ar = "يعرض مسار المجلد كاملًا في شريط عنوان نافذة المستكشف.", en = "Show the full folder path in the Explorer title bar." }
+desc = { ar = "يعرض مسار المجلد كاملًا في شريط عنوان نافذة المستكشف.", en = "Show the full folder path in the File Explorer title bar." }
 risk = "safe"
 effect = "explorer"
 [[tweak.set]]
@@ -358,8 +358,8 @@ id = "explorer.open_this_pc"
 icon = "pc"
 page = "explorer"
 section = { ar = "النوافذ والتنقل", en = "Windows and navigation" }
-title = { ar = "فتح المستكشف على «هذا الكمبيوتر»", en = "Open Explorer to This PC" }
-desc = { ar = "يفتح المستكشف على الأقراص والمجلدات الرئيسية بدل «الصفحة الرئيسية».", en = "Open Explorer on your drives and main folders instead of Home." }
+title = { ar = "فتح المستكشف على «هذا الكمبيوتر»", en = "Open File Explorer to This PC" }
+desc = { ar = "يفتح المستكشف على الأقراص والمجلدات الرئيسية بدل «الصفحة الرئيسية».", en = "File Explorer opens on your drives and main folders instead of Home." }
 risk = "safe"
 effect = "explorer"
 [[tweak.set]]
@@ -423,7 +423,7 @@ icon = "history"
 page = "explorer"
 section = { ar = "النوافذ والتنقل", en = "Windows and navigation" }
 title = { ar = "إخفاء الملفات الأخيرة في الصفحة الرئيسية", en = "Hide recent files in Home" }
-desc = { ar = "لا يعرض المستكشف الملفات التي فتحتها مؤخرًا.", en = "Explorer stops listing files you opened recently." }
+desc = { ar = "لا يعرض المستكشف الملفات التي فتحتها مؤخرًا.", en = "File Explorer stops listing files you opened recently." }
 risk = "safe"
 effect = "explorer"
 [[tweak.set]]
@@ -439,7 +439,7 @@ icon = "folder"
 page = "explorer"
 section = { ar = "النوافذ والتنقل", en = "Windows and navigation" }
 title = { ar = "إخفاء المجلدات المتكررة", en = "Hide frequent folders" }
-desc = { ar = "لا يضيف المستكشف المجلدات التي تفتحها كثيرًا إلى الوصول السريع.", en = "Explorer stops adding often-used folders to Quick access." }
+desc = { ar = "لا يضيف المستكشف المجلدات التي تفتحها كثيرًا إلى الوصول السريع.", en = "File Explorer stops adding often-used folders to Quick access." }
 risk = "safe"
 effect = "explorer"
 [[tweak.set]]
@@ -453,8 +453,8 @@ absent_is_off = true
 id = "explorer.classic_menu"
 icon = "menu"
 page = "explorer"
-section = { ar = "قائمة الزر الأيمن", en = "Right-click menu" }
-title = { ar = "القائمة الكاملة مباشرة في Windows 11", en = "Full right-click menu in Windows 11" }
+section = { ar = "قائمة الزر الأيمن", en = "Context menu" }
+title = { ar = "القائمة الكاملة مباشرة في Windows 11", en = "Full context menu in Windows 11" }
 desc = { ar = "يفتح الزر الأيمن القائمة الكاملة بكل أوامر البرامج، بدل القائمة المختصرة وزر «عرض مزيد من الخيارات».", en = "Right-click opens the full menu with every program's commands, instead of the short menu and its Show more options button." }
 risk = "safe"
 effect = "explorer"
@@ -685,7 +685,7 @@ icon = "apps"
 page = "taskbar"
 section = { ar = "شريط المهام", en = "Taskbar" }
 title = { ar = "أيقونات شريط المهام في البداية", en = "Taskbar icons at the start" }
-desc = { ar = "ينقل زر ابدأ والأيقونات إلى طرف الشاشة بدل المنتصف، كما في الإصدارات السابقة.", en = "Move Start and the app icons to the edge of the screen instead of the centre." }
+desc = { ar = "ينقل زر ابدأ والأيقونات إلى طرف الشاشة بدل المنتصف، كما في الإصدارات السابقة.", en = "Move Start and the app icons to the edge of the screen instead of the center." }
 risk = "safe"
 effect = "explorer"
 [[tweak.set]]
@@ -779,7 +779,7 @@ icon = "grid"
 page = "taskbar"
 section = { ar = "شريط المهام", en = "Taskbar" }
 title = { ar = "عدم دمج أزرار شريط المهام", en = "Never combine taskbar buttons" }
-desc = { ar = "تظهر كل نافذة زرًا مستقلًا مع عنوانها بدل تجميع نوافذ البرنامج الواحد.", en = "Each window gets its own labelled button instead of being grouped." }
+desc = { ar = "تظهر كل نافذة زرًا مستقلًا مع عنوانها بدل تجميع نوافذ البرنامج الواحد.", en = "Each window gets its own labeled button instead of being grouped." }
 risk = "safe"
 effect = "explorer"
 [[tweak.set]]
@@ -809,7 +809,7 @@ absent_is_off = true
 id = "start.no_track_apps"
 icon = "apps"
 page = "taskbar"
-section = { ar = "قائمة ابدأ", en = "Start menu" }
+section = { ar = "قائمة ابدأ", en = "Start" }
 title = { ar = "عدم تتبّع التطبيقات الأكثر استخدامًا", en = "Stop tracking most-used apps" }
 desc = { ar = "لا يسجّل Windows التطبيقات التي تفتحها لعرضها في ابدأ والبحث.", en = "Windows stops recording which apps you open for Start and search." }
 risk = "safe"
@@ -825,7 +825,7 @@ absent_is_off = true
 id = "start.no_recent_docs"
 icon = "file"
 page = "taskbar"
-section = { ar = "قائمة ابدأ", en = "Start menu" }
+section = { ar = "قائمة ابدأ", en = "Start" }
 title = { ar = "إخفاء الملفات الأخيرة في ابدأ", en = "Hide recent files in Start" }
 desc = { ar = "لا تعرض قائمة ابدأ وقوائم الانتقال الملفات التي فتحتها مؤخرًا.", en = "Start and jump lists stop showing recently opened files." }
 risk = "safe"
@@ -841,7 +841,7 @@ absent_is_off = true
 id = "start.no_tips"
 icon = "bulb"
 page = "taskbar"
-section = { ar = "قائمة ابدأ", en = "Start menu" }
+section = { ar = "قائمة ابدأ", en = "Start" }
 title = { ar = "إيقاف توصيات النصائح في ابدأ", en = "Turn off tips in Start" }
 desc = { ar = "لا تقترح قائمة ابدأ نصائح وتطبيقات جديدة واختصارات.", en = "Start stops recommending tips, new apps and shortcuts." }
 risk = "safe"
@@ -857,7 +857,7 @@ absent_is_off = true
 id = "start.more_pins"
 icon = "pin"
 page = "taskbar"
-section = { ar = "قائمة ابدأ", en = "Start menu" }
+section = { ar = "قائمة ابدأ", en = "Start" }
 title = { ar = "مساحة أكبر للتطبيقات المثبّتة", en = "More room for pinned apps" }
 desc = { ar = "تعرض قائمة ابدأ صفًا إضافيًا من التطبيقات المثبّتة وتقلّص قسم التوصيات.", en = "Start shows an extra row of pinned apps and a smaller recommendations area." }
 risk = "safe"
@@ -873,7 +873,7 @@ absent_is_off = true
 id = "start.no_account_notices"
 icon = "user"
 page = "taskbar"
-section = { ar = "قائمة ابدأ", en = "Start menu" }
+section = { ar = "قائمة ابدأ", en = "Start" }
 title = { ar = "إيقاف تنبيهات الحساب في ابدأ", en = "Turn off account notices in Start" }
 desc = { ar = "لا تعرض قائمة ابدأ تنبيهات حساب Microsoft، مثل التذكير بالنسخ الاحتياطي.", en = "Start stops showing Microsoft account notices such as backup reminders." }
 risk = "safe"
@@ -889,7 +889,7 @@ absent_is_off = true
 id = "appearance.dark_apps"
 icon = "moon"
 page = "appearance"
-section = { ar = "الألوان", en = "Colours" }
+section = { ar = "الألوان", en = "Colors" }
 title = { ar = "الوضع الداكن للتطبيقات", en = "Dark mode for apps" }
 desc = { ar = "تستعمل التطبيقات التي تدعمه خلفيات داكنة.", en = "Apps that support it use dark backgrounds." }
 risk = "safe"
@@ -905,9 +905,9 @@ absent_is_off = true
 id = "appearance.dark_system"
 icon = "moon"
 page = "appearance"
-section = { ar = "الألوان", en = "Colours" }
+section = { ar = "الألوان", en = "Colors" }
 title = { ar = "الوضع الداكن لشريط المهام وابدأ", en = "Dark mode for the taskbar and Start" }
-desc = { ar = "يصبح شريط المهام وقائمة ابدأ ومركز الإشعارات داكنًا.", en = "The taskbar, Start and the notification centre turn dark." }
+desc = { ar = "يصبح شريط المهام وقائمة ابدأ ومركز الإشعارات داكنًا.", en = "The taskbar, Start and the notification center turn dark." }
 risk = "safe"
 effect = "immediate"
 [[tweak.set]]
@@ -921,7 +921,7 @@ absent_is_off = true
 id = "appearance.transparency_off"
 icon = "color"
 page = "appearance"
-section = { ar = "الألوان", en = "Colours" }
+section = { ar = "الألوان", en = "Colors" }
 title = { ar = "إيقاف الشفافية", en = "Turn off transparency" }
 desc = { ar = "تصبح خلفيات ابدأ وشريط المهام والنوافذ مصمتة. يخفّف الحمل على الرسوميات قليلًا.", en = "Start, the taskbar and windows use solid backgrounds. Slightly lighter on graphics." }
 risk = "safe"
@@ -937,9 +937,9 @@ absent_is_off = true
 id = "appearance.accent_title_bars"
 icon = "color"
 page = "appearance"
-section = { ar = "الألوان", en = "Colours" }
-title = { ar = "لون التمييز في أشرطة العنوان", en = "Accent colour on title bars" }
-desc = { ar = "تأخذ أشرطة عناوين النوافذ وحدودها لون التمييز الذي اخترته في Windows.", en = "Window title bars and borders take your accent colour." }
+section = { ar = "الألوان", en = "Colors" }
+title = { ar = "لون التمييز في أشرطة العنوان", en = "Accent color on title bars" }
+desc = { ar = "تأخذ أشرطة عناوين النوافذ وحدودها لون التمييز الذي اخترته في Windows.", en = "Window title bars and borders take your accent color." }
 risk = "safe"
 effect = "immediate"
 [[tweak.set]]
@@ -953,8 +953,8 @@ absent_is_off = true
 id = "appearance.accent_taskbar"
 icon = "color"
 page = "appearance"
-section = { ar = "الألوان", en = "Colours" }
-title = { ar = "لون التمييز في ابدأ وشريط المهام", en = "Accent colour on Start and the taskbar" }
+section = { ar = "الألوان", en = "Colors" }
+title = { ar = "لون التمييز في ابدأ وشريط المهام", en = "Accent color on Start and the taskbar" }
 desc = { ar = "يعمل مع الوضع الداكن لشريط المهام وابدأ فقط.", en = "Works only when the taskbar and Start are in dark mode." }
 risk = "safe"
 effect = "immediate"
@@ -971,7 +971,7 @@ icon = "image"
 page = "appearance"
 section = { ar = "سطح المكتب والنوافذ", en = "Desktop and windows" }
 title = { ar = "خلفية سطح المكتب بجودتها الكاملة", en = "Full-quality wallpaper" }
-desc = { ar = "يمنع Windows من ضغط صور الخلفية فتظهر دون تشوّه. يسري على الخلفية التي تختارها بعد التطبيق.", en = "Windows stops recompressing wallpapers. Applies to wallpapers you choose afterwards." }
+desc = { ar = "يمنع Windows من ضغط صور الخلفية فتظهر دون تشوّه. يسري على الخلفية التي تختارها بعد التطبيق.", en = "Windows stops recompressing wallpapers. Applies to wallpapers you choose afterward." }
 risk = "safe"
 effect = "signout"
 [[tweak.set]]
@@ -984,8 +984,8 @@ id = "appearance.snap_flyout_off"
 icon = "grid"
 page = "appearance"
 section = { ar = "سطح المكتب والنوافذ", en = "Desktop and windows" }
-title = { ar = "إخفاء تخطيطات الالتصاق عند زر التكبير", en = "Hide snap layouts on the maximise button" }
-desc = { ar = "لا تظهر قائمة التخطيطات عند مرور المؤشر على زر التكبير. يبقى الاختصار Win+Z متاحًا.", en = "The layout menu no longer pops up over the maximise button. Win+Z still works." }
+title = { ar = "إخفاء تخطيطات الالتصاق عند زر التكبير", en = "Hide snap layouts on the maximize button" }
+desc = { ar = "لا تظهر قائمة التخطيطات عند مرور المؤشر على زر التكبير. يبقى الاختصار Win+Z متاحًا.", en = "The layout menu no longer pops up over the maximize button. Win+Z still works." }
 risk = "safe"
 effect = "explorer"
 [[tweak.set]]
@@ -1015,7 +1015,7 @@ icon = "sound"
 page = "appearance"
 section = { ar = "سطح المكتب والنوافذ", en = "Desktop and windows" }
 title = { ar = "إيقاف صوت بدء Windows", en = "Turn off the startup sound" }
-desc = { ar = "لا يُسمع صوت الترحيب عند بدء الجهاز.", en = "No welcome sound when the computer starts." }
+desc = { ar = "لا يُسمع صوت الترحيب عند بدء الجهاز.", en = "No welcome sound when your PC starts." }
 risk = "safe"
 effect = "next_boot"
 [[tweak.set]]
@@ -1194,7 +1194,7 @@ id = "privacy.setup_nag_off"
 icon = "user"
 page = "privacy"
 section = { ar = "النشاط والإعلانات", en = "Activity and ads" }
-title = { ar = "إيقاف تذكير «لننتهِ من إعداد جهازك»", en = "Turn off the \"finish setting up\" reminder" }
+title = { ar = "إيقاف تذكير «لننتهِ من إعداد جهازك»", en = "Turn off the “finish setting up” reminder" }
 desc = { ar = "لا يعرض Windows شاشة إكمال الإعداد التي تقترح خدمات Microsoft.", en = "Windows stops showing the screen that suggests Microsoft services." }
 risk = "safe"
 effect = "immediate"
@@ -1269,7 +1269,7 @@ id = "privacy.inking_off"
 icon = "keyboard"
 page = "privacy"
 section = { ar = "البيانات التشخيصية", en = "Diagnostic data" }
-title = { ar = "إيقاف تخصيص الكتابة والحبر", en = "Turn off inking and typing personalisation" }
+title = { ar = "إيقاف تخصيص الكتابة والحبر", en = "Turn off inking and typing personalization" }
 desc = { ar = "لا يجمع Windows ما تكتبه بلوحة المفاتيح أو القلم لتحسين التعرّف على كتابتك.", en = "Windows stops collecting what you type or write to improve recognition." }
 risk = "safe"
 effect = "immediate"
@@ -1425,7 +1425,7 @@ icon = "usb"
 page = "security"
 section = { ar = "الأقراص والأجهزة", en = "Drives and devices" }
 title = { ar = "إيقاف التشغيل التلقائي للوسائط", en = "Turn off AutoPlay" }
-desc = { ar = "لا تظهر نافذة «ماذا تريد أن تفعل؟» عند توصيل جهاز أو بطاقة ذاكرة.", en = "No \"what do you want to do?\" prompt when you plug in a device or memory card." }
+desc = { ar = "لا تظهر نافذة «ماذا تريد أن تفعل؟» عند توصيل جهاز أو بطاقة ذاكرة.", en = "No “What do you want to do?” prompt when you plug in a device or memory card." }
 risk = "safe"
 effect = "immediate"
 [[tweak.set]]

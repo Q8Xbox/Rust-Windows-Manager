@@ -8,7 +8,8 @@
 # exact bytes of latest.json, base64). Both signatures use the program's code-signing certificate,
 # whose key stays non-exportable in Cert:\CurrentUser\My; the app pins its public half
 # (crates\rwm-app\assets\rwm-codesign.cer) and refuses any release that does not verify.
-# Release notes: one line per note in tools\release\notes.txt.
+# Release notes: one line per note in tools\release\notes.txt (Arabic) and, optionally,
+# tools\release\notes-en.txt (English, shown by the English interface; older copies ignore it).
 #
 # -Upload copies the three files to the update server over SSH (ssh -i <key>), into a staging
 # folder first, then moves the exe and finally the manifest and its signature into place.
@@ -56,21 +57,23 @@ if ($sig.SignerCertificate.Thumbprint -ne $Thumb -or $sig.Status -notin @("Valid
     throw "the exe is not signed and timestamped with the release certificate ($($sig.Status))"
 }
 
-$notesFile = Join-Path $PSScriptRoot "notes.txt"
-$notes = @()
-if (Test-Path $notesFile) {
-    $notes = @(Get-Content -Encoding UTF8 $notesFile | ForEach-Object { ($_ -replace '^[-*•]\s*', '').Trim() } | Where-Object { $_ })
+function Read-Notes([string]$file) {
+    if (-not (Test-Path $file)) { return @() }
+    return @(Get-Content -Encoding UTF8 $file | ForEach-Object { ($_ -replace '^[-*•]\s*', '').Trim() } | Where-Object { $_ })
 }
+$notes = Read-Notes (Join-Path $PSScriptRoot "notes.txt")
+$notesEn = Read-Notes (Join-Path $PSScriptRoot "notes-en.txt")
 $manifest = [ordered]@{
     format  = 1
     version = $version
     date    = (Get-Date).ToString("yyyy-MM-dd")
     notes   = $notes
-    file    = [ordered]@{
-        name   = $name
-        size   = (Get-Item $exe).Length
-        sha256 = (Get-FileHash -Algorithm SHA256 $exe).Hash.ToLower()
-    }
+}
+if ($notesEn.Count -gt 0) { $manifest.notes_en = $notesEn }
+$manifest.file = [ordered]@{
+    name   = $name
+    size   = (Get-Item $exe).Length
+    sha256 = (Get-FileHash -Algorithm SHA256 $exe).Hash.ToLower()
 }
 $json = ($manifest | ConvertTo-Json -Depth 4) + "`n"
 $bytes = (New-Object Text.UTF8Encoding $false).GetBytes($json)

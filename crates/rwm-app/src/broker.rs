@@ -135,6 +135,27 @@ pub fn run(args: &[String]) -> ExitCode {
                     Err(reason) => Response::Denied { reason },
                 }
             }
+            Request::Repair { repair } => {
+                if !repair.runs_in_helper() {
+                    Response::Denied { reason: format!("{} runs without the helper", repair.key()) }
+                } else {
+                    // progress frames first; a write error ends the run like a closed pipe
+                    let mut lost = false;
+                    let result = rwm_win::repair::run(repair, &mut |percent| {
+                        if !lost && write_frame(&mut conn, &Response::Progress { percent }).is_err() {
+                            lost = true;
+                        }
+                    });
+                    match result {
+                        Ok(outcome) => Response::Repaired { outcome },
+                        Err(e) => Response::Failed { message: e.to_string() },
+                    }
+                }
+            }
+            Request::RestorePoint { description } => {
+                let description: String = description.chars().filter(|c| !c.is_control()).take(64).collect();
+                Response::RestorePoint { result: rwm_win::repair::restore_point(&description) }
+            }
             Request::Bye => return ExitCode::SUCCESS,
         };
         if write_frame(&mut conn, &resp).is_err() {

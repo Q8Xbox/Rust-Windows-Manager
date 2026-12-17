@@ -1,7 +1,7 @@
 //! State and wording of the right-click menu page. Entries are shown or hidden through
 //! the same tray, review and history as every other change.
 
-use crate::ui::{MenuItem, count_ar, ltr};
+use crate::ui::{MenuItem, ltr};
 use rwm_core::journal::Change;
 use rwm_core::{RegData, RegTarget};
 use rwm_win::shellmenu::Entry;
@@ -22,13 +22,13 @@ pub struct Menus {
 /// Where an entry appears, in words. Folder and Directory read the same to a user.
 pub fn place_ar(loc: &str) -> &'static str {
     match loc {
-        "*" => "الملفات",
-        "AllFilesystemObjects" => "الملفات والمجلدات",
-        "Directory" | "Folder" => "المجلدات",
-        r"Directory\Background" => "داخل مجلد",
-        "DesktopBackground" => "سطح المكتب",
-        "Drive" => "الأقراص",
-        r"LibraryFolder\background" => "داخل مكتبة",
+        "*" => l!("الملفات", "files"),
+        "AllFilesystemObjects" => l!("الملفات والمجلدات", "files and folders"),
+        "Directory" | "Folder" => l!("المجلدات", "folders"),
+        r"Directory\Background" => l!("داخل مجلد", "inside a folder"),
+        "DesktopBackground" => l!("سطح المكتب", "the desktop"),
+        "Drive" => l!("الأقراص", "drives"),
+        r"LibraryFolder\background" => l!("داخل مكتبة", "inside a library"),
         _ => "",
     }
 }
@@ -44,10 +44,15 @@ fn places_ar(e: &Entry) -> String {
     // a packaged command for some file types: name a few, count the rest
     match e.file_types.len() {
         0 => {}
-        n if n <= 4 => v.push(format!("ملفات {}", ltr(&e.file_types.join(" ")))),
-        n => v.push(format!("ملفات {} و{} أخرى", ltr(&e.file_types[..3].join(" ")), count_ar(n - 3, "نوع واحد", "نوعين", "أنواع", "نوعًا"))),
+        n if n <= 4 => v.push(lf!("ملفات {}", "{} files", ltr(&e.file_types.join(" ")))),
+        n => v.push(lf!(
+            "ملفات {} و{} أخرى",
+            "{} files and {} more",
+            ltr(&e.file_types[..3].join(" ")),
+            crate::lang::count(n - 3, ["نوع واحد", "نوعين", "أنواع", "نوعًا"], ["type", "types"])
+        )),
     }
-    v.join("، ")
+    v.join(crate::lang::comma())
 }
 
 impl Menus {
@@ -97,8 +102,8 @@ impl Menus {
                 let n = list.iter().filter(|x| x.program() == program).count();
                 out.push(MenuItem {
                     kind: 0,
-                    title: if program.is_empty() { "برنامج غير معروف".into() } else { ltr(&program).into() },
-                    detail: if n > 1 { count_ar(n, "عنصر واحد", "عنصران", "عناصر", "عنصرًا").into() } else { "".into() },
+                    title: if program.is_empty() { l!("برنامج غير معروف", "Unknown app").into() } else { ltr(&program).into() },
+                    detail: if n > 1 { crate::lang::count(n, ["عنصر واحد", "عنصران", "عناصر", "عنصرًا"], ["item", "items"]).into() } else { "".into() },
                     ..Default::default()
                 });
                 last = Some(program.clone());
@@ -109,12 +114,12 @@ impl Menus {
                 kind: 1,
                 id: e.id.clone().into(),
                 title: ltr(&e.caption).into(),
-                places: format!("يظهر عند النقر على: {}", places_ar(e)).into(),
+                places: lf!("يظهر عند النقر على: {}", "Shows when you right-click: {}", places_ar(e)).into(),
                 detail: e.file.as_ref().map(|f| ltr(&f.to_string_lossy())).unwrap_or_default().into(),
                 tag: if e.extended {
-                    "مع Shift".into()
+                    l!("مع Shift", "With Shift").into()
                 } else if e.packaged {
-                    "قائمة Windows 11".into()
+                    l!("قائمة Windows 11", "Windows 11 menu").into()
                 } else {
                     "".into()
                 },
@@ -122,16 +127,16 @@ impl Menus {
                 staged: staged.is_some(),
                 locked: e.protected,
                 warn: false,
-                on_text: "يظهر".into(),
-                off_text: "مخفي".into(),
-                lock_text: "يحتاجه المستكشف".into(),
+                on_text: l!("يظهر", "Shown").into(),
+                off_text: l!("مخفي", "Hidden").into(),
+                lock_text: l!("يحتاجه المستكشف", "File Explorer needs it").into(),
                 action: "".into(),
                 bare: false,
                 open: false,
                 can_open: false,
                 note: match staged {
-                    Some(true) => "سيظهر في القائمة بعد التطبيق".into(),
-                    Some(false) => "سيُخفى من القائمة بعد التطبيق".into(),
+                    Some(true) => l!("سيظهر في القائمة بعد التطبيق", "Shows in the menu after you apply").into(),
+                    Some(false) => l!("سيُخفى من القائمة بعد التطبيق", "Hidden from the menu after you apply").into(),
                     None => "".into(),
                 },
             });
@@ -146,15 +151,19 @@ impl Menus {
         let Some(all) = &self.entries else { return String::new() };
         let others = all.iter().filter(|e| !e.microsoft).count();
         let off = all.iter().filter(|e| !e.enabled).count();
-        let mut s = format!(
+        let mut s = lf!(
             "{} في القائمة، منها {} من برامج أخرى",
-            count_ar(all.len(), "عنصر واحد", "عنصران", "عناصر", "عنصرًا"),
+            "{} in the menu, {} of them from other apps",
+            crate::lang::count(all.len(), ["عنصر واحد", "عنصران", "عناصر", "عنصرًا"], ["item", "items"]),
             others
         );
         if off > 0 {
-            s.push_str(&format!("، و{} مخفية", off));
+            s.push_str(&lf!("، و{} مخفية", ", {} hidden", off));
         }
-        s.push_str(". في Windows 11 تظهر أغلبها تحت «عرض مزيد من الخيارات»، وما عليه وسم «قائمة Windows 11» يظهر في القائمة الأولى.");
+        s.push_str(l!(
+            ". في Windows 11 تظهر أغلبها تحت «عرض مزيد من الخيارات»، وما عليه وسم «قائمة Windows 11» يظهر في القائمة الأولى.",
+            ". In Windows 11 most of them are under “Show more options”; entries tagged “Windows 11 menu” show in the first menu."
+        ));
         s
     }
 
@@ -184,16 +193,16 @@ impl Menus {
         let show: Vec<_> = self.staged.iter().filter(|(_, on)| **on).map(|(id, _)| name(id)).collect();
         let mut parts = Vec::new();
         if !hide.is_empty() {
-            parts.push(format!("إخفاء من قائمة الزر الأيمن: {}", hide.join("، ")));
+            parts.push(lf!("إخفاء من قائمة الزر الأيمن: {}", "Hide from the context menu: {}", hide.join(crate::lang::comma())));
         }
         if !show.is_empty() {
-            parts.push(format!("إظهار في قائمة الزر الأيمن: {}", show.join("، ")));
+            parts.push(lf!("إظهار في قائمة الزر الأيمن: {}", "Show in the context menu: {}", show.join(crate::lang::comma())));
         }
         parts
     }
 
     pub fn preview(&self) -> Vec<(String, String, String, String)> {
-        let word = |b: bool| if b { "يظهر" } else { "مخفي" };
+        let word = |b: bool| if b { l!("يظهر", "Shown") } else { l!("مخفي", "Hidden") };
         self.staged
             .iter()
             .filter_map(|(id, on)| {
@@ -208,9 +217,9 @@ impl Menus {
         match &self.entries {
             Some(l) => {
                 let n = l.iter().filter(|e| !e.microsoft && e.enabled).count();
-                format!("{} من برامج أخرى", count_ar(n, "عنصر واحد", "عنصران", "عناصر", "عنصرًا"))
+                lf!("{} من برامج أخرى", "{} from other apps", crate::lang::count(n, ["عنصر واحد", "عنصران", "عناصر", "عنصرًا"], ["item", "items"]))
             }
-            None => "ما تضيفه البرامج إلى قائمة الزر الأيمن".into(),
+            None => l!("ما تضيفه البرامج إلى قائمة الزر الأيمن", "What apps add to the context menu").into(),
         }
     }
 }

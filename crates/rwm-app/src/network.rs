@@ -2,8 +2,9 @@
 //! the HOSTS file, saved Wi-Fi networks, and the programs that use the network now.
 //! DNS, HOSTS and Wi-Fi changes are staged, reviewed and journaled like every other change.
 
+use crate::lang::{comma, count};
 use crate::manage::size_ar;
-use crate::ui::{ConnItem, InfoLine, MenuItem, NetItem, count_ar, ltr};
+use crate::ui::{ConnItem, InfoLine, MenuItem, NetItem, ltr};
 use rwm_core::journal::Change;
 use rwm_core::{Hive, RegData, RegTarget};
 use rwm_win::net::{Adapter, Conn, Kind, TCP_ESTABLISHED, TCP_LISTEN};
@@ -37,6 +38,13 @@ pub const PRESETS: [Preset; 5] = [
     Preset { name: "Quad9", v4: "9.9.9.9,149.112.112.112", v6: "2620:fe::fe,2620:fe::9" },
     Preset { name: "AdGuard", v4: "94.140.14.14,94.140.15.15", v6: "2a10:50c0::ad1:ff,2a10:50c0::ad2:ff" },
 ];
+
+impl Preset {
+    /// The name shown: the first ("from the router") in the interface language, the others as named.
+    pub fn label(&self) -> &'static str {
+        if self.v4.is_empty() { l!(self.name, "Automatic") } else { self.name }
+    }
+}
 
 fn same_list(a: &str, b: &str) -> bool {
     let split = |s: &str| s.split([',', ' ']).filter(|x| !x.is_empty()).map(str::to_lowercase).collect::<Vec<_>>();
@@ -87,29 +95,33 @@ pub fn parse_host_input(s: &str) -> Result<(String, String), String> {
         [h] => ("0.0.0.0".to_string(), h.to_string()),
         [a, h] if a.parse::<IpAddr>().is_ok() => (a.to_string(), h.to_string()),
         [h, a] if a.parse::<IpAddr>().is_ok() => (a.to_string(), h.to_string()),
-        [] => return Err("اكتب اسم الموقع، مثل ads.example.com".into()),
-        _ => return Err("اكتب اسم الموقع وحده لحظره، أو عنوانًا ثم اسمًا".into()),
+        [] => return Err(l!("اكتب اسم الموقع، مثل ads.example.com", "Type a site name, like ads.example.com").into()),
+        _ => return Err(l!("اكتب اسم الموقع وحده لحظره، أو عنوانًا ثم اسمًا", "Type a site name alone to block it, or an address and then a name").into()),
     };
     // a pasted address: keep the host part only
     let host = host.trim_start_matches("https://").trim_start_matches("http://").split('/').next().unwrap_or("").to_lowercase();
     if !rwm_core::policy::valid_host(&host) {
-        return Err(format!("«{}» ليس اسم موقع صالحًا", ltr(&host)));
+        return Err(lf!("«{}» ليس اسم موقع صالحًا", "“{}” isn't a valid site name", ltr(&host)));
     }
     if host == "localhost" {
-        return Err("localhost يشير دائمًا إلى هذا الجهاز".into());
+        return Err(l!("localhost يشير دائمًا إلى هذا الجهاز", "localhost always points to this PC").into());
     }
     Ok((host, addr))
 }
 
 fn rate_ar(bytes_per_sec: f64) -> String {
-    format!("{}/ث", size_ar(bytes_per_sec.max(0.0) as u64))
+    lf!("{}/ث", "{}/s", size_ar(bytes_per_sec.max(0.0) as u64))
 }
 
 fn speed_ar(bps: u64) -> String {
     match bps {
         0 => String::new(),
-        b if b >= 1_000_000_000 => format!("{} جيجابت/ث", format!("{:.1}", b as f64 / 1e9).trim_end_matches(".0")),
-        b => format!("{} ميجابت/ث", b / 1_000_000),
+        b if b >= 1_000_000_000 => {
+            let g = format!("{:.1}", b as f64 / 1e9);
+            let g = g.trim_end_matches(".0");
+            lf!("{} جيجابت/ث", "{} Gbps", g)
+        }
+        b => lf!("{} ميجابت/ث", "{} Mbps", b / 1_000_000),
     }
 }
 
@@ -230,8 +242,22 @@ impl Network {
                 let n = s.adapters.iter().filter(|x| x.a.virtual_ == a.virtual_).count();
                 out.push(NetItem {
                     kind: 0,
-                    title: if a.virtual_ { "محوّلات افتراضية" } else { "بطاقات الشبكة" }.into(),
-                    sub: if a.virtual_ { count_ar(n, "محوّل واحد تنشئه برامج مثل Hyper-V وWSL", "محوّلان تنشئهما برامج مثل Hyper-V وWSL", "محوّلات تنشئها برامج مثل Hyper-V وWSL", "محوّلًا تنشئه برامج مثل Hyper-V وWSL") } else { String::new() }.into(),
+                    title: if a.virtual_ { l!("محوّلات افتراضية", "Virtual adapters") } else { l!("بطاقات الشبكة", "Network adapters") }.into(),
+                    sub: if a.virtual_ {
+                        count(
+                            n,
+                            [
+                                "محوّل واحد تنشئه برامج مثل Hyper-V وWSL",
+                                "محوّلان تنشئهما برامج مثل Hyper-V وWSL",
+                                "محوّلات تنشئها برامج مثل Hyper-V وWSL",
+                                "محوّلًا تنشئه برامج مثل Hyper-V وWSL",
+                            ],
+                            ["adapter created by apps like Hyper-V and WSL", "adapters created by apps like Hyper-V and WSL"],
+                        )
+                    } else {
+                        String::new()
+                    }
+                    .into(),
                     ..Default::default()
                 });
                 last_virtual = Some(a.virtual_);
@@ -241,21 +267,21 @@ impl Network {
             if a.up {
                 let ip: Vec<String> = a.ipv4.iter().map(|x| x.split('/').next().unwrap_or("").to_string()).collect();
                 if !ip.is_empty() {
-                    lines.push(line("العنوان", ip.join("، ")));
+                    lines.push(line(l!("العنوان", "IPv4 address"), ip.join(comma())));
                 }
                 let mut gw: Vec<&String> = a.gateways.iter().filter(|g| !g.contains(':')).collect();
                 if gw.is_empty() {
                     gw = a.gateways.iter().collect();
                 }
                 if !gw.is_empty() {
-                    lines.push(line("الموجّه", gw.iter().map(|g| g.as_str()).collect::<Vec<_>>().join("، ")));
+                    lines.push(line(l!("الموجّه", "Default gateway"), gw.iter().map(|g| g.as_str()).collect::<Vec<_>>().join(comma())));
                 }
                 if !a.dns.is_empty() {
-                    lines.push(line("خوادم DNS المستعملة", a.dns.iter().take(4).cloned().collect::<Vec<_>>().join("، ")));
+                    lines.push(line(l!("خوادم DNS المستعملة", "DNS servers in use"), a.dns.iter().take(4).cloned().collect::<Vec<_>>().join(comma())));
                 }
             }
             if !a.mac.is_empty() {
-                lines.push(line("العنوان الفعلي (MAC)", a.mac.clone()));
+                lines.push(line(l!("العنوان الفعلي (MAC)", "Physical address (MAC)"), a.mac.clone()));
             }
             let (rx, tx) = self.rates.get(&a.guid).copied().unwrap_or((0.0, 0.0));
             let totals = self.last.as_ref().and_then(|(_, c)| c.get(&a.guid).copied());
@@ -263,14 +289,14 @@ impl Network {
             let preset = staged.or(info.preset());
             let can_dns = !a.virtual_;
             let dns_text = match info.preset() {
-                Some(0) => "تأتي الخوادم من الموجّه تلقائيًا.".to_string(),
-                Some(i) => format!("{}: {}", PRESETS[i].name, ltr(&PRESETS[i].v4.replace(',', "، "))),
-                None => format!("خوادم مكتوبة يدويًا: {}", ltr(&info.typed.replace(',', "، "))),
+                Some(0) => l!("تأتي الخوادم من الموجّه تلقائيًا.", "Servers come from your router automatically.").to_string(),
+                Some(i) => format!("{}: {}", PRESETS[i].label(), ltr(&PRESETS[i].v4.replace(',', comma()))),
+                None => lf!("خوادم مكتوبة يدويًا: {}", "Custom servers: {}", ltr(&info.typed.replace(',', comma()))),
             };
-            let mut status = if a.up { "متصل".to_string() } else { "غير متصل".to_string() };
+            let mut status = if a.up { l!("متصل", "Connected").to_string() } else { l!("غير متصل", "Not connected").to_string() };
             let speed = speed_ar(a.speed);
             if a.up && !speed.is_empty() {
-                status = format!("متصل بسرعة {speed}");
+                status = lf!("متصل بسرعة {speed}", "Connected at {speed}");
             }
             out.push(NetItem {
                 kind: 1,
@@ -288,7 +314,7 @@ impl Network {
                 rx: if a.up { format!("↓ {}", rate_ar(rx)) } else { String::new() }.into(),
                 tx: if a.up { format!("↑ {}", rate_ar(tx)) } else { String::new() }.into(),
                 total: match totals {
-                    Some((r, t)) if r + t > 0 => format!("منذ بدء التشغيل: استقبل {} وأرسل {}", size_ar(r), size_ar(t)),
+                    Some((r, t)) if r + t > 0 => lf!("منذ بدء التشغيل: استقبل {} وأرسل {}", "Since Windows started: {} received, {} sent", size_ar(r), size_ar(t)),
                     _ => String::new(),
                 }
                 .into(),
@@ -298,8 +324,8 @@ impl Network {
                 dns_staged: staged.is_some(),
                 dns_text: if can_dns { dns_text } else { String::new() }.into(),
                 note: match staged {
-                    Some(0) => "سيعود إلى خوادم الموجّه بعد التطبيق".into(),
-                    Some(p) => format!("سيستعمل خوادم {} بعد التطبيق", PRESETS[p].name).into(),
+                    Some(0) => l!("سيعود إلى خوادم الموجّه بعد التطبيق", "Goes back to your router's servers after you apply").into(),
+                    Some(p) => lf!("سيستعمل خوادم {} بعد التطبيق", "Uses {} servers after you apply", PRESETS[p].label()).into(),
                     None => "".into(),
                 },
             });
@@ -331,7 +357,7 @@ impl Network {
     pub fn add_host(&mut self) -> Result<(), String> {
         let (host, addr) = parse_host_input(&self.input)?;
         if self.host_entries().iter().any(|e| e.host == host) || self.added.iter().any(|(h, _)| *h == host) {
-            return Err(format!("{} موجود في القائمة بالفعل", ltr(&host)));
+            return Err(lf!("{} موجود في القائمة بالفعل", "{} is already in the list", ltr(&host)));
         }
         self.added.push((host, addr));
         self.input.clear();
@@ -345,28 +371,32 @@ impl Network {
         let heading = |title: &str, n: usize| MenuItem {
             kind: 0,
             title: title.into(),
-            detail: if n > 1 { count_ar(n, "اسم واحد", "اسمان", "أسماء", "اسمًا").into() } else { "".into() },
+            detail: if n > 1 { count(n, ["اسم واحد", "اسمان", "أسماء", "اسمًا"], ["name", "names"]).into() } else { "".into() },
             ..Default::default()
         };
         let added: Vec<&(String, String)> = self.added.iter().filter(|(h, _)| h.contains(&q)).collect();
         if !added.is_empty() {
-            out.push(heading("أسماء جديدة", added.len()));
+            out.push(heading(l!("أسماء جديدة", "New names"), added.len()));
             for (h, a) in added {
                 out.push(MenuItem {
                     kind: 1,
                     id: format!("h+:{h}").into(),
                     title: ltr(h).into(),
-                    places: if a == "0.0.0.0" { "سيُحظر، فلا يفتح من أي برنامج".into() } else { format!("سيفتح العنوان {}", ltr(a)).into() },
+                    places: if a == "0.0.0.0" {
+                        l!("سيُحظر، فلا يفتح من أي برنامج", "Will be blocked, so no app can open it").into()
+                    } else {
+                        lf!("سيفتح العنوان {}", "Will point to {}", ltr(a)).into()
+                    },
                     on: true,
                     staged: true,
-                    on_text: "يعمل".into(),
-                    off_text: "معطّل".into(),
-                    note: "سيُضاف إلى ملف HOSTS بعد التطبيق".into(),
+                    on_text: l!("يعمل", "On").into(),
+                    off_text: l!("معطّل", "Off").into(),
+                    note: l!("سيُضاف إلى ملف HOSTS بعد التطبيق", "Added to the HOSTS file after you apply").into(),
                     ..Default::default()
                 });
             }
         }
-        for (blocks, title) in [(true, "مواقع محظورة"), (false, "أسماء موجّهة إلى عنوان آخر")] {
+        for (blocks, title) in [(true, l!("مواقع محظورة", "Blocked sites")), (false, l!("أسماء موجّهة إلى عنوان آخر", "Names pointed to another address"))] {
             let list: Vec<&rwm_win::hosts::Entry> = entries.iter().filter(|e| e.blocks() == blocks && (e.host.contains(&q) || e.addr.contains(&q))).collect();
             if list.is_empty() {
                 continue;
@@ -379,15 +409,19 @@ impl Network {
                     kind: 1,
                     id: format!("h:{}", e.host).into(),
                     title: ltr(&e.host).into(),
-                    places: if blocks { "لا يفتح من أي برنامج على هذا الجهاز".into() } else { format!("يفتح العنوان {} بدل عنوانه الحقيقي", ltr(&e.addr)).into() },
+                    places: if blocks {
+                        l!("لا يفتح من أي برنامج على هذا الجهاز", "No app on this PC can open it").into()
+                    } else {
+                        lf!("يفتح العنوان {} بدل عنوانه الحقيقي", "Points to {} instead of its real address", ltr(&e.addr)).into()
+                    },
                     detail: ltr(&e.comment).into(),
                     on,
                     staged: staged.is_some(),
-                    on_text: "يعمل".into(),
-                    off_text: "معطّل".into(),
+                    on_text: l!("يعمل", "On").into(),
+                    off_text: l!("معطّل", "Off").into(),
                     note: match staged {
-                        Some(true) => "سيعمل بعد التطبيق".into(),
-                        Some(false) => "سيُعطَّل بعد التطبيق، ويبقى في الملف بعلامة تعليق".into(),
+                        Some(true) => l!("سيعمل بعد التطبيق", "Turns on after you apply").into(),
+                        Some(false) => l!("سيُعطَّل بعد التطبيق، ويبقى في الملف بعلامة تعليق", "Turns off after you apply and stays in the file as a comment").into(),
                         None => "".into(),
                     },
                     ..Default::default()
@@ -421,35 +455,40 @@ impl Network {
             let id = wifi_id(p);
             let staged = self.forget.contains(&id);
             let mut places = Vec::new();
-            if !p.security().is_empty() {
-                places.push(format!("الحماية {}", p.security()));
+            let security = if p.is_open() { l!("مفتوحة دون كلمة مرور", "open, no password") } else { p.security() };
+            if !security.is_empty() {
+                places.push(lf!("الحماية {}", "Security: {}", security));
             }
-            places.push(if p.auto { "يتصل تلقائيًا عندما تكون في نطاقها".to_string() } else { "تتصل بها يدويًا".to_string() });
+            places.push(if p.auto {
+                l!("يتصل تلقائيًا عندما تكون في نطاقها", "Connects automatically when in range").to_string()
+            } else {
+                l!("تتصل بها يدويًا", "You connect manually").to_string()
+            });
             let shown = self.revealed.as_ref().filter(|r| r.0 == id);
             let detail = match shown {
-                Some((_, Some(pw), _)) => format!("كلمة المرور: {}", ltr(pw)),
-                Some((_, None, _)) => "شبكة مفتوحة دون كلمة مرور".into(),
-                None if p.ssid != p.name => format!("اسم الشبكة {}", ltr(&p.ssid)),
+                Some((_, Some(pw), _)) => lf!("كلمة المرور: {}", "Password: {}", ltr(pw)),
+                Some((_, None, _)) => l!("شبكة مفتوحة دون كلمة مرور", "Open network, no password").into(),
+                None if p.ssid != p.name => lf!("اسم الشبكة {}", "Network name: {}", ltr(&p.ssid)),
                 None => String::new(),
             };
             out.push(MenuItem {
                 kind: 1,
                 id: id.clone().into(),
                 title: ltr(&p.name).into(),
-                places: places.join("، ").into(),
+                places: places.join(comma()).into(),
                 detail: detail.into(),
-                tag: if p.connected { "متصل الآن".into() } else { "".into() },
+                tag: if p.connected { l!("متصل الآن", "Connected").into() } else { "".into() },
                 on: !staged,
                 staged,
-                on_text: "محفوظة".into(),
-                off_text: "ستُحذف".into(),
-                note: if staged { "ستُحذف بعد التطبيق، ويمكن استعادتها من السجل".into() } else { "".into() },
+                on_text: l!("محفوظة", "Saved").into(),
+                off_text: l!("ستُحذف", "To delete").into(),
+                note: if staged { l!("ستُحذف بعد التطبيق، ويمكن استعادتها من السجل", "Deleted after you apply. You can restore it from History.").into() } else { "".into() },
                 action: match shown {
-                    Some((_, Some(_), _)) if self.copied => "نُسخت".into(),
-                    Some((_, Some(_), _)) => "انسخ كلمة المرور".into(),
+                    Some((_, Some(_), _)) if self.copied => l!("نُسخت", "Copied").into(),
+                    Some((_, Some(_), _)) => l!("انسخ كلمة المرور", "Copy password").into(),
                     Some(_) => "".into(),
                     None if p.auth.eq_ignore_ascii_case("open") => "".into(),
-                    None => "أظهر كلمة المرور".into(),
+                    None => l!("أظهر كلمة المرور", "Show password").into(),
                 },
                 ..Default::default()
             });
@@ -479,8 +518,8 @@ impl Network {
         for c in conns.iter().filter(|c| c.tcp) {
             let name = match c.pid {
                 0 => continue,
-                4 => "النظام (System)".to_string(),
-                p => self.names.get(&p).cloned().unwrap_or_else(|| format!("عملية {p}")),
+                4 => l!("النظام (System)", "System").to_string(),
+                p => self.names.get(&p).cloned().unwrap_or_else(|| lf!("عملية {p}", "Process {p}")),
             };
             let p = by_pid.entry(c.pid).or_insert_with(|| Prog { name, remote: Vec::new(), ports: BTreeSet::new() });
             match (c.state, c.remote) {
@@ -509,14 +548,17 @@ impl Network {
         let mut talking = talking;
         talking.sort_by_key(|p| std::cmp::Reverse(p.remote.len()));
         let mut out = Vec::new();
-        for (list, title) in [(talking, "برامج متصلة الآن"), (listening, "برامج تنتظر اتصالات من الشبكة فقط")] {
+        for (list, title) in [
+            (talking, l!("برامج متصلة الآن", "Apps connected now")),
+            (listening, l!("برامج تنتظر اتصالات من الشبكة فقط", "Apps only listening for connections")),
+        ] {
             if list.is_empty() {
                 continue;
             }
             out.push(ConnItem {
                 kind: 0,
                 title: title.into(),
-                tag: count_ar(list.len(), "برنامج واحد", "برنامجان", "برامج", "برنامجًا").into(),
+                tag: count(list.len(), ["برنامج واحد", "برنامجان", "برامج", "برنامجًا"], ["app", "apps"]).into(),
                 ..Default::default()
             });
             for p in list {
@@ -525,22 +567,36 @@ impl Network {
                 remote.dedup();
                 let shown: Vec<String> = remote.iter().take(3).cloned().collect();
                 let more = remote.len().saturating_sub(3);
-                let mut detail = ltr(&shown.join("، "));
+                let mut detail = ltr(&shown.join(comma()));
                 if more > 0 {
-                    detail.push_str(&format!(" و{}", count_ar(more, "عنوان آخر", "عنوانان آخران", "عناوين أخرى", "عنوانًا آخر")));
+                    detail.push_str(&lf!(
+                        " و{}",
+                        " and {}",
+                        count(more, ["عنوان آخر", "عنوانان آخران", "عناوين أخرى", "عنوانًا آخر"], ["other address", "other addresses"])
+                    ));
                 }
                 let ports: Vec<String> = p.ports.iter().take(6).map(|x| x.to_string()).collect();
                 out.push(ConnItem {
                     kind: 1,
                     title: ltr(&p.name).into(),
-                    detail: if remote.is_empty() { String::new() } else { format!("متصل بـ {detail}") }.into(),
+                    detail: if remote.is_empty() { String::new() } else { lf!("متصل بـ {detail}", "Connected to {detail}") }.into(),
                     sub: if ports.is_empty() {
                         String::new()
                     } else {
-                        format!("{} {}{}", if p.ports.len() == 1 { "ينتظر على المنفذ" } else { "ينتظر على المنافذ" }, ports.join("، "), if p.ports.len() > 6 { "…" } else { "" })
+                        format!(
+                            "{} {}{}",
+                            if p.ports.len() == 1 { l!("ينتظر على المنفذ", "Listening on port") } else { l!("ينتظر على المنافذ", "Listening on ports") },
+                            ports.join(comma()),
+                            if p.ports.len() > 6 { "…" } else { "" }
+                        )
                     }
                     .into(),
-                    tag: if p.remote.is_empty() { String::new() } else { count_ar(p.remote.len(), "اتصال واحد", "اتصالان", "اتصالات", "اتصالًا") }.into(),
+                    tag: if p.remote.is_empty() {
+                        String::new()
+                    } else {
+                        count(p.remote.len(), ["اتصال واحد", "اتصالان", "اتصالات", "اتصالًا"], ["connection", "connections"])
+                    }
+                    .into(),
                 });
             }
         }
@@ -606,21 +662,21 @@ impl Network {
         let mut parts = Vec::new();
         for (guid, p) in &self.dns {
             let name = self.adapter(guid).map(|a| a.a.name.clone()).unwrap_or_default();
-            parts.push(format!("خوادم DNS لـ {}: {}", name, PRESETS[*p].name));
+            parts.push(lf!("خوادم DNS لـ {}: {}", "DNS servers for {}: {}", name, PRESETS[*p].label()));
         }
         let blocked: Vec<String> = self.added.iter().map(|(h, _)| h.clone()).collect();
         if !blocked.is_empty() {
-            parts.push(format!("إضافة إلى HOSTS: {}", blocked.join("، ")));
+            parts.push(lf!("إضافة إلى HOSTS: {}", "Add to HOSTS: {}", blocked.join(comma())));
         }
-        for (on, word) in [(true, "تشغيل في HOSTS"), (false, "تعطيل في HOSTS")] {
+        for (on, word) in [(true, l!("تشغيل في HOSTS", "Turn on in HOSTS")), (false, l!("تعطيل في HOSTS", "Turn off in HOSTS"))] {
             let names: Vec<String> = self.hosts.iter().filter(|(_, v)| **v == on).map(|(h, _)| h.clone()).collect();
             if !names.is_empty() {
-                parts.push(format!("{word}: {}", names.join("، ")));
+                parts.push(format!("{word}: {}", names.join(comma())));
             }
         }
         let wifi: Vec<String> = self.forget.iter().filter_map(|id| self.profile(id)).map(|p| p.name.clone()).collect();
         if !wifi.is_empty() {
-            parts.push(format!("حذف شبكات Wi-Fi: {}", wifi.join("، ")));
+            parts.push(lf!("حذف شبكات Wi-Fi: {}", "Delete Wi-Fi networks: {}", wifi.join(comma())));
         }
         parts
     }
@@ -629,14 +685,14 @@ impl Network {
         let mut out = Vec::new();
         for (guid, p) in &self.dns {
             if let Some(a) = self.adapter(guid) {
-                let now = a.preset().map(|i| PRESETS[i].name.to_string()).unwrap_or_else(|| a.typed.clone());
-                out.push((format!("DNS لـ {}", a.a.name), rwm_core::policy::dns_target(guid, false).to_string(), now, PRESETS[*p].name.to_string()));
+                let now = a.preset().map(|i| PRESETS[i].label().to_string()).unwrap_or_else(|| a.typed.clone());
+                out.push((lf!("DNS لـ {}", "DNS for {}", a.a.name), rwm_core::policy::dns_target(guid, false).to_string(), now, PRESETS[*p].label().to_string()));
             }
         }
         let entries = self.host_entries();
         for (h, on) in &self.hosts {
             let was = entries.iter().find(|e| e.host == *h).map(|e| e.active).unwrap_or(!on);
-            let word = |b: bool| if b { "يعمل" } else { "معطّل" };
+            let word = |b: bool| if b { l!("يعمل", "On") } else { l!("معطّل", "Off") };
             out.push((h.clone(), format!("HOSTS → {h}"), word(was).into(), word(*on).into()));
         }
         for (h, a) in &self.added {
@@ -644,7 +700,7 @@ impl Network {
         }
         for id in &self.forget {
             if let Some(p) = self.profile(id) {
-                out.push((p.name.clone(), p.target().to_string(), "محفوظة".into(), "محذوفة".into()));
+                out.push((p.name.clone(), p.target().to_string(), l!("محفوظة", "Saved").into(), l!("محذوفة", "Deleted").into()));
             }
         }
         out
@@ -653,31 +709,53 @@ impl Network {
     pub fn summary(&self) -> String {
         let Some(s) = &self.snap else { return String::new() };
         match self.tab {
-            TAB_ADAPTERS => "حركة البيانات تتحدّث كل ثانية ونصف. اختر خوادم DNS لكل بطاقة: تلقائي يأخذها من الموجّه.".into(),
+            TAB_ADAPTERS => l!(
+                "حركة البيانات تتحدّث كل ثانية ونصف. اختر خوادم DNS لكل بطاقة: تلقائي يأخذها من الموجّه.",
+                "Traffic updates every 1.5 seconds. Choose DNS servers for each adapter: Automatic gets them from your router."
+            )
+            .into(),
             TAB_HOSTS => {
                 let n = rwm_win::hosts::entries(&s.hosts).len();
-                let what = if n == 0 { "لا أسماء في ملف HOSTS الآن.".to_string() } else { format!("{} في ملف HOSTS.", count_ar(n, "اسم واحد", "اسمان", "أسماء", "اسمًا")) };
-                format!("{what} الاسم المحظور لا يفتح من أي برنامج على هذا الجهاز. التعطيل يبقيه في الملف بعلامة تعليق.")
+                let what = if n == 0 {
+                    l!("لا أسماء في ملف HOSTS الآن.", "No names in the HOSTS file now.").to_string()
+                } else {
+                    lf!("{} في ملف HOSTS.", "{} in the HOSTS file.", count(n, ["اسم واحد", "اسمان", "أسماء", "اسمًا"], ["name", "names"]))
+                };
+                lf!(
+                    "{what} الاسم المحظور لا يفتح من أي برنامج على هذا الجهاز. التعطيل يبقيه في الملف بعلامة تعليق.",
+                    "{what} No app on this PC can open a blocked name. Turning one off keeps it in the file as a comment."
+                )
             }
             TAB_WIFI => {
                 if s.wifi.is_empty() {
-                    "لا شبكات Wi-Fi محفوظة على هذا الجهاز.".into()
+                    l!("لا شبكات Wi-Fi محفوظة على هذا الجهاز.", "No saved Wi-Fi networks on this PC.").into()
                 } else {
-                    format!("{} على هذا الجهاز. الحذف يمكن التراجع عنه من السجل، وكلمة المرور تُحفظ فيه مشفّرة كما يحفظها Windows.", count_ar(s.wifi.len(), "شبكة واحدة محفوظة", "شبكتان محفوظتان", "شبكات محفوظة", "شبكة محفوظة"))
+                    lf!(
+                        "{} على هذا الجهاز. الحذف يمكن التراجع عنه من السجل، وكلمة المرور تُحفظ فيه مشفّرة كما يحفظها Windows.",
+                        "{} on this PC. You can undo a delete from History, which keeps the password encrypted the way Windows does.",
+                        count(s.wifi.len(), ["شبكة واحدة محفوظة", "شبكتان محفوظتان", "شبكات محفوظة", "شبكة محفوظة"], ["saved network", "saved networks"])
+                    )
                 }
             }
-            _ => "اتصالات TCP الخارجة من هذا الجهاز، والمنافذ التي تنتظر اتصالات من الشبكة. تتحدّث القائمة كل ثانية ونصف.".into(),
+            _ => l!(
+                "اتصالات TCP الخارجة من هذا الجهاز، والمنافذ التي تنتظر اتصالات من الشبكة. تتحدّث القائمة كل ثانية ونصف.",
+                "Outgoing TCP connections from this PC, and the ports waiting for connections from the network. The list updates every 1.5 seconds."
+            )
+            .into(),
         }
     }
 
     pub fn tool_card_status(&self) -> String {
-        let Some(s) = &self.snap else { return "المحوّلات وDNS وHOSTS وWi-Fi".into() };
+        let Some(s) = &self.snap else { return l!("المحوّلات وDNS وHOSTS وWi-Fi", "Adapters, DNS, HOSTS and Wi-Fi").into() };
         match s.adapters.iter().find(|a| a.a.up && !a.a.virtual_) {
             Some(a) => {
-                let dns = a.preset().map(|i| if i == 0 { "DNS تلقائي".to_string() } else { format!("DNS {}", PRESETS[i].name) }).unwrap_or_else(|| "DNS مخصّص".into());
-                format!("متصل عبر {}، {dns}", a.a.name)
+                let dns = a
+                    .preset()
+                    .map(|i| if i == 0 { l!("DNS تلقائي", "Automatic DNS").to_string() } else { format!("DNS {}", PRESETS[i].label()) })
+                    .unwrap_or_else(|| l!("DNS مخصّص", "Custom DNS").into());
+                lf!("متصل عبر {}، {dns}", "Connected via {}, {dns}", a.a.name)
             }
-            None => "غير متصل بالشبكة".into(),
+            None => l!("غير متصل بالشبكة", "Not connected to a network").into(),
         }
     }
 }

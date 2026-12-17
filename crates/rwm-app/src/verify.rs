@@ -1631,6 +1631,61 @@ fn profiles_check(e: &Engine, ex: &mut Router) -> Outcome {
     outcome(id, true, vec![format!("{} on with every profile", on.len())], f)
 }
 
+/// Repairs: the quick ones run for real (the DNS cache, an online disk scan through the helper,
+/// the icon cache with an Explorer restart), and a restore point is asked for. The long ones
+/// (SFC, DISM) take too long for this run; their parsing is covered by unit tests.
+fn repair_check(ex: &mut Router) -> Outcome {
+    use rwm_core::repair::{Repair, RestorePoint, Verdict};
+    let id = "tools.repair";
+    let mut f = Vec::new();
+    let mut seen = Vec::new();
+    match ex.repair(Repair::FlushDns, &mut |_| {}) {
+        Ok(o) if o.verdict == Verdict::Done => seen.push("dns: done".to_string()),
+        Ok(o) => f.push(format!("dns: unexpected {o:?}")),
+        Err(e) => f.push(format!("dns: {e}")),
+    }
+    let mut percents = Vec::new();
+    match ex.repair(Repair::DiskScan, &mut |p| percents.push(p)) {
+        Ok(o) if matches!(o.verdict, Verdict::Healthy | Verdict::Fixed) => {
+            seen.push(format!("chkdsk: {:?}, {} progress reports, last {:?}", o.verdict, percents.len(), percents.last()))
+        }
+        Ok(o) => f.push(format!("chkdsk: {o:?}")),
+        Err(e) => f.push(format!("chkdsk: {e}")),
+    }
+    if percents.windows(2).any(|w| w[1] < w[0]) {
+        f.push(format!("chkdsk progress went back: {percents:?}"));
+    }
+    // The icon cache needs a desktop: this run may be a service account in session 0,
+    // where no File Explorer runs and no user token can be borrowed.
+    let shells_here = || {
+        let list = rwm_win::procs::list().unwrap_or_default();
+        let session = list.iter().find(|p| p.pid == std::process::id()).map(|p| p.session);
+        list.iter().filter(|p| Some(p.session) == session && p.name.eq_ignore_ascii_case("explorer.exe")).count()
+    };
+    if shells_here() == 0 {
+        seen.push("icons: skipped, no File Explorer in this session".into());
+    } else {
+        match ex.repair(Repair::IconCache, &mut |_| {}) {
+            Ok(o) => seen.push(format!("icons: {:?}, {} files", o.verdict, o.detail)),
+            Err(e) => f.push(format!("icons: {e}")),
+        }
+        // the shell must be back either way
+        std::thread::sleep(std::time::Duration::from_secs(2));
+        if shells_here() == 0 {
+            f.push("File Explorer is not running after the icon cache rebuild".into());
+        }
+    }
+    match ex.restore_point("Rust Windows Manager verify") {
+        Ok(RestorePoint::Made) => seen.push("restore point: made".into()),
+        Ok(RestorePoint::ProtectionOff) => seen.push("restore point: System Protection is off".into()),
+        // The Sandbox has no volume shadow copies to keep a point in.
+        Ok(RestorePoint::Failed(code)) if in_sandbox() => seen.push(format!("restore point: failed with {code} (Sandbox)")),
+        Ok(RestorePoint::Failed(code)) => f.push(format!("restore point: failed with {code}")),
+        Err(e) => f.push(format!("restore point: {e}")),
+    }
+    outcome(id, true, seen, f)
+}
+
 fn tool_checks(e: &Engine, ex: &mut Router, elevated: bool) -> Vec<Outcome> {
     use rwm_core::policy::StartupSource as S;
     let mut out = read_only_checks();
@@ -1650,6 +1705,7 @@ fn tool_checks(e: &Engine, ex: &mut Router, elevated: bool) -> Vec<Outcome> {
         out.push(apps_check());
         out.push(store_check());
         out.push(winsxs_check(ex));
+        out.push(repair_check(ex));
         out.push(menu_check(e, ex));
         out.push(packaged_menu_check(e, ex));
         out.push(menu_files_check(e, ex));

@@ -12,7 +12,7 @@
 <p align="center">
   <a href="https://apps.fsworx.com/rwm/rwm-0.6.1.exe"><b>تنزيل الإصدار 0.6.1</b></a>
   &nbsp;·&nbsp; Windows 10 و11 (64-bit)
-  &nbsp;·&nbsp; 14.7 ميغابايت
+  &nbsp;·&nbsp; 15.1 ميغابايت
   &nbsp;·&nbsp; <a href="LICENSE">MIT</a>
   &nbsp;·&nbsp; <a href="#english">English</a>
 </p>
@@ -26,6 +26,7 @@
 ## لماذا هذا البرنامج
 
 - **عربي من الأساس.** الواجهة مصمّمة من اليمين إلى اليسار، وليست ترجمة لواجهة إنجليزية. وكل تعديل مشروح بجملة تقول ما يفعله وما أثره.
+- **بالإنجليزية أيضًا.** زر في أعلى القائمة الجانبية يبدّل الواجهة كلها إلى الإنجليزية من اليسار إلى اليمين، ويتذكّر البرنامج اختيارك.
 - **لا مفاجآت.** المفاتيح لا تغيّر شيئًا فورًا. تتجمع التغييرات في درج عائم، فتراجع كل قيمة قبل الكتابة وبعدها، ثم تطبّقها مرة واحدة.
 - **كل شيء يمكن التراجع عنه.** كل جلسة تطبيق تُحفظ في سجل، وزر «تراجع» يعيد القيم السابقة كما كانت بالضبط.
 - **خفيف.** ملف واحد، دون تثبيت ولا خدمات تعمل في الخلفية ولا مكتبات .NET.
@@ -70,6 +71,16 @@
 - **مخزن مكونات Windows (WinSxS):** تحليله وتنظيفه.
 
 ما تحذفه من مساحة القرص والملفات المكررة يذهب إلى سلة المحذوفات، ولا يُلمس أي ملف شخصي أو مجلد نظام.
+
+وفي الرئيسية بطاقة **«تنظيف بنقرة»**: تحسب ما يمكن حذفه بأمان، ثم تطلب موافقتك قبل الحذف.
+
+### الإصلاح
+- **فحص ملفات النظام (SFC)** و**إصلاح صورة Windows (DISM)**، مع نسبة التقدّم وما وجده كل فحص.
+- **فحص القرص (CHKDSK)** وأنت تعمل، أو فحص كامل عند إعادة التشغيل إن احتاج القرص إليه.
+- **إعادة ضبط الشبكة**، و**مسح ذاكرة DNS**، و**إعادة تشغيل المستكشف**، و**إعادة بناء ذاكرة الأيقونات**.
+- **نقطة استعادة** بضغطة، أو تلقائيًا قبل تطبيق تغييرات تحتاج إذن المسؤول.
+
+كلها أدوات Windows نفسها بأوامر ثابتة، ويعمل إصلاح واحد في كل مرة.
 
 ### القوائم والاختصارات
 - قائمة الزر الأيمن، وقائمة Win+X، وقائمة «جديد»، و«إرسال إلى».
@@ -191,7 +202,9 @@ cargo test --workspace
 
 ## English
 
-**Rust Windows Manager** is a lightweight, Arabic-first Windows utility for tuning, cleaning and protecting Windows 10 and 11. It ships as a single 14.7 MB executable, written in Rust with a native Slint UI.
+**Rust Windows Manager** is a lightweight, Arabic-first Windows utility for tuning, cleaning and protecting Windows 10 and 11. It ships as a single 15.1 MB executable, written in Rust with a native Slint UI.
+
+- **Arabic and English.** The interface starts in Arabic (right to left). The button at the top of the sidebar switches the whole app to English (left to right), and the choice is remembered.
 
 - **101 tweaks** across speed, File Explorer, taskbar and Start, appearance, privacy, security and Windows Update. Each one carries a safety level and states when it takes effect.
 - **Review before apply.** Changes are staged, shown with their before and after values, and applied in one batch. Every session is journaled and can be undone exactly.
@@ -202,6 +215,8 @@ cargo test --workspace
   - Context menu, Win+X, New, Send to and Start menu editors.
   - DNS, HOSTS, Wi-Fi and connection views.
   - Activity-trace cleaner, program blocking, drive hiding, Settings page hiding, and finding which program locks a file.
+  - Repair: system file check (SFC), Windows image repair (DISM), disk check (CHKDSK), network reset, DNS cache, File Explorer restart and icon cache rebuild, with restore points on demand or before applying administrator changes.
+- **One-click cleanup** on Home: it measures what is safe to delete, then asks before deleting.
 - **Least privilege.** The app runs as the signed-in user. Administrator writes go through a small elevated helper that accepts only targets from the built-in catalog.
 - **Signed updates.** The executable is Authenticode-signed. Each update manifest must verify against the app's pinned key, and the download is checked by size and SHA-256. A release older than the running copy is never installed.
 

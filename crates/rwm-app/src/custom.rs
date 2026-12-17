@@ -3,7 +3,7 @@
 //! more values (registry values or shortcut files), staged, reviewed and journaled like
 //! every other change.
 
-use crate::ui::{MenuItem, count_ar, ltr};
+use crate::ui::{MenuItem, ltr};
 use rwm_core::journal::Change;
 use rwm_core::{Hive, RegData, RegTarget};
 use std::collections::BTreeMap;
@@ -26,16 +26,40 @@ pub struct Switch {
     pub off: Option<RegData>,
 }
 
+/// Text kept in both languages: the list is read once, and must follow a later language switch.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Bi {
+    pub ar: String,
+    pub en: String,
+}
+
+impl Bi {
+    fn new(ar: impl Into<String>, en: impl Into<String>) -> Self {
+        Self { ar: ar.into(), en: en.into() }
+    }
+
+    /// The text in the interface language.
+    pub fn get(&self) -> &str {
+        if crate::lang::en() { &self.en } else { &self.ar }
+    }
+
+    fn is_empty(&self) -> bool {
+        self.ar.is_empty()
+    }
+}
+
 #[derive(Debug, Clone)]
 pub struct Toggle {
     pub id: String,
     pub tab: i32,
     /// Heading it is listed under (and its order).
-    pub group: (u32, String),
+    pub group: (u32, Bi),
     pub title: String,
-    pub places: String,
+    /// The shortcut runs as administrator (shown after the title).
+    pub run_as: bool,
+    pub places: Bi,
     pub detail: String,
-    pub tag: String,
+    pub tag: Bi,
     pub warn: bool,
     pub on: bool,
     pub locked: bool,
@@ -48,17 +72,22 @@ pub struct Toggle {
 
 impl Toggle {
     fn matches(&self, q: &str) -> bool {
-        q.is_empty() || [&self.title, &self.detail, &self.places].iter().any(|s| s.to_lowercase().contains(q))
+        q.is_empty() || [self.name().as_str(), &self.detail, self.places.get()].iter().any(|s| s.to_lowercase().contains(q))
+    }
+
+    /// The title as shown, with "(Admin)" for a shortcut that runs as administrator.
+    pub fn name(&self) -> String {
+        if self.run_as { format!("{}{}", self.title, l!(" (مسؤول)", " (Admin)")) } else { self.title.clone() }
     }
 }
 
 /// The group headings of the Win+X menu, top first.
-fn winx_heading(rank: usize, count: usize) -> String {
+fn winx_heading(rank: usize, count: usize) -> Bi {
     match (rank, count) {
-        (0, n) if n > 1 => "أعلى القائمة".into(),
-        (r, n) if r + 1 == n && n > 1 => "أسفل القائمة".into(),
-        (_, 3) => "وسط القائمة".into(),
-        (r, _) => format!("المجموعة {}", r + 1),
+        (0, n) if n > 1 => Bi::new("أعلى القائمة", "Top of the menu"),
+        (r, n) if r + 1 == n && n > 1 => Bi::new("أسفل القائمة", "Bottom of the menu"),
+        (_, 3) => Bi::new("وسط القائمة", "Middle of the menu"),
+        (r, _) => Bi::new(format!("المجموعة {}", r + 1), format!("Group {}", r + 1)),
     }
 }
 
@@ -72,21 +101,18 @@ fn link_detail(link: Option<&rwm_win::shortcuts::Link>, fallback: &str) -> Strin
 }
 
 /// A hidden-or-shown menu file: shown = the file in its folder; hidden = the file kept aside.
-fn menu_file(tab: i32, f: &rwm_win::shortcuts::MenuFile, group: (u32, String)) -> Toggle {
+fn menu_file(tab: i32, f: &rwm_win::shortcuts::MenuFile, group: (u32, Bi)) -> Toggle {
     let data = Some(RegData::Binary(f.bytes.clone()));
-    let mut title = f.title.clone();
-    if f.link.as_ref().is_some_and(|l| l.run_as) {
-        title.push_str(" (مسؤول)");
-    }
     Toggle {
         id: format!("{}:{}", if tab == TAB_WINX { "x" } else { "s" }, f.home),
         tab,
         group,
-        title,
-        places: String::new(),
+        title: f.title.clone(),
+        run_as: f.link.as_ref().is_some_and(|l| l.run_as),
+        places: Bi::default(),
         // a Win+X entry without a path opens a Settings or Control Panel page: no file to name
         detail: link_detail(f.link.as_ref(), if tab == TAB_WINX { "" } else { &f.name }),
-        tag: String::new(),
+        tag: Bi::default(),
         warn: false,
         on: f.shown,
         locked: false,
@@ -114,22 +140,28 @@ fn winx() -> Vec<Toggle> {
 }
 
 fn send_to() -> Vec<Toggle> {
-    rwm_win::shortcuts::send_to().iter().map(|f| menu_file(TAB_SENDTO, f, (0, String::new()))).collect()
+    rwm_win::shortcuts::send_to().iter().map(|f| menu_file(TAB_SENDTO, f, (0, Bi::default()))).collect()
 }
 
 fn new_menu() -> Vec<Toggle> {
     rwm_win::shellnew::list()
         .into_iter()
         .map(|i| {
-            let places = if i.class == "Folder" { "ينشئ مجلدًا جديدًا".to_string() } else { format!("ينشئ ملفًا جديدًا بامتداد {}", ltr(i.class.trim_start_matches('.'))) };
+            let places = if i.class == "Folder" {
+                Bi::new("ينشئ مجلدًا جديدًا", "Creates a new folder")
+            } else {
+                let ext = ltr(i.class.trim_start_matches('.'));
+                Bi::new(format!("ينشئ ملفًا جديدًا بامتداد {}", ext), format!("Creates a new file with the {} extension", ext))
+            };
             Toggle {
                 id: format!("n:{}", i.class.to_lowercase()),
                 tab: TAB_NEW,
-                group: (0, String::new()),
+                group: (0, Bi::default()),
                 title: i.title.clone(),
+                run_as: false,
                 places,
                 detail: String::new(),
-                tag: String::new(),
+                tag: Bi::default(),
                 warn: false,
                 on: i.shown,
                 locked: i.protected,
@@ -157,14 +189,16 @@ fn start_menu() -> Vec<Toggle> {
     list.sort_by_key(|s| (s.link.as_ref().map(|l| l.target.to_lowercase()).unwrap_or_default(), s.common, s.title.to_lowercase()));
     list.into_iter()
         .map(|s| {
-            let folder = if s.folder.is_empty() { "قائمة ابدأ".to_string() } else { format!("قائمة ابدأ › {}", s.folder.replace('\\', " › ")) };
+            let sub = if s.folder.is_empty() { String::new() } else { format!(" › {}", s.folder.replace('\\', " › ")) };
+            let folder = if s.folder.is_empty() { "قائمة ابدأ".to_string() } else { format!("قائمة ابدأ{sub}") };
             let who = if s.common { "، لكل المستخدمين" } else { "" };
+            let places = Bi::new(format!("في {}{}", folder, who), format!("In the Start menu{sub}{}", if s.common { ", for all users" } else { "" }));
             let (group, tag) = if s.broken {
-                ((0, "اختصارات معطوبة".to_string()), "البرنامج غير موجود")
+                ((0, Bi::new("اختصارات معطوبة", "Broken shortcuts")), Bi::new("البرنامج غير موجود", "App not found"))
             } else if s.duplicate {
-                ((1, "اختصارات مكررة".to_string()), "مكرر")
+                ((1, Bi::new("اختصارات مكررة", "Duplicate shortcuts")), Bi::new("مكرر", "Duplicate"))
             } else {
-                ((2, "اختصارات أخرى".to_string()), "")
+                ((2, Bi::new("اختصارات أخرى", "Other shortcuts")), Bi::default())
             };
             Toggle {
                 id: format!("t:{}", s.file),
@@ -172,9 +206,10 @@ fn start_menu() -> Vec<Toggle> {
                 quiet: group.0 == 2,
                 group,
                 title: s.title.clone(),
-                places: format!("في {}{}", folder, who),
+                run_as: false,
+                places,
                 detail: link_detail(s.link.as_ref(), &s.file.value),
-                tag: tag.into(),
+                tag,
                 warn: s.broken,
                 on: true,
                 locked: false,
@@ -185,17 +220,22 @@ fn start_menu() -> Vec<Toggle> {
         .collect()
 }
 
+/// How to use a Run command.
+fn run_places(alias: &str) -> Bi {
+    Bi::new(format!("اكتب {} في نافذة التشغيل (Win+R)", ltr(alias)), format!("Type {} in the Run box (Win+R)", ltr(alias)))
+}
+
 fn run_toggle(c: &rwm_win::apppaths::RunCommand) -> Toggle {
     let mut switches = vec![Switch { target: c.program_target(), on: Some(c.data.clone()), off: None }];
     if let Some(p) = &c.path {
         switches.push(Switch { target: c.path_target(), on: Some(p.clone()), off: None });
     }
     let group = if c.broken {
-        (0, "أوامر لا تعمل".to_string())
+        (0, Bi::new("أوامر لا تعمل", "Commands that don't work"))
     } else if c.hive == Hive::CurrentUser {
-        (2, "أوامر حسابك".to_string())
+        (2, Bi::new("أوامر حسابك", "Your commands"))
     } else {
-        (3, "أوامر لكل المستخدمين".to_string())
+        (3, Bi::new("أوامر لكل المستخدمين", "Commands for all users"))
     };
     Toggle {
         id: format!("r:{}:{}", if c.hive == Hive::CurrentUser { "u" } else { "m" }, c.name.to_lowercase()),
@@ -203,9 +243,10 @@ fn run_toggle(c: &rwm_win::apppaths::RunCommand) -> Toggle {
         quiet: group.0 == 3,
         group,
         title: c.alias().to_string(),
-        places: format!("اكتب {} في نافذة التشغيل (Win+R)", ltr(c.alias())),
+        run_as: false,
+        places: run_places(c.alias()),
         detail: c.program.clone(),
-        tag: if c.broken { "البرنامج غير موجود".into() } else { String::new() },
+        tag: if c.broken { Bi::new("البرنامج غير موجود", "App not found") } else { Bi::default() },
         warn: c.broken,
         on: true,
         locked: false,
@@ -274,11 +315,11 @@ impl Custom {
         let stem = exe.file_stem().map(|s| s.to_string_lossy().to_lowercase()).unwrap_or_default();
         let alias = if self.alias.trim().is_empty() { stem } else { self.alias.trim().to_string() };
         if !rwm_win::apppaths::valid_alias(&alias) {
-            return Err("اكتب اسمًا من حروف وأرقام دون مسافات، مثل np".into());
+            return Err(l!("اكتب اسمًا من حروف وأرقام دون مسافات، مثل np", "Type a name of letters and numbers with no spaces, like np").into());
         }
         let name = format!("{}.exe", alias.trim_end_matches(".exe"));
         if self.all().any(|t| t.tab == TAB_RUN && t.title.eq_ignore_ascii_case(alias.trim_end_matches(".exe"))) {
-            return Err(format!("يوجد أمر باسم {} بالفعل", ltr(&alias)));
+            return Err(lf!("يوجد أمر باسم {} بالفعل", "A command named {} already exists", ltr(&alias)));
         }
         let switches: Vec<Switch> = rwm_win::apppaths::new_command(&alias, exe)
             .into_iter()
@@ -289,11 +330,12 @@ impl Custom {
         self.added.push(Toggle {
             id: id.clone(),
             tab: TAB_RUN,
-            group: (1, "أوامر جديدة".into()),
-            places: format!("اكتب {} في نافذة التشغيل (Win+R)", ltr(&shown)),
+            group: (1, Bi::new("أوامر جديدة", "New commands")),
+            places: run_places(&shown),
             title: shown,
+            run_as: false,
             detail: exe.to_string_lossy().into_owned(),
-            tag: String::new(),
+            tag: Bi::default(),
             warn: false,
             on: false,
             locked: false,
@@ -312,44 +354,44 @@ impl Custom {
         let mut list: Vec<&Toggle> = self.all().filter(|t| t.tab == self.tab && t.matches(&q) && (!t.quiet || !q.is_empty() || self.staged.contains_key(&t.id))).collect();
         list.sort_by_key(|t| t.group.0);
         let mut out: Vec<MenuItem> = Vec::new();
-        let mut last: Option<&(u32, String)> = None;
+        let mut last: Option<&(u32, Bi)> = None;
         for t in &list {
             if last != Some(&t.group) && !t.group.1.is_empty() {
                 let n = list.iter().filter(|x| x.group == t.group).count();
                 out.push(MenuItem {
                     kind: 0,
-                    title: t.group.1.clone().into(),
-                    detail: if n > 1 { count_ar(n, "عنصر واحد", "عنصران", "عناصر", "عنصرًا").into() } else { "".into() },
+                    title: t.group.1.get().into(),
+                    detail: if n > 1 { crate::lang::count(n, ["عنصر واحد", "عنصران", "عناصر", "عنصرًا"], ["item", "items"]).into() } else { "".into() },
                     ..Default::default()
                 });
             }
             last = Some(&t.group);
             let staged = self.staged.get(&t.id).copied();
             let on = staged.unwrap_or(t.on);
-            let (on_text, off_text) = if t.removes { ("موجود", "سيُحذف") } else { ("يظهر", "مخفي") };
+            let (on_text, off_text) = if t.removes { (l!("موجود", "Present"), l!("سيُحذف", "Will be deleted")) } else { (l!("يظهر", "Shown"), l!("مخفي", "Hidden")) };
             out.push(MenuItem {
                 kind: 1,
                 id: t.id.clone().into(),
-                title: ltr(&t.title).into(),
-                places: t.places.clone().into(),
+                title: ltr(&t.name()).into(),
+                places: t.places.get().into(),
                 detail: ltr(&t.detail).into(),
-                tag: t.tag.clone().into(),
+                tag: t.tag.get().into(),
                 warn: t.warn,
                 on,
                 staged: staged.is_some(),
                 locked: t.locked,
                 on_text: on_text.into(),
-                off_text: if t.removes && !on && staged.is_none() { "محذوف".into() } else { off_text.into() },
-                lock_text: "يحتاجه المستكشف".into(),
+                off_text: if t.removes && !on && staged.is_none() { l!("محذوف", "Deleted").into() } else { off_text.into() },
+                lock_text: l!("يحتاجه المستكشف", "File Explorer needs it").into(),
                 action: "".into(),
                 bare: false,
                 open: false,
                 can_open: false,
                 note: match staged {
-                    Some(true) if t.removes => "سيُضاف بعد التطبيق".into(),
-                    Some(true) => "سيظهر بعد التطبيق".into(),
-                    Some(false) if t.removes => "سيُحذف بعد التطبيق، ويمكن استعادته من السجل".into(),
-                    Some(false) => "سيُخفى بعد التطبيق".into(),
+                    Some(true) if t.removes => l!("سيُضاف بعد التطبيق", "Added after you apply").into(),
+                    Some(true) => l!("سيظهر بعد التطبيق", "Shows after you apply").into(),
+                    Some(false) if t.removes => l!("سيُحذف بعد التطبيق، ويمكن استعادته من السجل", "Deleted after you apply. You can restore it from History.").into(),
+                    Some(false) => l!("سيُخفى بعد التطبيق", "Hidden after you apply").into(),
                     None => "".into(),
                 },
             });
@@ -366,40 +408,61 @@ impl Custom {
         match self.tab {
             TAB_WINX => {
                 let hidden = of(TAB_WINX).filter(|t| !t.on).count();
-                let mut s = "ما يظهر عند الضغط على Win+X أو النقر بالزر الأيمن على زر ابدأ.".to_string();
+                let mut s = l!("ما يظهر عند الضغط على Win+X أو النقر بالزر الأيمن على زر ابدأ.", "What shows when you press Win+X or right-click the Start button.").to_string();
                 if hidden > 0 {
-                    s.push_str(&format!(" {} الآن.", count_ar(hidden, "عنصر واحد مخفي", "عنصران مخفيان", "عناصر مخفية", "عنصرًا مخفيًا")));
+                    s.push_str(&lf!(
+                        " {} الآن.",
+                        " {} now.",
+                        crate::lang::count(hidden, ["عنصر واحد مخفي", "عنصران مخفيان", "عناصر مخفية", "عنصرًا مخفيًا"], ["item hidden", "items hidden"])
+                    ));
                 }
-                s.push_str(" يظهر التغيير بعد إعادة تشغيل المستكشف.");
+                s.push_str(l!(" يظهر التغيير بعد إعادة تشغيل المستكشف.", " Changes show after File Explorer restarts."));
                 s
             }
-            TAB_NEW => "أنواع الملفات في قائمة «جديد» عند النقر بالزر الأيمن داخل مجلد. «مجلد» و«اختصار» يبقيان دائمًا.".into(),
-            TAB_SENDTO => "ما يظهر في «إرسال إلى». الأقراص المحمولة يضيفها Windows بنفسه ولا تظهر هنا.".into(),
+            TAB_NEW => l!(
+                "أنواع الملفات في قائمة «جديد» عند النقر بالزر الأيمن داخل مجلد. «مجلد» و«اختصار» يبقيان دائمًا.",
+                "File types in the “New” menu when you right-click inside a folder. “Folder” and “Shortcut” always stay."
+            )
+            .into(),
+            TAB_SENDTO => l!(
+                "ما يظهر في «إرسال إلى». الأقراص المحمولة يضيفها Windows بنفسه ولا تظهر هنا.",
+                "What shows in “Send to”. Windows adds removable drives itself, so they aren't listed here."
+            )
+            .into(),
             TAB_START => {
                 let broken = of(TAB_START).filter(|t| t.group.0 == 0).count();
                 let dup = of(TAB_START).filter(|t| t.group.0 == 1).count();
                 let total = of(TAB_START).count();
                 let mut problems = Vec::new();
                 if broken > 0 {
-                    problems.push(count_ar(broken, "واحد معطوب", "اثنان معطوبان", "معطوبة", "معطوبًا"));
+                    problems.push(crate::lang::count(broken, ["واحد معطوب", "اثنان معطوبان", "معطوبة", "معطوبًا"], ["broken", "broken"]));
                 }
                 if dup > 0 {
-                    problems.push(count_ar(dup, "واحد مكرر", "اثنان مكرران", "مكررة", "مكررًا"));
+                    problems.push(crate::lang::count(dup, ["واحد مكرر", "اثنان مكرران", "مكررة", "مكررًا"], ["duplicate", "duplicates"]));
                 }
-                let total = count_ar(total, "اختصار واحد", "اختصاران", "اختصارات", "اختصارًا");
+                let total = crate::lang::count(total, ["اختصار واحد", "اختصاران", "اختصارات", "اختصارًا"], ["shortcut", "shortcuts"]);
                 if problems.is_empty() {
-                    format!("{total} في قائمة ابدأ، ولا شيء معطوب أو مكرر. ابحث لعرض أي اختصار.")
+                    lf!("{total} في قائمة ابدأ، ولا شيء معطوب أو مكرر. ابحث لعرض أي اختصار.", "{total} in the Start menu, none broken or duplicated. Search to see any shortcut.")
                 } else {
-                    format!("{total} في قائمة ابدأ، منها {}. ابحث لعرض أي اختصار آخر.", problems.join(" و"))
+                    lf!(
+                        "{total} في قائمة ابدأ، منها {}. ابحث لعرض أي اختصار آخر.",
+                        "{total} in the Start menu, including {}. Search to see any other shortcut.",
+                        problems.join(l!(" و", " and "))
+                    )
                 }
             }
             _ => {
                 let broken = of(TAB_RUN).filter(|t| t.warn).count();
-                let mut s = "أسماء تفتح برنامجًا من نافذة التشغيل (Win+R) دون كتابة مساره.".to_string();
+                let mut s = l!("أسماء تفتح برنامجًا من نافذة التشغيل (Win+R) دون كتابة مساره.", "Names that open an app from the Run box (Win+R) without typing its path.").to_string();
                 if broken > 0 {
-                    s.push_str(&format!(" {} لا تعمل لأن برنامجها لم يعد موجودًا.", count_ar(broken, "أمر واحد", "أمران", "أوامر", "أمرًا")));
+                    let n = crate::lang::count(broken, ["أمر واحد", "أمران", "أوامر", "أمرًا"], ["command", "commands"]);
+                    s.push_str(&if crate::lang::en() {
+                        format!(" {n} {} because the app no longer exists.", if broken == 1 { "doesn't work" } else { "don't work" })
+                    } else {
+                        format!(" {} لا تعمل لأن برنامجها لم يعد موجودًا.", n)
+                    });
                 }
-                s.push_str(" أوامر كل المستخدمين تظهر عند البحث.");
+                s.push_str(l!(" أوامر كل المستخدمين تظهر عند البحث.", " Commands for all users show when you search."));
                 s
             }
         }
@@ -438,18 +501,24 @@ impl Custom {
 
     pub fn label_parts(&self) -> Vec<String> {
         let mut parts = Vec::new();
-        let tabs = [(TAB_WINX, "قائمة Win+X"), (TAB_NEW, "قائمة «جديد»"), (TAB_SENDTO, "«إرسال إلى»"), (TAB_START, "اختصارات قائمة ابدأ"), (TAB_RUN, "أوامر التشغيل")];
+        let tabs = [
+            (TAB_WINX, l!("قائمة Win+X", "Win+X menu")),
+            (TAB_NEW, l!("قائمة «جديد»", "“New” menu")),
+            (TAB_SENDTO, l!("«إرسال إلى»", "“Send to”")),
+            (TAB_START, l!("اختصارات قائمة ابدأ", "Start menu shortcuts")),
+            (TAB_RUN, l!("أوامر التشغيل", "Run commands")),
+        ];
         for (tab, name) in tabs {
             let names = |want: bool| -> Vec<String> {
-                self.staged.iter().filter(|(_, on)| **on == want).filter_map(|(id, _)| self.item(id)).filter(|t| t.tab == tab).map(|t| t.title.clone()).collect()
+                self.staged.iter().filter(|(_, on)| **on == want).filter_map(|(id, _)| self.item(id)).filter(|t| t.tab == tab).map(|t| t.name()).collect()
             };
             let (off, on) = (names(false), names(true));
             let removes = tab == TAB_START || tab == TAB_RUN;
             if !off.is_empty() {
-                parts.push(format!("{} من {}: {}", if removes { "حذف" } else { "إخفاء" }, name, off.join("، ")));
+                parts.push(lf!("{} من {}: {}", "{} from {}: {}", if removes { l!("حذف", "Delete") } else { l!("إخفاء", "Hide") }, name, off.join(crate::lang::comma())));
             }
             if !on.is_empty() {
-                parts.push(format!("{} {}: {}", if removes { "إضافة إلى" } else { "إظهار في" }, name, on.join("، ")));
+                parts.push(lf!("{} {}: {}", "{} {}: {}", if removes { l!("إضافة إلى", "Add to") } else { l!("إظهار في", "Show in") }, name, on.join(crate::lang::comma())));
             }
         }
         parts
@@ -460,9 +529,17 @@ impl Custom {
             .iter()
             .filter_map(|(id, on)| {
                 let t = self.item(id)?;
-                let word = |b: bool| if t.removes { if b { "موجود" } else { "محذوف" } } else if b { "يظهر" } else { "مخفي" };
+                let word = |b: bool| {
+                    if t.removes {
+                        if b { l!("موجود", "Present") } else { l!("محذوف", "Deleted") }
+                    } else if b {
+                        l!("يظهر", "Shown")
+                    } else {
+                        l!("مخفي", "Hidden")
+                    }
+                };
                 let target = t.switches.first().map(|s| s.target.to_string()).unwrap_or_default();
-                Some((t.title.clone(), target, word(t.on).to_string(), word(*on).to_string()))
+                Some((t.name(), target, word(t.on).to_string(), word(*on).to_string()))
             })
             .collect()
     }
@@ -472,12 +549,16 @@ impl Custom {
             Some(l) => {
                 let broken = l.iter().filter(|t| t.warn).count();
                 if broken > 0 {
-                    format!("{} معطوبة في قائمة ابدأ وأوامر التشغيل", count_ar(broken, "عنصر واحد", "عنصران", "عناصر", "عنصرًا"))
+                    lf!(
+                        "{} معطوبة في قائمة ابدأ وأوامر التشغيل",
+                        "{} broken in the Start menu and Run commands",
+                        crate::lang::count(broken, ["عنصر واحد", "عنصران", "عناصر", "عنصرًا"], ["item", "items"])
+                    )
                 } else {
-                    "Win+X و«جديد» و«إرسال إلى» وقائمة ابدأ".into()
+                    l!("Win+X و«جديد» و«إرسال إلى» وقائمة ابدأ", "Win+X, “New”, “Send to” and Start menu").into()
                 }
             }
-            None => "Win+X و«جديد» و«إرسال إلى» وقائمة ابدأ".into(),
+            None => l!("Win+X و«جديد» و«إرسال إلى» وقائمة ابدأ", "Win+X, “New”, “Send to” and Start menu").into(),
         }
     }
 }
@@ -490,11 +571,12 @@ mod tests {
         Toggle {
             id: id.into(),
             tab,
-            group: (0, String::new()),
+            group: (0, Bi::default()),
             title: id.into(),
-            places: String::new(),
+            run_as: false,
+            places: Bi::default(),
             detail: String::new(),
-            tag: String::new(),
+            tag: Bi::default(),
             warn: false,
             on,
             locked: false,

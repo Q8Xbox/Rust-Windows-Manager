@@ -127,7 +127,13 @@ pub fn uninstall(args: &[String]) -> ExitCode {
     let dir = install_dir();
     // Only the copy in the install folder removes itself; a copy elsewhere is the user's own file.
     if !exe.parent().is_some_and(|d| os::same_path(d, &dir)) {
-        say("هذه النسخة ليست النسخة المثبّتة، فلم يُحذف شيء.\nالنسخة المثبّتة في مجلد «Programs» داخل AppData لحسابك.", true);
+        say(
+            l!(
+                "هذه النسخة ليست النسخة المثبّتة، فلم يُحذف شيء.\nالنسخة المثبّتة في مجلد «Programs» داخل AppData لحسابك.",
+                "This copy isn't the installed one, so nothing was removed.\nThe installed copy is in the “Programs” folder in your AppData."
+            ),
+            true,
+        );
         return ExitCode::FAILURE;
     }
 
@@ -140,17 +146,21 @@ pub fn uninstall(args: &[String]) -> ExitCode {
         .filter(|p| os::image_path(p.pid).is_some_and(|i| i.parent().is_some_and(|d| os::same_path(d, &dir))))
         .count();
     if others > 0 {
-        say("Rust Windows Manager مفتوح الآن. أغلقه، ثم أعد الإزالة.", true);
+        say(l!("Rust Windows Manager مفتوح الآن. أغلقه، ثم أعد الإزالة.", "Rust Windows Manager is open. Close it, then uninstall again."), true);
         return ExitCode::FAILURE;
     }
 
     if !quiet {
-        let mut text = String::from("هل تريد إزالة Rust Windows Manager من هذا الجهاز؟\n\nالتغييرات التي طبّقتها على Windows تبقى كما هي. إن أردت التراجع عنها فافتح «السجل» في البرنامج قبل الإزالة.");
+        let mut text = String::from(l!(
+            "هل تريد إزالة Rust Windows Manager من هذا الجهاز؟\n\nالتغييرات التي طبّقتها على Windows تبقى كما هي. إن أردت التراجع عنها فافتح «السجل» في البرنامج قبل الإزالة.",
+            "Do you want to uninstall Rust Windows Manager from this PC?\n\nThe changes you applied to Windows stay as they are. To undo them, open History in the app before you uninstall."
+        ));
         let blocked = rwm_win::protect::blocked().into_iter().filter(|(_, d)| d.to_lowercase().contains(&exe.to_string_lossy().to_lowercase())).count();
         if blocked > 0 {
-            text.push_str(&format!(
+            text.push_str(&lf!(
                 "\n\nتنبيه: {} ممنوعة عن طريق هذا البرنامج. بعد الإزالة تبقى ممنوعة، لكن Windows يعرض رسالة خطأ بدل رسالة البرنامج. لرفع المنع افتح صفحة «الحماية» قبل الإزالة.",
-                crate::ui::count_ar(blocked, "برنامج واحد", "برنامجان", "برامج", "برنامجًا")
+                "\n\nNote: this app is blocking {}. After you uninstall, the block stays, but Windows shows an error message instead of this app's message. To lift the block, open Protection before you uninstall.",
+                crate::lang::count(blocked, ["برنامج واحد", "برنامجان", "برامج", "برنامجًا"], ["app", "apps"])
             ));
         }
         if !os::ask(NAME, &text) {
@@ -160,7 +170,10 @@ pub fn uninstall(args: &[String]) -> ExitCode {
     let delete_history = !quiet
         && os::ask(
             NAME,
-            "هل تحذف سجل التغييرات أيضًا؟\n\nإن أبقيته، تستطيع التراجع عن تغييراتك إذا ثبّتّ البرنامج مرة أخرى. وإن حذفته، تبقى التغييرات على Windows ولا تُحذف.",
+            l!(
+                "هل تحذف سجل التغييرات أيضًا؟\n\nإن أبقيته، تستطيع التراجع عن تغييراتك إذا ثبّتّ البرنامج مرة أخرى. وإن حذفته، تبقى التغييرات على Windows ولا تُحذف.",
+                "Delete the change history too?\n\nIf you keep it, you can undo your changes after you install the app again. If you delete it, your changes stay in Windows; they aren't undone."
+            ),
         );
 
     for l in shortcuts() {
@@ -175,9 +188,13 @@ pub fn uninstall(args: &[String]) -> ExitCode {
     remove_folder_later(&dir);
     say(
         &if kept_hidden {
-            "أُزيل Rust Windows Manager.\n\nأُبقي مجلد «hidden» في بياناته، لأن فيه اختصارات أخفيتها من قائمة ابدأ.".to_string()
+            l!(
+                "أُزيل Rust Windows Manager.\n\nأُبقي مجلد «hidden» في بياناته، لأن فيه اختصارات أخفيتها من قائمة ابدأ.",
+                "Rust Windows Manager was uninstalled.\n\nThe “hidden” folder in its data was kept because it holds shortcuts you hid from Start."
+            )
+            .to_string()
         } else {
-            "أُزيل Rust Windows Manager.".to_string()
+            l!("أُزيل Rust Windows Manager.", "Rust Windows Manager was uninstalled.").to_string()
         },
         false,
     );
@@ -190,7 +207,7 @@ fn remove_data() -> bool {
     let journal = crate::journal_dir();
     let Some(base) = journal.parent() else { return false };
     let _ = std::fs::remove_dir_all(&journal);
-    for f in ["updates.json", "ignored-changes.json"] {
+    for f in ["updates.json", "ignored-changes.json", "repairs.json", "language"] {
         let _ = std::fs::remove_file(base.join(f));
     }
     let _ = std::fs::remove_dir_all(base.join("update"));

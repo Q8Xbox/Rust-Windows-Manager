@@ -2,7 +2,8 @@
 //! Startup and service changes are staged like tweaks and applied through the same tray.
 
 use crate::manage::{self, mode_ar, size_ar};
-use crate::ui::{CategoryItem, EventItem, InfoLine, ProcItem, ServiceItem, StartupItem, SysCard, SysRow, TaskItem, count_ar, ltr};
+use crate::lang::{comma, count};
+use crate::ui::{CategoryItem, EventItem, InfoLine, ProcItem, ServiceItem, StartupItem, SysCard, SysRow, TaskItem, ltr};
 use rwm_core::journal::Change;
 use rwm_core::policy::{StartMode, is_protected_service, service_targets};
 use rwm_tweaks::Executor;
@@ -78,17 +79,17 @@ fn now_unix() -> i64 {
     std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs() as i64).unwrap_or(0)
 }
 
-/// "قبل 3 ساعات" / "بعد يومين"
+/// "قبل 3 ساعات" / "بعد يومين" ("3 hours ago" / "in 2 days")
 pub fn relative_ar(t: i64) -> String {
     let d = t - now_unix();
     let (s, future) = (d.unsigned_abs(), d > 0);
     let span = match s {
-        0..60 => return if future { "بعد لحظات".into() } else { "الآن".into() },
-        60..3600 => count_ar((s / 60) as usize, "دقيقة", "دقيقتين", "دقائق", "دقيقة"),
-        3600..86400 => count_ar((s / 3600) as usize, "ساعة", "ساعتين", "ساعات", "ساعة"),
-        _ => count_ar((s / 86400) as usize, "يوم", "يومين", "أيام", "يومًا"),
+        0..60 => return if future { l!("بعد لحظات", "in a moment") } else { l!("الآن", "just now") }.into(),
+        60..3600 => count((s / 60) as usize, ["دقيقة", "دقيقتين", "دقائق", "دقيقة"], ["minute", "minutes"]),
+        3600..86400 => count((s / 3600) as usize, ["ساعة", "ساعتين", "ساعات", "ساعة"], ["hour", "hours"]),
+        _ => count((s / 86400) as usize, ["يوم", "يومين", "أيام", "يومًا"], ["day", "days"]),
     };
-    format!("{} {span}", if future { "بعد" } else { "قبل" })
+    if future { lf!("بعد {span}", "in {span}") } else { lf!("قبل {span}", "{span} ago") }
 }
 
 fn is_microsoft(t: &Task) -> bool {
@@ -116,15 +117,15 @@ fn uptime_ar(secs: u64) -> String {
     let (d, h, m) = (secs / 86400, secs % 86400 / 3600, secs % 3600 / 60);
     let mut parts = Vec::new();
     if d > 0 {
-        parts.push(count_ar(d as usize, "يوم", "يومان", "أيام", "يومًا"));
+        parts.push(count(d as usize, ["يوم", "يومان", "أيام", "يومًا"], ["day", "days"]));
     }
     if h > 0 {
-        parts.push(count_ar(h as usize, "ساعة", "ساعتان", "ساعات", "ساعة"));
+        parts.push(count(h as usize, ["ساعة", "ساعتان", "ساعات", "ساعة"], ["hour", "hours"]));
     }
     if d == 0 && (m > 0 || h == 0) {
-        parts.push(count_ar(m.max(1) as usize, "دقيقة", "دقيقتان", "دقائق", "دقيقة"));
+        parts.push(count(m.max(1) as usize, ["دقيقة", "دقيقتان", "دقائق", "دقيقة"], ["minute", "minutes"]));
     }
-    parts.join(" و")
+    parts.join(l!(" و", ", "))
 }
 
 fn date_ar(unix: u64) -> String {
@@ -139,7 +140,10 @@ fn date_ar(unix: u64) -> String {
     let m = if mp < 10 { mp + 3 } else { mp - 9 };
     let y = yoe + era * 400 + i64::from(m <= 2);
     const MONTHS: [&str; 12] = ["يناير", "فبراير", "مارس", "أبريل", "مايو", "يونيو", "يوليو", "أغسطس", "سبتمبر", "أكتوبر", "نوفمبر", "ديسمبر"];
-    format!("{d} {} {y}", MONTHS[(m - 1) as usize])
+    const MONTHS_EN: [&str; 12] =
+        ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+    let month = l!(MONTHS, MONTHS_EN)[(m - 1) as usize];
+    lf!("{d} {} {y}", "{} {d}, {y}", month)
 }
 
 fn line(label: &str, value: impl Into<String>) -> InfoLine {
@@ -246,20 +250,20 @@ impl Tools {
         let f = &self.fixed;
         let mut cards = Vec::new();
 
-        let mut cpu_lines = vec![line("الأنوية", format!("{} نواة، {} مسارًا", f.cpu.cores, f.cpu.threads))];
+        let mut cpu_lines = vec![line(l!("الأنوية", "Cores"), lf!("{} نواة، {} مسارًا", "{} cores, {} threads", f.cpu.cores, f.cpu.threads))];
         if f.cpu.mhz > 0 {
-            cpu_lines.push(line("السرعة الأساسية", ltr(&format!("{:.2} GHz", f.cpu.mhz as f64 / 1000.0))));
+            cpu_lines.push(line(l!("السرعة الأساسية", "Base speed"), ltr(&format!("{:.2} GHz", f.cpu.mhz as f64 / 1000.0))));
         }
         cards.push(SysCard {
             id: "cpu".into(),
             icon: "\u{E950}".into(),
-            title: "المعالج".into(),
+            title: l!("المعالج", "Processor").into(),
             headline: ltr(if f.cpu.name.is_empty() { "—" } else { &f.cpu.name }).into(),
             lines: lines(cpu_lines),
             meter: self.cpu_load.unwrap_or(0.0),
             meter_text: match self.cpu_load {
-                Some(v) => format!("الحِمل الآن {}", ltr(&pct(v))),
-                None => "يُقاس الحِمل…".into(),
+                Some(v) => lf!("الحِمل الآن {}", "Current load {}", ltr(&pct(v))),
+                None => l!("يُقاس الحِمل…", "Measuring load…").into(),
             }
             .into(),
             warn: self.cpu_load.is_some_and(|v| v > 0.9),
@@ -271,23 +275,23 @@ impl Tools {
         cards.push(SysCard {
             id: "memory".into(),
             icon: "\u{E9D2}".into(),
-            title: "الذاكرة".into(),
+            title: l!("الذاكرة", "Memory").into(),
             headline: size_ar(m.total).into(),
-            lines: lines(vec![line("المتاح", size_ar(m.available))]),
+            lines: lines(vec![line(l!("المتاح", "Available"), size_ar(m.available))]),
             meter: share,
-            meter_text: format!("مستخدَم {} ({})", size_ar(used), ltr(&pct(share))).into(),
+            meter_text: lf!("مستخدَم {} ({})", "{} in use ({})", size_ar(used), ltr(&pct(share))).into(),
             warn: share > 0.9,
         });
 
-        let gpu_headline = f.gpus.first().map(|g| ltr(&g.name)).unwrap_or_else(|| "غير معروفة".into());
-        let mut gpu_lines: Vec<InfoLine> = f.gpus.iter().skip(1).map(|g| line("أيضًا", ltr(&g.name))).collect();
+        let gpu_headline = f.gpus.first().map(|g| ltr(&g.name)).unwrap_or_else(|| l!("غير معروفة", "Unknown").into());
+        let mut gpu_lines: Vec<InfoLine> = f.gpus.iter().skip(1).map(|g| line(l!("أيضًا", "Also"), ltr(&g.name))).collect();
         if let Some(g) = f.gpus.first().filter(|g| g.memory > 0) {
-            gpu_lines.insert(0, line("ذاكرة الرسوميات", size_ar(g.memory)));
+            gpu_lines.insert(0, line(l!("ذاكرة الرسوميات", "Graphics memory"), size_ar(g.memory)));
         }
         cards.push(SysCard {
             id: "gpu".into(),
             icon: "\u{E7F4}".into(),
-            title: "الرسوميات".into(),
+            title: l!("الرسوميات", "Graphics").into(),
             headline: gpu_headline.into(),
             lines: lines(gpu_lines),
             meter: -1.0,
@@ -298,7 +302,7 @@ impl Tools {
         let device = format!("{} {}", fw.maker, fw.model).trim().to_string();
         let mut fw_lines = Vec::new();
         if !fw.board.is_empty() {
-            fw_lines.push(line("اللوحة الأم", ltr(&fw.board)));
+            fw_lines.push(line(l!("اللوحة الأم", "Motherboard"), ltr(&fw.board)));
         }
         if !fw.bios.is_empty() {
             let bios = if fw.bios_date.is_empty() { fw.bios.clone() } else { format!("{} ({})", fw.bios, fw.bios_date) };
@@ -307,7 +311,7 @@ impl Tools {
         cards.push(SysCard {
             id: "device".into(),
             icon: "\u{E977}".into(),
-            title: "الجهاز".into(),
+            title: l!("الجهاز", "Device").into(),
             headline: if device.is_empty() { f.os.computer.clone().into() } else { ltr(&device).into() },
             lines: lines(fw_lines),
             meter: -1.0,
@@ -316,21 +320,21 @@ impl Tools {
 
         let mut win_lines = Vec::new();
         if !f.os.version.is_empty() {
-            win_lines.push(line("الإصدار", ltr(&f.os.version)));
+            win_lines.push(line(l!("الإصدار", "Version"), ltr(&f.os.version)));
         }
-        win_lines.push(line("البناء", f.os.build.to_string()));
+        win_lines.push(line(l!("البناء", "Build"), f.os.build.to_string()));
         if let Some(d) = f.installed {
-            win_lines.push(line("ثُبِّت في", date_ar(d)));
+            win_lines.push(line(l!("ثُبِّت في", "Installed on"), date_ar(d)));
         }
-        win_lines.push(line("يعمل منذ", uptime_ar(hw::uptime_secs())));
+        win_lines.push(line(l!("يعمل منذ", "Up time"), uptime_ar(hw::uptime_secs())));
         if !f.os.computer.is_empty() {
-            win_lines.push(line("اسم الجهاز", ltr(&f.os.computer)));
+            win_lines.push(line(l!("اسم الجهاز", "Device name"), ltr(&f.os.computer)));
         }
         cards.push(SysCard {
             id: "windows".into(),
             icon: "\u{E770}".into(),
-            title: "نظام التشغيل".into(),
-            headline: format!("\u{200F}{}", ltr(&f.os.product)).into(),
+            title: l!("نظام التشغيل", "Operating system").into(),
+            headline: format!("{}{}", crate::lang::rlm(), ltr(&f.os.product)).into(),
             lines: lines(win_lines),
             meter: -1.0,
             ..Default::default()
@@ -343,12 +347,18 @@ impl Tools {
             cards.push(SysCard {
                 id: d.letter.clone().into(),
                 icon: "\u{EDA2}".into(),
-                title: format!("القرص {}", ltr(&d.letter)).into(),
-                headline: if d.label.is_empty() { "القرص المحلي".into() } else { ltr(&d.label).into() },
-                lines: lines(vec![line("نظام الملفات", ltr(&d.fs))]),
+                title: lf!("القرص {}", "Drive {}", ltr(&d.letter)).into(),
+                headline: if d.label.is_empty() { l!("القرص المحلي", "Local Disk").into() } else { ltr(&d.label).into() },
+                lines: lines(vec![line(l!("نظام الملفات", "File system"), ltr(&d.fs))]),
                 meter: share,
-                meter_text: format!("{} فارغة من {}{}", size_ar(d.free), size_ar(d.total), if low { "، المساحة توشك أن تنفد" } else { "" })
-                    .into(),
+                meter_text: lf!(
+                    "{} فارغة من {}{}",
+                    "{} free of {}{}",
+                    size_ar(d.free),
+                    size_ar(d.total),
+                    if low { l!("، المساحة توشك أن تنفد", ", almost full") } else { "" }
+                )
+                .into(),
                 warn: low,
             });
         }
@@ -380,12 +390,12 @@ impl Tools {
 
     pub fn proc_summary(&self) -> String {
         let m = self.memory;
-        let mut parts = vec![count_ar(self.procs.len(), "عملية واحدة", "عمليتان", "عمليات", "عملية")];
+        let mut parts = vec![count(self.procs.len(), ["عملية واحدة", "عمليتان", "عمليات", "عملية"], ["process", "processes"])];
         if let Some(v) = self.cpu_load {
-            parts.push(format!("المعالج {}", ltr(&pct(v))));
+            parts.push(lf!("المعالج {}", "Processor {}", ltr(&pct(v))));
         }
-        parts.push(format!("الذاكرة {} من {}", size_ar(m.total.saturating_sub(m.available)), size_ar(m.total)));
-        parts.join("، ")
+        parts.push(lf!("الذاكرة {} من {}", "Memory {} of {}", size_ar(m.total.saturating_sub(m.available)), size_ar(m.total)));
+        parts.join(comma())
     }
 
     // -------------------------------------------------------------- Startup page
@@ -406,7 +416,7 @@ impl Tools {
 
     pub fn startup_items(&self) -> Vec<StartupItem> {
         let mut out = Vec::new();
-        for (enabled, heading) in [(true, "تبدأ مع Windows"), (false, "متوقفة")] {
+        for (enabled, heading) in [(true, l!("تبدأ مع Windows", "Start with Windows")), (false, l!("متوقفة", "Off"))] {
             let mut group: Vec<&Entry> = self.startup.iter().filter(|e| e.enabled == enabled).collect();
             if group.is_empty() {
                 continue;
@@ -422,10 +432,10 @@ impl Tools {
                     icon: if folder { "\u{E71B}".into() } else { "\u{ECAA}".into() },
                     name: e.name.clone().into(),
                     command: ltr(&e.command).into(),
-                    scope: if e.source.for_all_users() { "لكل المستخدمين".into() } else { "".into() },
+                    scope: if e.source.for_all_users() { l!("لكل المستخدمين", "All users").into() } else { "".into() },
                     note: match staged {
-                        Some(true) => "سيبدأ مع Windows من تسجيل الدخول التالي".into(),
-                        Some(false) => "لن يبدأ مع Windows بعد التطبيق، ويبقى البرنامج مثبّتًا".into(),
+                        Some(true) => l!("سيبدأ مع Windows من تسجيل الدخول التالي", "Starts with Windows from your next sign-in").into(),
+                        Some(false) => l!("لن يبدأ مع Windows بعد التطبيق، ويبقى البرنامج مثبّتًا", "Won't start with Windows after you apply. The app stays installed.").into(),
                         None => "".into(),
                     },
                     on: staged.unwrap_or(e.enabled),
@@ -442,7 +452,7 @@ impl Tools {
 
     pub fn startup_status(&self) -> String {
         let on = self.startup.iter().filter(|e| e.enabled).count();
-        format!("{on} من {} تبدأ مع Windows", self.startup.len())
+        lf!("{on} من {} تبدأ مع Windows", "{on} of {} start with Windows", self.startup.len())
     }
 
     // -------------------------------------------------------------- Services page
@@ -528,12 +538,12 @@ impl Tools {
                     staged: staged.is_some(),
                     locked,
                     lock_text: if protected {
-                        format!("{}، أساسية للنظام", mode_ar(r.mode)).into()
+                        lf!("{}، أساسية للنظام", "{}, essential to Windows", mode_ar(r.mode)).into()
                     } else {
                         mode_ar(r.mode).into()
                     },
                     note: match staged {
-                        Some(m) => format!("سيصبح «{}» عند التطبيق، وهو الآن «{}»", mode_ar(m), mode_ar(r.mode)).into(),
+                        Some(m) => lf!("سيصبح «{}» عند التطبيق، وهو الآن «{}»", "Changes from “{1}” to “{0}” when you apply", mode_ar(m), mode_ar(r.mode)).into(),
                         None => "".into(),
                     },
                 }
@@ -551,7 +561,7 @@ impl Tools {
             return String::new();
         }
         let running = v.iter().filter(|r| r.s.status == Status::Running).count();
-        format!("{}، تعمل منها {running}", count_ar(v.len(), "خدمة واحدة", "خدمتان", "خدمات", "خدمة"))
+        lf!("{}، تعمل منها {running}", "{}, {running} running", count(v.len(), ["خدمة واحدة", "خدمتان", "خدمات", "خدمة"], ["service", "services"]))
     }
 
     // -------------------------------------------------------------- staging
@@ -604,23 +614,23 @@ impl Tools {
         let off: Vec<_> = self.staged_startup.iter().filter(|(_, on)| !**on).map(|(id, _)| name(id)).collect();
         let on: Vec<_> = self.staged_startup.iter().filter(|(_, on)| **on).map(|(id, _)| name(id)).collect();
         if !off.is_empty() {
-            parts.push(format!("إيقاف البدء التلقائي: {}", off.join("، ")));
+            parts.push(lf!("إيقاف البدء التلقائي: {}", "Turn off startup: {}", off.join(comma())));
         }
         if !on.is_empty() {
-            parts.push(format!("البدء مع Windows: {}", on.join("، ")));
+            parts.push(lf!("البدء مع Windows: {}", "Start with Windows: {}", on.join(comma())));
         }
         for (id, m) in &self.staged_services {
-            parts.push(format!("الخدمة «{}»: {}", self.service_display(id), mode_ar(*m)));
+            parts.push(lf!("الخدمة «{}»: {}", "Service “{}”: {}", self.service_display(id), mode_ar(*m)));
         }
         let task = |on: bool| -> Vec<String> {
             self.staged_tasks.iter().filter(|(_, v)| **v == on).map(|(id, _)| task_name(task_path(id)).to_string()).collect()
         };
         let (off, on) = (task(false), task(true));
         if !off.is_empty() {
-            parts.push(format!("تعطيل المهام: {}", off.join("، ")));
+            parts.push(lf!("تعطيل المهام: {}", "Turn off tasks: {}", off.join(comma())));
         }
         if !on.is_empty() {
-            parts.push(format!("تفعيل المهام: {}", on.join("، ")));
+            parts.push(lf!("تفعيل المهام: {}", "Turn on tasks: {}", on.join(comma())));
         }
         parts
     }
@@ -630,7 +640,7 @@ impl Tools {
         let mut out = Vec::new();
         for (id, on) in &self.staged_startup {
             if let Some(e) = self.startup.iter().find(|e| e.id() == *id) {
-                let word = |b: bool| if b { "يبدأ مع Windows" } else { "متوقف" };
+                let word = |b: bool| if b { l!("يبدأ مع Windows", "Starts with Windows") } else { l!("متوقف", "Off") };
                 out.push((e.name.clone(), e.approval.to_string(), word(e.enabled).to_string(), word(*on).to_string()));
             }
         }
@@ -647,7 +657,7 @@ impl Tools {
         }
         for (id, on) in &self.staged_tasks {
             let path = task_path(id);
-            let word = |b: bool| if b { "مفعّلة" } else { "معطّلة" };
+            let word = |b: bool| if b { l!("مفعّلة", "On") } else { l!("معطّلة", "Off") };
             out.push((task_name(path).to_string(), ltr(path), word(!*on).into(), word(*on).into()));
         }
         out
@@ -697,11 +707,11 @@ impl Tools {
                 let staged = self.staged_tasks.get(&id).copied();
                 let mut when = Vec::new();
                 match t.last_run {
-                    Some(l) => when.push(format!("آخر تشغيل {}", relative_ar(l))),
-                    None => when.push("لم تعمل بعد".to_string()),
+                    Some(l) => when.push(lf!("آخر تشغيل {}", "Last run {}", relative_ar(l))),
+                    None => when.push(l!("لم تعمل بعد", "Hasn't run yet").to_string()),
                 }
                 if let Some(n) = t.next_run.filter(|_| t.enabled) {
-                    when.push(format!("التالي {}", relative_ar(n)));
+                    when.push(lf!("التالي {}", "Next run {}", relative_ar(n)));
                 }
                 let detail = if !t.command.is_empty() { &t.command } else { &t.description };
                 TaskItem {
@@ -710,15 +720,15 @@ impl Tools {
                     name: t.name.clone().into(),
                     folder: if t.folder == "\\" { "".into() } else { ltr(&t.folder).into() },
                     detail: ltr(detail.lines().next().unwrap_or_default()).into(),
-                    when: when.join("، ").into(),
+                    when: when.join(comma()).into(),
                     on: staged.unwrap_or(t.enabled),
                     staged: staged.is_some(),
                     locked: rwm_core::policy::is_protected_task(&t.path),
                     running: t.state == TaskState::Running,
                     failed: t.last_run.is_some() && rwm_win::tasks::result_is_failure(t.last_result),
                     note: match staged {
-                        Some(true) => "ستُفعَّل عند التطبيق".into(),
-                        Some(false) => "ستُعطَّل عند التطبيق، ولن تعمل حتى تفعّلها من جديد".into(),
+                        Some(true) => l!("ستُفعَّل عند التطبيق", "Turns on when you apply").into(),
+                        Some(false) => l!("ستُعطَّل عند التطبيق، ولن تعمل حتى تفعّلها من جديد", "Turns off when you apply and won't run until you turn it back on").into(),
                         None => "".into(),
                     },
                 }
@@ -740,16 +750,16 @@ impl Tools {
         if v.is_empty() {
             return String::new();
         }
-        let mut s = count_ar(v.len(), "مهمة واحدة", "مهمتان", "مهام", "مهمة");
+        let mut s = count(v.len(), ["مهمة واحدة", "مهمتان", "مهام", "مهمة"], ["task", "tasks"]);
         s.push_str(&match off {
-            0 => "، كلها مفعّلة".to_string(),
-            n if n == v.len() => "، كلها معطّلة".to_string(),
-            n => format!("، المعطّل منها {n}"),
+            0 => l!("، كلها مفعّلة", ", all on").to_string(),
+            n if n == v.len() => l!("، كلها معطّلة", ", all off").to_string(),
+            n => lf!("، المعطّل منها {n}", ", {n} off"),
         });
         match failed {
             0 => {}
-            1 => s.push_str("، وفشل آخر تشغيل لإحداها"),
-            n => s.push_str(&format!("، وفشل آخر تشغيل لـ{n} منها")),
+            1 => s.push_str(l!("، وفشل آخر تشغيل لإحداها", ", and 1 failed its last run")),
+            n => s.push_str(&lf!("، وفشل آخر تشغيل لـ{n} منها", ", and {n} failed their last run")),
         }
         s
     }
@@ -778,19 +788,23 @@ impl Tools {
                     Level::Error => 1,
                     Level::Warning => 2,
                 },
-                title: format!("\u{200F}{}، الحدث {}", ltr(&g.provider), g.id).into(),
+                title: lf!("\u{200F}{}، الحدث {}", "{}, event {}", ltr(&g.provider), g.id).into(),
                 message: if g.message.is_empty() {
-                    "لم يترك مصدر هذا الحدث وصفًا مقروءًا.".into()
+                    l!("لم يترك مصدر هذا الحدث وصفًا مقروءًا.", "The source of this event left no readable description.").into()
                 } else {
                     g.message.split_whitespace().collect::<Vec<_>>().join(" ").into()
                 },
                 when: if g.count > 1 {
-                    format!("آخر مرة {}، وأول مرة {}", relative_ar(g.last), relative_ar(g.first))
+                    lf!("آخر مرة {}، وأول مرة {}", "Last {}, first {}", relative_ar(g.last), relative_ar(g.first))
                 } else {
                     relative_ar(g.last)
                 }
                 .into(),
-                count: if g.count > 1 { format!("تكرر {}", count_ar(g.count, "مرة", "مرتين", "مرات", "مرة")).into() } else { "".into() },
+                count: if g.count > 1 {
+                    lf!("تكرر {}", "Repeated {}", count(g.count, ["مرة", "مرتين", "مرات", "مرة"], ["time", "times"])).into()
+                } else {
+                    "".into()
+                },
             })
             .collect();
         if !out.is_empty() {
@@ -803,11 +817,12 @@ impl Tools {
         let Some(all) = &self.events else { return String::new() };
         let errors: usize = all.iter().filter(|g| g.level != Level::Warning).map(|g| g.count).sum();
         let warnings: usize = all.iter().filter(|g| g.level == Level::Warning).map(|g| g.count).sum();
-        let part = |n: usize, none: &str, forms: [&str; 4]| if n == 0 { none.to_string() } else { count_ar(n, forms[0], forms[1], forms[2], forms[3]) };
-        format!(
+        let part = |n: usize, none: &str, forms: [&str; 4], en: [&str; 2]| if n == 0 { none.to_string() } else { count(n, forms, en) };
+        lf!(
             "آخر {EVENT_DAYS} أيام: {}، و{}",
-            part(errors, "لا أخطاء", ["خطأ واحد", "خطآن", "أخطاء", "خطأً"]),
-            part(warnings, "لا تحذيرات", ["تحذير واحد", "تحذيران", "تحذيرات", "تحذيرًا"]),
+            "Last {EVENT_DAYS} days: {}, {}",
+            part(errors, l!("لا أخطاء", "no errors"), ["خطأ واحد", "خطآن", "أخطاء", "خطأً"], ["error", "errors"]),
+            part(warnings, l!("لا تحذيرات", "no warnings"), ["تحذير واحد", "تحذيران", "تحذيرات", "تحذيرًا"], ["warning", "warnings"]),
         )
     }
 
@@ -816,24 +831,41 @@ impl Tools {
     pub fn tool_cards(&self) -> Vec<CategoryItem> {
         let m = self.memory;
         let svc = match &self.services {
-            Some(l) => format!("{} تعمل الآن", count_ar(l.iter().filter(|r| r.s.status == Status::Running).count(), "خدمة واحدة", "خدمتان", "خدمات", "خدمة")),
-            None => "اختر طريقة بدء كل خدمة".into(),
+            Some(l) => lf!(
+                "{} تعمل الآن",
+                "{} running now",
+                count(l.iter().filter(|r| r.s.status == Status::Running).count(), ["خدمة واحدة", "خدمتان", "خدمات", "خدمة"], ["service", "services"])
+            ),
+            None => l!("اختر طريقة بدء كل خدمة", "Choose how each service starts").into(),
         };
         [
-            ("system", "النظام", "\u{E7F8}", format!("{} نواة، {} ذاكرة", self.fixed.cpu.cores, size_ar(m.total))),
-            ("processes", "العمليات", "\u{E9D9}", count_ar(self.procs.len(), "عملية واحدة", "عمليتان", "عمليات تعمل", "عملية تعمل")),
-            ("startup", "بدء التشغيل", "\u{E768}", self.startup_status()),
-            ("services", "الخدمات", "\u{E912}", svc),
-            ("tasks", "المهام المجدولة", "\u{E787}", match &self.tasks {
-                Some(l) => count_ar(l.iter().filter(|t| !is_microsoft(t)).count(), "مهمة واحدة من جهات أخرى", "مهمتان من جهات أخرى", "مهام من جهات أخرى", "مهمة من جهات أخرى"),
-                None => "ما يعمل في الخلفية بجدول زمني".into(),
+            ("system", l!("النظام", "System"), "\u{E7F8}", lf!("{} نواة، {} ذاكرة", "{} cores, {} memory", self.fixed.cpu.cores, size_ar(m.total))),
+            (
+                "processes",
+                l!("العمليات", "Processes"),
+                "\u{E9D9}",
+                count(self.procs.len(), ["عملية واحدة", "عمليتان", "عمليات تعمل", "عملية تعمل"], ["process running", "processes running"]),
+            ),
+            ("startup", l!("بدء التشغيل", "Startup apps"), "\u{E768}", self.startup_status()),
+            ("services", l!("الخدمات", "Services"), "\u{E912}", svc),
+            ("tasks", l!("المهام المجدولة", "Scheduled tasks"), "\u{E787}", match &self.tasks {
+                Some(l) => count(
+                    l.iter().filter(|t| !is_microsoft(t)).count(),
+                    ["مهمة واحدة من جهات أخرى", "مهمتان من جهات أخرى", "مهام من جهات أخرى", "مهمة من جهات أخرى"],
+                    ["task from other publishers", "tasks from other publishers"],
+                ),
+                None => l!("ما يعمل في الخلفية بجدول زمني", "What runs in the background on a schedule").into(),
             }),
-            ("events", "الأحداث", "\u{E7BA}", match &self.events {
+            ("events", l!("الأحداث", "Events"), "\u{E7BA}", match &self.events {
                 Some(l) => {
                     let n: usize = l.iter().filter(|g| g.level != Level::Warning).map(|g| g.count).sum();
-                    if n == 0 { "لا أخطاء في آخر 7 أيام".into() } else { format!("{} في آخر 7 أيام", count_ar(n, "خطأ واحد", "خطآن", "أخطاء", "خطأً")) }
+                    if n == 0 {
+                        l!("لا أخطاء في آخر 7 أيام", "No errors in the last 7 days").into()
+                    } else {
+                        lf!("{} في آخر 7 أيام", "{} in the last 7 days", count(n, ["خطأ واحد", "خطآن", "أخطاء", "خطأً"], ["error", "errors"]))
+                    }
                 }
-                None => "أخطاء Windows وتحذيراته الأخيرة".into(),
+                None => l!("أخطاء Windows وتحذيراته الأخيرة", "Recent Windows errors and warnings").into(),
             }),
         ]
         .into_iter()

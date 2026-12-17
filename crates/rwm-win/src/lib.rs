@@ -17,6 +17,7 @@ pub mod process;
 pub mod procs;
 pub mod protect;
 pub mod registry;
+pub mod repair;
 pub mod services;
 pub mod setting;
 pub mod shellmenu;

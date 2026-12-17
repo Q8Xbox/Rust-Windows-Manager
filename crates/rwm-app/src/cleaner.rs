@@ -2,7 +2,7 @@
 //! Everything here runs on the UI thread; the work itself runs on worker threads in `ui.rs`.
 
 use crate::manage::size_ar;
-use crate::ui::{CategoryItem, CrumbItem, DiskItem, DupItem, JunkItem, count_ar, ltr};
+use crate::ui::{CategoryItem, CrumbItem, DiskItem, DupItem, JunkItem, ltr};
 use rwm_core::junk::{Junk, JunkSize, StoreReport};
 use rwm_win::diskscan::{Progress, Tree};
 use std::collections::{BTreeMap, BTreeSet};
@@ -21,6 +21,8 @@ pub enum Pending {
     RemoveStoreApp { full_name: String, name: String },
     /// Activity traces to clear (Protection page).
     ClearTraces(Vec<rwm_win::traces::Trace>),
+    /// A repair that changes something the user sees (Repair page).
+    Repair(rwm_core::repair::Repair),
 }
 
 /// Groups shown at most; the rest wait until these are dealt with.
@@ -52,35 +54,61 @@ pub struct Cleaner {
     pub sxs: Option<StoreReport>,
     /// DISM is running: Some(true) while cleaning.
     pub sxs_busy: Option<bool>,
+    /// One-click cleanup from Home: ask to clean as soon as measuring ends.
+    pub quick: bool,
 }
 
 pub fn title(k: Junk) -> &'static str {
     match k {
-        Junk::UserTemp => "الملفات المؤقتة",
-        Junk::Thumbnails => "الصور المصغّرة",
-        Junk::ShaderCache => "ذاكرة التظليل للرسوميات",
-        Junk::CrashDumps => "تقارير أعطال البرامج",
-        Junk::BrowserCache => "ذاكرة المتصفحات المؤقتة",
-        Junk::RecycleBin => "سلة المحذوفات",
-        Junk::WindowsTemp => "ملفات Windows المؤقتة",
-        Junk::UpdateCache => "تنزيلات Windows Update",
-        Junk::SystemErrorReports => "تقارير أخطاء Windows",
-        Junk::MemoryDumps => "ملفات تفريغ الذاكرة",
+        Junk::UserTemp => l!("الملفات المؤقتة", "Temporary files"),
+        Junk::Thumbnails => l!("الصور المصغّرة", "Thumbnails"),
+        Junk::ShaderCache => l!("ذاكرة التظليل للرسوميات", "Shader cache"),
+        Junk::CrashDumps => l!("تقارير أعطال البرامج", "App crash reports"),
+        Junk::BrowserCache => l!("ذاكرة المتصفحات المؤقتة", "Browser cache"),
+        Junk::RecycleBin => l!("سلة المحذوفات", "Recycle Bin"),
+        Junk::WindowsTemp => l!("ملفات Windows المؤقتة", "Windows temporary files"),
+        Junk::UpdateCache => l!("تنزيلات Windows Update", "Windows Update downloads"),
+        Junk::SystemErrorReports => l!("تقارير أخطاء Windows", "Windows error reports"),
+        Junk::MemoryDumps => l!("ملفات تفريغ الذاكرة", "Memory dump files"),
     }
 }
 
 fn desc(k: Junk) -> &'static str {
     match k {
-        Junk::UserTemp => "ما تتركه البرامج والمثبّتات بعد انتهائها. يبقى ما تغيّر خلال آخر 24 ساعة.",
-        Junk::Thumbnails => "معاينات الصور التي يعرضها المستكشف. يعيد إنشاءها حين تفتح المجلد.",
-        Junk::ShaderCache => "يعيد Windows وبرنامج تشغيل الرسوميات بناءها. قد تبطؤ الألعاب قليلًا في أول تشغيل.",
-        Junk::CrashDumps => "ما يُحفظ حين يتوقف برنامج فجأة. لا حاجة إليه ما لم يطلبه منك الدعم الفني.",
-        Junk::BrowserCache => "صفحات وصور محفوظة لتسريع التصفح. تبقى كلمات المرور والسجل وتسجيلات الدخول.",
-        Junk::RecycleBin => "ما حذفته من قبل. يُحذف نهائيًا ولا يمكن استرجاعه.",
-        Junk::WindowsTemp => "ملفات مؤقتة للنظام والخدمات. يبقى ما تغيّر خلال آخر 24 ساعة.",
-        Junk::UpdateCache => "تحديثات ثُبّتت ولم تعد لازمة. يعيد Windows تنزيل ما يحتاجه.",
-        Junk::SystemErrorReports => "تقارير الأعطال التي يجمعها Windows لإرسالها إلى Microsoft.",
-        Junk::MemoryDumps => "ما يحفظه Windows عند الشاشة الزرقاء. يفيد الفني في معرفة السبب.",
+        Junk::UserTemp => l!(
+            "ما تتركه البرامج والمثبّتات بعد انتهائها. يبقى ما تغيّر خلال آخر 24 ساعة.",
+            "What apps and installers leave behind. Anything changed in the last 24 hours stays."
+        ),
+        Junk::Thumbnails => l!(
+            "معاينات الصور التي يعرضها المستكشف. يعيد إنشاءها حين تفتح المجلد.",
+            "Image previews shown in File Explorer. It makes them again when you open the folder."
+        ),
+        Junk::ShaderCache => l!(
+            "يعيد Windows وبرنامج تشغيل الرسوميات بناءها. قد تبطؤ الألعاب قليلًا في أول تشغيل.",
+            "Windows and the graphics driver rebuild it. Games may be a little slower the first time they run."
+        ),
+        Junk::CrashDumps => l!(
+            "ما يُحفظ حين يتوقف برنامج فجأة. لا حاجة إليه ما لم يطلبه منك الدعم الفني.",
+            "Saved when an app stops suddenly. Not needed unless technical support asks you for it."
+        ),
+        Junk::BrowserCache => l!(
+            "صفحات وصور محفوظة لتسريع التصفح. تبقى كلمات المرور والسجل وتسجيلات الدخول.",
+            "Saved pages and images that make browsing faster. Passwords, history and sign-ins stay."
+        ),
+        Junk::RecycleBin => l!("ما حذفته من قبل. يُحذف نهائيًا ولا يمكن استرجاعه.", "What you deleted before. It's deleted permanently and can't be recovered."),
+        Junk::WindowsTemp => l!(
+            "ملفات مؤقتة للنظام والخدمات. يبقى ما تغيّر خلال آخر 24 ساعة.",
+            "Temporary files of the system and services. Anything changed in the last 24 hours stays."
+        ),
+        Junk::UpdateCache => l!(
+            "تحديثات ثُبّتت ولم تعد لازمة. يعيد Windows تنزيل ما يحتاجه.",
+            "Updates that are installed and no longer needed. Windows downloads again what it needs."
+        ),
+        Junk::SystemErrorReports => l!("تقارير الأعطال التي يجمعها Windows لإرسالها إلى Microsoft.", "Crash reports Windows collects to send to Microsoft."),
+        Junk::MemoryDumps => l!(
+            "ما يحفظه Windows عند الشاشة الزرقاء. يفيد الفني في معرفة السبب.",
+            "What Windows saves on a blue screen. Helps a technician find the cause."
+        ),
     }
 }
 
@@ -98,7 +126,7 @@ fn icon(k: Junk) -> &'static str {
 }
 
 fn files_ar(n: u64) -> String {
-    count_ar(n as usize, "ملف واحد", "ملفان", "ملفات", "ملفًا")
+    crate::lang::count(n as usize, ["ملف واحد", "ملفان", "ملفات", "ملفًا"], ["file", "files"])
 }
 
 impl Cleaner {
@@ -124,6 +152,7 @@ impl Cleaner {
             dup_keep: std::collections::HashMap::new(),
             sxs: None,
             sxs_busy: None,
+            quick: false,
         }
     }
 
@@ -152,7 +181,7 @@ impl Cleaner {
 
     pub fn junk_items(&self) -> Vec<JunkItem> {
         let mut out = Vec::new();
-        for (heading, machine) in [("لهذا المستخدم", false), ("لكل المستخدمين", true)] {
+        for (heading, machine) in [(l!("لهذا المستخدم", "For this user"), false), (l!("لكل المستخدمين", "For all users"), true)] {
             out.push(JunkItem { kind: 0, title: heading.into(), ..Default::default() });
             for k in Junk::ALL.into_iter().filter(|k| k.for_all_users() == machine) {
                 let size = self.sizes.get(&k);
@@ -160,9 +189,9 @@ impl Cleaner {
                 let mut note = String::new();
                 if let Some(s) = size {
                     if !s.busy.is_empty() {
-                        note = format!("تخطّينا {} لأنه مفتوح. أغلقه ثم أعد الحساب.", s.busy.join(" و"));
+                        note = lf!("تخطّينا {} لأنه مفتوح. أغلقه ثم أعد الحساب.", "Skipped {} because it's open. Close it, then measure again.", s.busy.join(l!(" و", " and ")));
                     } else if s.denied && s.bytes == 0 {
-                        note = "يظهر الحجم بعد إذن المسؤول، ويُطلب الإذن عند التنظيف.".into();
+                        note = l!("يظهر الحجم بعد إذن المسؤول، ويُطلب الإذن عند التنظيف.", "The size shows with administrator permission, which is asked for when you clean.").into();
                     }
                 }
                 out.push(JunkItem {
@@ -174,7 +203,7 @@ impl Cleaner {
                     size: match size {
                         _ if measuring => "".into(),
                         Some(s) if (s.denied || !s.busy.is_empty()) && s.bytes == 0 => "—".into(),
-                        Some(s) if s.bytes == 0 => "فارغ".into(),
+                        Some(s) if s.bytes == 0 => l!("فارغ", "Empty").into(),
                         Some(s) => size_ar(s.bytes).into(),
                         None => "".into(),
                     },
@@ -190,7 +219,7 @@ impl Cleaner {
                 });
             }
         }
-        out.push(JunkItem { kind: 0, title: "تنظيف أعمق".into(), ..Default::default() });
+        out.push(JunkItem { kind: 0, title: l!("تنظيف أعمق", "Deeper cleanup").into(), ..Default::default() });
         out.push(JunkItem { kind: 3, ..Default::default() });
         out.push(JunkItem { kind: 2, ..Default::default() });
         out
@@ -199,20 +228,33 @@ impl Cleaner {
     /// (headline, detail, can clean) of the component store card.
     pub fn sxs_text(&self) -> (String, String, bool) {
         match (&self.sxs_busy, &self.sxs) {
-            (Some(true), _) => ("يعمل DISM على التنظيف…".into(), "قد يستغرق من دقائق إلى نصف ساعة. لا تُطفئ الجهاز.".into(), false),
-            (Some(false), _) => ("يحلّل DISM المخزن…".into(), "يستغرق عادة دقيقة أو اثنتين.".into(), false),
+            (Some(true), _) => (
+                l!("يعمل DISM على التنظيف…", "DISM is cleaning up…").into(),
+                l!("قد يستغرق من دقائق إلى نصف ساعة. لا تُطفئ الجهاز.", "This can take from a few minutes to half an hour. Don't turn off your PC.").into(),
+                false,
+            ),
+            (Some(false), _) => (l!("يحلّل DISM المخزن…", "DISM is analyzing the store…").into(), l!("يستغرق عادة دقيقة أو اثنتين.", "This usually takes a minute or two.").into(), false),
             (None, None) => (
-                "مخزن مكونات Windows (WinSxS)".into(),
-                "نسخ قديمة من مكونات النظام تبقى بعد التحديثات. يحلّلها DISM أولًا، ويحتاج ذلك إذن المسؤول.".into(),
+                l!("مخزن مكونات Windows (WinSxS)", "Windows component store (WinSxS)").into(),
+                l!(
+                    "نسخ قديمة من مكونات النظام تبقى بعد التحديثات. يحلّلها DISM أولًا، ويحتاج ذلك إذن المسؤول.",
+                    "Old copies of system components left behind by updates. DISM analyzes them first, which needs administrator permission."
+                )
+                .into(),
                 false,
             ),
             (None, Some(r)) => {
                 let spare = r.backups_and_disabled + r.cache_and_temporary;
-                let head = format!("الحجم الفعلي {}، ومنه {} مشترك مع Windows", size_ar(r.actual), size_ar(r.shared_with_windows));
+                let head = lf!("الحجم الفعلي {}، ومنه {} مشترك مع Windows", "Actual size {}, of which {} is shared with Windows", size_ar(r.actual), size_ar(r.shared_with_windows));
                 let detail = if r.cleanup_recommended {
-                    format!("يُنصح بالتنظيف: {} من الحزم القديمة، وقد يوفّر حتى {}.", count_ar(r.reclaimable_packages as usize, "حزمة واحدة", "حزمتان", "حزم", "حزمة"), size_ar(spare))
+                    lf!(
+                        "يُنصح بالتنظيف: {} من الحزم القديمة، وقد يوفّر حتى {}.",
+                        "Cleanup is recommended: {}, which may free up to {}.",
+                        crate::lang::count(r.reclaimable_packages as usize, ["حزمة واحدة", "حزمتان", "حزم", "حزمة"], ["old package", "old packages"]),
+                        size_ar(spare)
+                    )
                 } else {
-                    "لا حاجة إلى التنظيف الآن.".to_string()
+                    l!("لا حاجة إلى التنظيف الآن.", "No cleanup is needed right now.").to_string()
                 };
                 (head, detail, r.cleanup_recommended)
             }
@@ -221,38 +263,68 @@ impl Cleaner {
 
     pub fn junk_headline(&self) -> (String, String) {
         if self.cleaning {
-            return ("جارٍ التنظيف…".into(), "قد يستغرق ذلك دقيقة إن كانت الملفات كثيرة.".into());
+            return (l!("جارٍ التنظيف…", "Cleaning…").into(), l!("قد يستغرق ذلك دقيقة إن كانت الملفات كثيرة.", "This may take a minute if there are many files.").into());
         }
         let n = self.selected.len();
         let bytes = self.selected_bytes();
         let unknown = self.selected.iter().any(|k| self.sizes.get(k).is_some_and(|s| s.denied && s.bytes == 0));
         let head = if !self.measuring.is_empty() && self.sizes.is_empty() {
-            "جارٍ حساب الأحجام…".to_string()
+            l!("جارٍ حساب الأحجام…", "Measuring sizes…").to_string()
         } else if bytes == 0 && !unknown {
-            "لا شيء لتنظيفه في ما حدّدته".to_string()
+            l!("لا شيء لتنظيفه في ما حدّدته", "Nothing to clean in what you selected").to_string()
         } else {
-            format!("يمكن تحرير {}{}", size_ar(bytes), if unknown { " أو أكثر" } else { "" })
+            lf!("يمكن تحرير {}{}", "You can free up {}{}", size_ar(bytes), if unknown { l!(" أو أكثر", " or more") } else { "" })
         };
         let sub = if !self.measuring.is_empty() {
-            format!("ما زال الحساب جاريًا في {}.", count_ar(self.measuring.len(), "فئة واحدة", "فئتين", "فئات", "فئة"))
+            lf!("ما زال الحساب جاريًا في {}.", "Still measuring {}.", crate::lang::count(self.measuring.len(), ["فئة واحدة", "فئتين", "فئات", "فئة"], ["category", "categories"]))
         } else {
-            format!("من {} محددة. الحذف نهائي، لكنها ملفات تعيد البرامج إنشاءها عند الحاجة.", count_ar(n, "فئة واحدة", "فئتين", "فئات", "فئة"))
+            lf!(
+                "من {} محددة. الحذف نهائي، لكنها ملفات تعيد البرامج إنشاءها عند الحاجة.",
+                "From {} selected. Deleting is permanent, but apps make these files again when they need them.",
+                crate::lang::count(n, ["فئة واحدة", "فئتين", "فئات", "فئة"], ["category", "categories"])
+            )
         };
         (head, sub)
     }
 
     /// Wording of the confirmation dialog for cleaning `kinds`.
+    /// The one-click cleanup card on Home: its line and whether it is working.
+    pub fn quick_text(&self) -> (String, bool) {
+        if self.cleaning {
+            return (l!("جارٍ التنظيف…", "Cleaning up…").into(), true);
+        }
+        if !self.measuring.is_empty() {
+            return (l!("جارٍ حساب ما يمكن حذفه…", "Working out what can be deleted…").into(), true);
+        }
+        if self.sizes.is_empty() {
+            return (
+                l!(
+                    "يحسب الملفات المؤقتة وذاكرات التخزين التي يمكن حذفها بأمان، ثم يطلب موافقتك قبل الحذف.",
+                    "Works out the temporary files and caches that are safe to delete, then asks you before deleting."
+                )
+                .into(),
+                false,
+            );
+        }
+        let bytes: u64 = self.to_clean().iter().filter_map(|k| self.sizes.get(k)).map(|s| s.bytes).sum();
+        if bytes == 0 {
+            (l!("لا شيء يستحق التنظيف الآن.", "Nothing worth cleaning right now.").into(), false)
+        } else {
+            (lf!("يمكن تحرير {} من الملفات المؤقتة وذاكرات التخزين.", "You can free up {} of temporary files and caches.", size_ar(bytes)), false)
+        }
+    }
+
     pub fn clean_prompt(&self, kinds: &[Junk]) -> (String, String) {
         let bytes: u64 = kinds.iter().filter_map(|k| self.sizes.get(k)).map(|s| s.bytes).sum();
         let names: Vec<&str> = kinds.iter().map(|&k| title(k)).collect();
-        let mut body = format!("سيُحذف: {}. لا يمكن التراجع عن الحذف.", names.join("، "));
+        let mut body = lf!("سيُحذف: {}. لا يمكن التراجع عن الحذف.", "This deletes: {}. You can't undo it.", names.join(crate::lang::comma()));
         if kinds.contains(&Junk::RecycleBin) {
-            body.push_str(" وستُفرَّغ سلة المحذوفات نهائيًا.");
+            body.push_str(l!(" وستُفرَّغ سلة المحذوفات نهائيًا.", " The Recycle Bin is emptied permanently."));
         }
         if kinds.iter().any(|k| k.for_all_users()) && !rwm_win::process::is_elevated() {
-            body.push_str(" سيطلب Windows إذن المسؤول لملفات النظام.");
+            body.push_str(l!(" سيطلب Windows إذن المسؤول لملفات النظام.", " Windows will ask for administrator permission for system files."));
         }
-        (format!("حذف {}؟", size_ar(bytes)), body)
+        (lf!("حذف {}؟", "Delete {}?", size_ar(bytes)), body)
     }
 
     // ---------------------------------------------------------------- disk space
@@ -264,8 +336,8 @@ impl Cleaner {
             .rev()
             .map(|d| CategoryItem {
                 id: d.letter.clone().into(),
-                label: format!("القرص {}", ltr(&d.letter)).into(),
-                status: format!("{} فارغة من {}", size_ar(d.free), size_ar(d.total)).into(),
+                label: lf!("القرص {}", "Drive {}", ltr(&d.letter)).into(),
+                status: lf!("{} فارغة من {}", "{} free of {}", size_ar(d.free), size_ar(d.total)).into(),
                 progress: if d.total > 0 { 1.0 - d.free as f32 / d.total as f32 } else { 0.0 },
                 ..Default::default()
             })
@@ -275,7 +347,7 @@ impl Cleaner {
     pub fn scan_text(&self) -> String {
         let Some(p) = &self.scanning else { return String::new() };
         let files = p.files.load(Ordering::Relaxed);
-        format!("جارٍ فحص {}… {}، {}", ltr(&self.drive), files_ar(files), size_ar(p.bytes.load(Ordering::Relaxed)))
+        lf!("جارٍ فحص {}… {}، {}", "Scanning {}… {}, {}", ltr(&self.drive), files_ar(files), size_ar(p.bytes.load(Ordering::Relaxed)))
     }
 
     pub fn crumbs(&self) -> Vec<CrumbItem> {
@@ -291,14 +363,20 @@ impl Cleaner {
     pub fn disk_summary(&self) -> String {
         let Some(t) = &self.tree else { return String::new() };
         let d = &t.dirs[self.dir as usize];
-        let mut s = format!("{} في {}", size_ar(d.bytes), files_ar(d.files));
+        let mut s = lf!("{} في {}", "{} in {}", size_ar(d.bytes), files_ar(d.files));
         if self.dir == 0 {
-            s.push_str(&format!("، فُحص في {:.0} ثانية", t.took.as_secs_f64().max(1.0)));
+            let secs = t.took.as_secs_f64().max(1.0);
+            s.push_str(&if crate::lang::en() {
+                format!(", scanned in {:.0} {}", secs, if secs < 1.5 { "second" } else { "seconds" })
+            } else {
+                format!("، فُحص في {:.0} ثانية", secs)
+            });
             if t.denied > 0 {
-                s.push_str(&format!(
+                s.push_str(&lf!(
                     "، وتعذّرت قراءة {}{}",
-                    count_ar(t.denied as usize, "مجلد واحد", "مجلدين", "مجلدات", "مجلدًا"),
-                    if rwm_win::process::is_elevated() { "" } else { " (شغّل البرنامج كمسؤول لنتيجة أدق)" }
+                    ", and {} couldn't be read{}",
+                    crate::lang::count(t.denied as usize, ["مجلد واحد", "مجلدين", "مجلدات", "مجلدًا"], ["folder", "folders"]),
+                    if rwm_win::process::is_elevated() { "" } else { l!(" (شغّل البرنامج كمسؤول لنتيجة أدق)", " (run the app as administrator for a more accurate result)") }
                 ));
             }
         }
@@ -350,9 +428,9 @@ impl Cleaner {
                         key: format!("d:{c}").into(),
                         name: ltr(&d.name).into(),
                         detail: if d.denied {
-                            "تعذّرت قراءته".into()
+                            l!("تعذّرت قراءته", "Couldn't be read").into()
                         } else if d.files == 0 {
-                            "فارغ".into()
+                            l!("فارغ", "Empty").into()
                         } else {
                             files_ar(d.files).into()
                         },
@@ -388,7 +466,7 @@ impl Cleaner {
                     DiskItem {
                         kind: 3,
                         key: "".into(),
-                        name: if big_n > 0 { "ملفات أصغر في هذا المجلد".into() } else { "ملفات هذا المجلد".into() },
+                        name: if big_n > 0 { l!("ملفات أصغر في هذا المجلد", "Smaller files in this folder").into() } else { l!("ملفات هذا المجلد", "Files in this folder").into() },
                         detail: files_ar(rest_n).into(),
                         size: size_ar(rest).into(),
                         share: 0.0,
@@ -402,7 +480,7 @@ impl Cleaner {
             for (bytes, mut item) in rows {
                 item.share = bytes as f32 / max as f32;
                 let pct = bytes as f64 * 100.0 / total as f64;
-                item.percent = if pct >= 1.0 { format!("{pct:.0}٪") } else if bytes > 0 { "أقل من 1٪".into() } else { "".into() }.into();
+                item.percent = if pct >= 1.0 { lf!("{pct:.0}٪", "{pct:.0}%") } else if bytes > 0 { l!("أقل من 1٪", "Less than 1%").into() } else { "".into() }.into();
                 out.push(item);
             }
         }
@@ -469,9 +547,9 @@ impl Cleaner {
             .drives
             .iter()
             .rev()
-            .map(|d| CategoryItem { id: d.letter.clone().into(), label: format!("القرص {}", ltr(&d.letter)).into(), ..Default::default() })
+            .map(|d| CategoryItem { id: d.letter.clone().into(), label: lf!("القرص {}", "Drive {}", ltr(&d.letter)).into(), ..Default::default() })
             .collect();
-        v.push(CategoryItem { id: "".into(), label: "مجلداتك".into(), ..Default::default() });
+        v.push(CategoryItem { id: "".into(), label: l!("مجلداتك", "Your folders").into(), ..Default::default() });
         v
     }
 
@@ -535,25 +613,26 @@ impl Cleaner {
             use std::sync::atomic::Ordering::Relaxed;
             let files = p.files.load(Relaxed);
             return if p.stage.load(Relaxed) == 0 {
-                format!("جارٍ جمع الملفات… {}", files_ar(files))
+                lf!("جارٍ جمع الملفات… {}", "Collecting files… {}", files_ar(files))
             } else {
                 let total = p.to_compare.load(Relaxed).max(1);
                 let pct = (p.compared.load(Relaxed) as f64 * 100.0 / total as f64).min(100.0);
-                format!("جارٍ مقارنة المحتوى… {:.0}٪ من الملفات المتشابهة في الحجم", pct)
+                lf!("جارٍ مقارنة المحتوى… {:.0}٪ من الملفات المتشابهة في الحجم", "Comparing contents… {:.0}% of the files with matching sizes", pct)
             };
         }
         let Some(groups) = &self.dups else { return String::new() };
         if groups.is_empty() {
-            return "لا توجد ملفات مكررة هنا.".into();
+            return l!("لا توجد ملفات مكررة هنا.", "No duplicate files here.").into();
         }
         let shown = groups.len().min(DUP_GROUPS);
-        let mut s = format!(
+        let mut s = lf!(
             "{}، ونقل النسخ الزائدة يوفّر {}",
-            count_ar(groups.len(), "ملف له نسخ", "ملفان لهما نسخ", "ملفات لها نسخ", "ملفًا لها نسخ"),
+            "{}. Moving the extra copies saves {}",
+            crate::lang::count(groups.len(), ["ملف له نسخ", "ملفان لهما نسخ", "ملفات لها نسخ", "ملفًا لها نسخ"], ["file has copies", "files have copies"]),
             size_ar(self.extra_bytes())
         );
         if shown < groups.len() {
-            s.push_str(&format!(". تظهر أكبر {shown} الآن"));
+            s.push_str(&lf!(". تظهر أكبر {shown} الآن", ". The largest {shown} are shown now"));
         }
         s
     }
@@ -567,7 +646,14 @@ impl Cleaner {
                 kind: 0,
                 key: format!("g:{i}").into(),
                 title: ltr(&name).into(),
-                detail: format!("{} من {}، ونقل الزائد يوفّر {}", count_ar(g.files.len(), "نسخة واحدة", "نسختان", "نسخ", "نسخة"), size_ar(g.size), size_ar(g.wasted())).into(),
+                detail: lf!(
+                    "{} من {}، ونقل الزائد يوفّر {}",
+                    "{} of {}. Moving the extras saves {}",
+                    crate::lang::count(g.files.len(), ["نسخة واحدة", "نسختان", "نسخ", "نسخة"], ["copy", "copies"]),
+                    size_ar(g.size),
+                    size_ar(g.wasted())
+                )
+                .into(),
                 keep: false,
             });
             let keep = self.dup_keep.get(&i).copied().unwrap_or(0);
@@ -593,22 +679,26 @@ impl Cleaner {
 
     pub fn tool_cards(&self) -> Vec<CategoryItem> {
         let junk = if self.sizes.is_empty() {
-            "ملفات مؤقتة وذاكرات تخزين".to_string()
+            l!("ملفات مؤقتة وذاكرات تخزين", "Temporary files and caches").to_string()
         } else {
-            format!("يمكن تحرير {}", size_ar(self.selected_bytes()))
+            lf!("يمكن تحرير {}", "You can free up {}", size_ar(self.selected_bytes()))
         };
         let disk = self
             .drives
             .iter()
             .find(|d| d.letter == self.drive)
-            .map(|d| format!("{} فارغة على {}", size_ar(d.free), ltr(&d.letter)))
-            .unwrap_or_else(|| "ما يشغل مساحة أقراصك".into());
+            .map(|d| lf!("{} فارغة على {}", "{} free on {}", size_ar(d.free), ltr(&d.letter)))
+            .unwrap_or_else(|| l!("ما يشغل مساحة أقراصك", "What takes up space on your drives").into());
         let dups = match &self.dups {
-            Some(g) if !g.is_empty() => format!("يمكن توفير {}", size_ar(self.extra_bytes())),
-            Some(_) => "لا توجد ملفات مكررة".into(),
-            None => "نسخ مكررة في مجلداتك".into(),
+            Some(g) if !g.is_empty() => lf!("يمكن توفير {}", "You can save {}", size_ar(self.extra_bytes())),
+            Some(_) => l!("لا توجد ملفات مكررة", "No duplicate files").into(),
+            None => l!("نسخ مكررة في مجلداتك", "Duplicate copies in your folders").into(),
         };
-        [("cleaner", "التنظيف", "\u{E74D}", junk), ("disk", "مساحة القرص", "\u{EDA2}", disk), ("duplicates", "الملفات المكررة", "\u{E8C8}", dups)]
+        [
+            ("cleaner", l!("التنظيف", "Cleanup"), "\u{E74D}", junk),
+            ("disk", l!("مساحة القرص", "Disk space"), "\u{EDA2}", disk),
+            ("duplicates", l!("الملفات المكررة", "Duplicate files"), "\u{E8C8}", dups),
+        ]
             .into_iter()
             .map(|(id, label, icon, status)| CategoryItem {
                 id: id.into(),

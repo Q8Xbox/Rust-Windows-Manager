@@ -3,10 +3,11 @@
 
 use crate::junk::{CleanReport, Junk, JunkSize, StoreReport};
 use crate::reg::{RegData, RegTarget};
+use crate::repair::{Repair, RepairOutcome, RestorePoint};
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use std::io::{self, Read, Write};
 
-pub const PROTOCOL_VERSION: u32 = 5;
+pub const PROTOCOL_VERSION: u32 = 6;
 /// Frames larger than this are rejected (a registry write is a few hundred bytes).
 pub const MAX_FRAME: u32 = 1 << 20;
 
@@ -30,6 +31,12 @@ pub enum Request {
     /// administrator can write. The helper checks the signed manifest, the version and the file
     /// itself again; the path is only read from, never written to.
     InstallUpdate { manifest: String, signature: String, file: String },
+    /// Run one repair that needs administrator rights. The helper answers with zero or more
+    /// `Progress` frames, then `Repaired`. Fixed commands: nothing in the request reaches the
+    /// command line.
+    Repair { repair: Repair },
+    /// Ask System Restore for a restore point with this description (at most 64 characters).
+    RestorePoint { description: String },
     Bye,
 }
 
@@ -44,6 +51,10 @@ pub enum Response {
     /// `None` for an open network.
     Secret { value: Option<String> },
     Updated { version: String },
+    /// A long repair is this far along (0–100). More frames follow.
+    Progress { percent: u8 },
+    Repaired { outcome: RepairOutcome },
+    RestorePoint { result: RestorePoint },
     Denied { reason: String },
     Failed { message: String },
 }

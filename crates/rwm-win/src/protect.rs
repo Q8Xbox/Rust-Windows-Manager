@@ -106,12 +106,12 @@ pub fn notify_policy_change() {
     }
 }
 
-/// A stop message in Arabic reading order (right to left).
+/// A stop message (right to left when the text is Arabic).
 pub fn stop_message(title: &str, text: &str) {
-    use windows::Win32::UI::WindowsAndMessaging::{MB_ICONSTOP, MB_OK, MB_RIGHT, MB_RTLREADING, MB_SETFOREGROUND, MessageBoxW};
+    use windows::Win32::UI::WindowsAndMessaging::{MB_ICONSTOP, MB_OK, MB_SETFOREGROUND, MessageBoxW};
     let (t, m): (Vec<u16>, Vec<u16>) = (title.encode_utf16().chain(Some(0)).collect(), text.encode_utf16().chain(Some(0)).collect());
     unsafe {
-        MessageBoxW(None, PCWSTR(m.as_ptr()), PCWSTR(t.as_ptr()), MB_OK | MB_ICONSTOP | MB_RTLREADING | MB_RIGHT | MB_SETFOREGROUND);
+        MessageBoxW(None, PCWSTR(m.as_ptr()), PCWSTR(t.as_ptr()), MB_OK | MB_ICONSTOP | crate::install::reading_order(text) | MB_SETFOREGROUND);
     }
 }
 

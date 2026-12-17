@@ -14,6 +14,8 @@ pub const SIGNER: &[u8] = include_bytes!("../assets/rwm-codesign.cer");
 pub const CURRENT: &str = env!("CARGO_PKG_VERSION");
 /// Who makes the program, shown on the About page and in the exe's details.
 pub const DEVELOPER: &str = "فهد سعد الظفيري";
+/// The developer's name in Latin letters, for the English interface.
+pub const DEVELOPER_EN: &str = "Fahad Saad Aldhafeeri";
 pub const INSTAGRAM: &str = "fahadsaldaferi";
 pub const INSTAGRAM_URL: &str = "https://www.instagram.com/fahadsaldaferi/";
 
@@ -282,21 +284,25 @@ impl Updates {
     /// Title and detail of the update card.
     pub fn texts(&self) -> (String, String) {
         let last = if self.settings.last_check > 0 {
-            format!("آخر تحقق: {}.", crate::ui::ago_ar(self.settings.last_check))
+            lf!("آخر تحقق: {}.", "Last checked: {}.", crate::ui::ago_ar(self.settings.last_check))
         } else {
-            "لم يتحقق البرنامج من التحديثات بعد.".into()
+            l!("لم يتحقق البرنامج من التحديثات بعد.", "The app hasn't checked for updates yet.").into()
         };
         match &self.phase {
-            Phase::Idle => ("تحقق من وجود إصدار أحدث".into(), last),
-            Phase::Checking => ("جارٍ التحقق من وجود إصدار أحدث…".into(), "يسأل apps.fsworx.com عن آخر إصدار.".into()),
-            Phase::Current => ("لديك أحدث إصدار".into(), last),
+            Phase::Idle => (l!("تحقق من وجود إصدار أحدث", "Check for a newer version").into(), last),
+            Phase::Checking => (
+                l!("جارٍ التحقق من وجود إصدار أحدث…", "Checking for a newer version…").into(),
+                l!("يسأل apps.fsworx.com عن آخر إصدار.", "Asking apps.fsworx.com for the latest version.").into(),
+            ),
+            Phase::Current => (l!("لديك أحدث إصدار", "You have the latest version").into(), last),
             Phase::Available => {
                 let m = self.offer.as_ref().map(|o| &o.manifest);
                 (
-                    format!("الإصدار {} متاح", self.version()),
+                    lf!("الإصدار {} متاح", "Version {} is available", self.version()),
                     match m {
-                        Some(m) => format!(
+                        Some(m) => lf!(
                             "صدر في {}، وحجمه {}. توقيعه سليم، ويُتحقق من الملف نفسه قبل أن يحلّ محل هذه النسخة.",
+                            "Released on {}, size {}. Its signature is valid, and the file itself is checked before it replaces this copy.",
                             crate::ui::ltr(&m.date),
                             crate::manage::size_ar(m.file.size)
                         ),
@@ -305,15 +311,26 @@ impl Updates {
                 )
             }
             Phase::Downloading(done, total) => (
-                format!("جارٍ تنزيل الإصدار {}", self.version()),
-                format!("{} من {}", crate::manage::size_ar(*done), crate::manage::size_ar(*total)),
+                lf!("جارٍ تنزيل الإصدار {}", "Downloading version {}", self.version()),
+                lf!("{} من {}", "{} of {}", crate::manage::size_ar(*done), crate::manage::size_ar(*total)),
             ),
-            Phase::Installing => (format!("جارٍ تثبيت الإصدار {}…", self.version()), "قد يطلب Windows إذن المسؤول إن كان البرنامج في مجلد محمي.".into()),
+            Phase::Installing => (
+                lf!("جارٍ تثبيت الإصدار {}…", "Installing version {}…", self.version()),
+                l!(
+                    "قد يطلب Windows إذن المسؤول إن كان البرنامج في مجلد محمي.",
+                    "Windows may ask for administrator permission if the app is in a protected folder."
+                )
+                .into(),
+            ),
             Phase::Installed => (
-                format!("ثُبّت الإصدار {}", self.version()),
-                "أعد تشغيل البرنامج ليعمل الإصدار الجديد. النسخة السابقة تُحذف تلقائيًا بعد ذلك.".into(),
+                lf!("ثُبّت الإصدار {}", "Version {} is installed", self.version()),
+                l!(
+                    "أعد تشغيل البرنامج ليعمل الإصدار الجديد. النسخة السابقة تُحذف تلقائيًا بعد ذلك.",
+                    "Restart the app to use the new version. The previous copy is deleted automatically after that."
+                )
+                .into(),
             ),
-            Phase::Failed(e) => ("تعذّر التحديث".into(), error_ar(e)),
+            Phase::Failed(e) => (l!("تعذّر التحديث", "Couldn't update the app").into(), error_ar(e)),
         }
     }
 
@@ -323,7 +340,7 @@ impl Updates {
         if self.banner_hidden || self.settings.skipped == o.manifest.version || !matches!(self.phase, Phase::Available) {
             return Default::default();
         }
-        (format!("الإصدار {} من البرنامج متاح", self.version()), o.manifest.notes.first().cloned().unwrap_or_default())
+        (lf!("الإصدار {} من البرنامج متاح", "Version {} of the app is available", self.version()), o.manifest.notes_in(crate::lang::en()).first().cloned().unwrap_or_default())
     }
 }
 
@@ -339,6 +356,11 @@ pub fn sample_offer() -> Offer {
             "فحص أسرع لمساحة القرص على الأقراص الكبيرة.".into(),
             "إصلاح ترتيب العمليات حسب استهلاك المعالج.".into(),
         ],
+        notes_en: vec![
+            "English interface, with a button to switch language.".into(),
+            "Faster disk space scans on large drives.".into(),
+            "Fixed sorting processes by processor use.".into(),
+        ],
         file: feed::ReleaseFile { name: "rwm-0.7.0.exe".into(), size: 14_500_000, sha256: "0".repeat(64) },
     };
     Offer { manifest, raw: String::new(), signature: String::new() }
@@ -347,17 +369,29 @@ pub fn sample_offer() -> Offer {
 /// Plain words for what went wrong; nothing was installed in any of these cases.
 pub fn error_ar(e: &str) -> String {
     if e.contains("cannot reach") || e.contains("no answer") || e.contains("download stopped") || e.contains("cut short") {
-        "تعذّر الوصول إلى apps.fsworx.com. تحقق من اتصالك بالإنترنت، ثم حاول مرة أخرى.".into()
+        l!(
+            "تعذّر الوصول إلى apps.fsworx.com. تحقق من اتصالك بالإنترنت، ثم حاول مرة أخرى.",
+            "Couldn't reach apps.fsworx.com. Check your internet connection, then try again."
+        )
+        .into()
     } else if e.contains("answered 404") {
-        "لا يوجد إصدار منشور على موقع التحديثات بعد.".into()
+        l!("لا يوجد إصدار منشور على موقع التحديثات بعد.", "No version has been published on the update site yet.").into()
     } else if e.contains("not signed") || e.contains("does not match") || e.contains("wrong size") || e.contains("malformed") || e.contains("larger than expected") {
-        "رُفض التحديث لأن توقيعه أو محتواه لا يطابق ما نشره البرنامج. لم يُثبَّت شيء، وهذه النسخة كما هي.".into()
+        l!(
+            "رُفض التحديث لأن توقيعه أو محتواه لا يطابق ما نشره البرنامج. لم يُثبَّت شيء، وهذه النسخة كما هي.",
+            "The update was rejected because its signature or content doesn't match the published release. Nothing was installed, and this copy is unchanged."
+        )
+        .into()
     } else if e.contains("cancelled") {
-        "أوقفتَ التنزيل. لم يتغيّر شيء.".into()
-    } else if e.contains("تم رفض إذن المسؤول") {
-        "رُفض إذن المسؤول، فلم يُثبَّت التحديث. البرنامج في مجلد لا يكتب فيه إلا المسؤول.".into()
+        l!("أوقفتَ التنزيل. لم يتغيّر شيء.", "You stopped the download. Nothing changed.").into()
+    } else if e.contains("تم رفض إذن المسؤول") || e.contains("Administrator permission was refused") {
+        l!(
+            "رُفض إذن المسؤول، فلم يُثبَّت التحديث. البرنامج في مجلد لا يكتب فيه إلا المسؤول.",
+            "Administrator permission was refused, so the update wasn't installed. The app is in a folder only an administrator can write to."
+        )
+        .into()
     } else {
-        format!("لم يُثبَّت شيء. التفاصيل: {}", crate::ui::ltr(e))
+        lf!("لم يُثبَّت شيء. التفاصيل: {}", "Nothing was installed. Details: {}", crate::ui::ltr(e))
     }
 }
 

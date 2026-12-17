@@ -126,11 +126,17 @@ pub fn image_path(pid: u32) -> Option<PathBuf> {
     }
 }
 
-/// A Yes/No question in a right-to-left message box. "No" is the default button.
+/// Right-to-left reading order for a message box whose text is Arabic; none for English.
+pub fn reading_order(text: &str) -> windows::Win32::UI::WindowsAndMessaging::MESSAGEBOX_STYLE {
+    use windows::Win32::UI::WindowsAndMessaging::{MB_RIGHT, MB_RTLREADING, MESSAGEBOX_STYLE};
+    if text.chars().any(|c| ('\u{0600}'..='\u{06FF}').contains(&c)) { MB_RTLREADING | MB_RIGHT } else { MESSAGEBOX_STYLE(0) }
+}
+
+/// A Yes/No question in a message box (right to left for Arabic). "No" is the default button.
 pub fn ask(title: &str, text: &str) -> bool {
     use windows::Win32::UI::WindowsAndMessaging::*;
     let (t, m) = (HSTRING::from(title), HSTRING::from(text));
-    let r = unsafe { MessageBoxW(None, PCWSTR(m.as_ptr()), PCWSTR(t.as_ptr()), MB_YESNO | MB_ICONQUESTION | MB_DEFBUTTON2 | MB_RTLREADING | MB_RIGHT | MB_SETFOREGROUND) };
+    let r = unsafe { MessageBoxW(None, PCWSTR(m.as_ptr()), PCWSTR(t.as_ptr()), MB_YESNO | MB_ICONQUESTION | MB_DEFBUTTON2 | reading_order(text) | MB_SETFOREGROUND) };
     r == IDYES
 }
 
@@ -140,7 +146,7 @@ pub fn tell(title: &str, text: &str, warn: bool) {
     let (t, m) = (HSTRING::from(title), HSTRING::from(text));
     let icon = if warn { MB_ICONWARNING } else { MB_ICONINFORMATION };
     unsafe {
-        MessageBoxW(None, PCWSTR(m.as_ptr()), PCWSTR(t.as_ptr()), MB_OK | icon | MB_RTLREADING | MB_RIGHT | MB_SETFOREGROUND);
+        MessageBoxW(None, PCWSTR(m.as_ptr()), PCWSTR(t.as_ptr()), MB_OK | icon | reading_order(text) | MB_SETFOREGROUND);
     }
 }
 

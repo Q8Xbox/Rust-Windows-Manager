@@ -199,7 +199,7 @@ fn profile(args: &[String]) -> Result<(), String> {
                 println!("dry run: {} change(s), nothing written", changes.len());
                 return Ok(());
             }
-            let label = format!("ملف التعريف «{}»", if file.title.is_empty() { which.as_str() } else { file.title.as_str() });
+            let label = lf!("ملف التعريف «{}»", "Profile “{}”", if file.title.is_empty() { which.as_str() } else { file.title.as_str() });
             let s = e.apply(&mut r, &label, changes).map_err(|e| e.to_string())?;
             println!("done: {} change(s), session {}", s.changes.len(), s.id);
             Ok(())

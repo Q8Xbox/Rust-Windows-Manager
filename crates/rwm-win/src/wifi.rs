@@ -34,10 +34,15 @@ impl Profile {
         target(&self.interface, &self.name)
     }
 
-    /// A readable name for the security type.
+    /// No password: the app words this itself, in the interface language.
+    pub fn is_open(&self) -> bool {
+        self.auth.eq_ignore_ascii_case("open")
+    }
+
+    /// A readable name for the security type; empty for an open network (see `is_open`) or an
+    /// unknown type.
     pub fn security(&self) -> &'static str {
         match self.auth.to_ascii_lowercase().as_str() {
-            "open" => "مفتوحة دون كلمة مرور",
             "wpa3sae" | "wpa3" => "WPA3",
             "wpa2psk" | "wpa2" => "WPA2",
             "wpapsk" | "wpa" => "WPA",
@@ -242,6 +247,7 @@ mod tests {
         assert_eq!(p.ssid, "Home-5G");
         assert_eq!(p.auth, "WPA2PSK");
         assert_eq!(p.security(), "WPA2");
+        assert!(!p.is_open());
         assert!(!p.auto && p.connected);
         assert_eq!(tag(XML, "protected", None).as_deref(), Some("true"));
     }

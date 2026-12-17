@@ -30,7 +30,18 @@ pub struct Manifest {
     /// One line per note, shown as written (Arabic).
     #[serde(default)]
     pub notes: Vec<String>,
+    /// The same notes in English, for the English interface. Optional: older releases have none,
+    /// and older copies of the program ignore the field.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub notes_en: Vec<String>,
     pub file: ReleaseFile,
+}
+
+impl Manifest {
+    /// The notes in the interface language, falling back to the Arabic ones.
+    pub fn notes_in(&self, english: bool) -> &[String] {
+        if english && !self.notes_en.is_empty() { &self.notes_en } else { &self.notes }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -86,7 +97,8 @@ pub fn parse(bytes: &[u8]) -> Result<Manifest, String> {
     if m.file.sha256.len() != 64 || !m.file.sha256.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f')) {
         return Err("the release file hash is malformed".into());
     }
-    if m.notes.len() > 100 || m.notes.iter().any(|n| n.chars().count() > 500) || m.date.chars().count() > 20 {
+    let too_long = |v: &[String]| v.len() > 100 || v.iter().any(|n| n.chars().count() > 500);
+    if too_long(&m.notes) || too_long(&m.notes_en) || m.date.chars().count() > 20 {
         return Err("the release notes are too long".into());
     }
     Ok(m)
@@ -177,6 +189,8 @@ mod tests {
     fn manifests_are_checked() {
         let ok = parse(manifest("0.7.0", "rwm-0.7.0.exe").as_bytes()).unwrap();
         assert_eq!(ok.notes, vec!["سطر".to_string()]);
+        assert!(ok.notes_en.is_empty());
+        assert_eq!(ok.notes_in(true), ok.notes.as_slice());
         assert_eq!(file_url(FEED_URL, &ok), "https://apps.fsworx.com/rwm/rwm-0.7.0.exe");
         // The file must be named after the version, and stay beside the manifest.
         assert!(parse(manifest("0.7.0", "rwm-0.6.0.exe").as_bytes()).is_err());
