@@ -1470,6 +1470,57 @@ fn prot_lockers_check() -> Outcome {
     outcome(id, false, vec![format!("{} file checked", u.files)], f)
 }
 
+/// Install for this user, then the quiet uninstall Settings > Apps can run: the program, its
+/// shortcuts and its entry go; the history stays.
+fn install_check() -> Outcome {
+    use rwm_win::install as os;
+    let id = "install";
+    let mut f = Vec::new();
+    let exe = match crate::install::install(true) {
+        Ok(e) => e,
+        Err(e) => return outcome(id, false, Vec::new(), vec![format!("install: {e}")]),
+    };
+    let key = crate::install::KEY;
+    if os::uninstall_value(key, "DisplayVersion").as_deref() != Some(crate::update::CURRENT) {
+        f.push("no DisplayVersion in the Apps entry".into());
+    }
+    if !os::uninstall_value(key, "UninstallString").is_some_and(|u| u.contains("--uninstall") && u.contains("rwm.exe")) {
+        f.push("no UninstallString".into());
+    }
+    let links: Vec<_> = [os::start_menu_programs(), os::desktop()].into_iter().flatten().map(|d| d.join("Rust Windows Manager.lnk")).collect();
+    for l in &links {
+        let ok = std::fs::read(l).ok().and_then(|b| rwm_win::shortcuts::link(l, &b)).is_some_and(|k| os::same_path(std::path::Path::new(&k.target), &exe));
+        if !ok {
+            f.push(format!("shortcut missing or wrong: {}", l.display()));
+        }
+    }
+    // The history to keep: verify itself writes to a scratch journal, so put a marker there.
+    let marker = crate::journal_dir().join("verify-install-marker");
+    let _ = std::fs::create_dir_all(crate::journal_dir());
+    let _ = std::fs::write(&marker, b"keep");
+    let status = std::process::Command::new(&exe).args(["--uninstall", "--quiet"]).status();
+    if !status.as_ref().is_ok_and(|s| s.success()) {
+        f.push(format!("uninstall: {status:?}"));
+    }
+    std::thread::sleep(std::time::Duration::from_secs(8));
+    if exe.parent().is_some_and(|d| d.exists()) {
+        f.push("the program folder is still there".into());
+    }
+    if os::uninstall_value(key, "DisplayName").is_some() {
+        f.push("the Apps entry is still there".into());
+    }
+    for l in &links {
+        if l.exists() {
+            f.push(format!("shortcut still there: {}", l.display()));
+        }
+    }
+    if !marker.exists() {
+        f.push("a quiet uninstall removed the history".into());
+    }
+    let _ = std::fs::remove_file(&marker);
+    outcome(id, false, vec![format!("{} installed and removed", exe.display())], f)
+}
+
 /// Self-update through the elevated helper, with a signed test release the sandbox script puts
 /// in C:\rwm\update-test: a file that does not match the signed manifest is refused and leaves
 /// the exe alone; the real one replaces the exe and keeps the old copy aside.
@@ -1616,6 +1667,7 @@ fn tool_checks(e: &Engine, ex: &mut Router, elevated: bool) -> Vec<Outcome> {
     out.push(prot_drives_check(e, ex));
     out.push(prot_traces_check());
     out.push(prot_lockers_check());
+    out.push(install_check());
     if elevated {
         // Last: it replaces this very exe.
         out.push(update_check(ex));

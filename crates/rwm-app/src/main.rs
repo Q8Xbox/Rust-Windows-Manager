@@ -5,11 +5,13 @@
 //!   rwm.exe <command> …         command line (list, apply, revert, undo, history, selftest)
 //!   rwm.exe --broker …          elevated helper, started by the app through UAC
 //!   rwm.exe --blocked <program> started by Windows instead of a program blocked on the Protection page
+//!   rwm.exe --uninstall         what Settings > Apps runs to remove the installed copy
 
 mod broker;
 mod cleaner;
 mod cli;
 mod custom;
+mod install;
 mod manage;
 mod menus;
 mod network;
@@ -28,6 +30,7 @@ fn main() -> ExitCode {
     match args.first().map(String::as_str) {
         Some("--broker") => broker::run(&args[1..]),
         Some(rwm_core::policy::BLOCKED_ARG) => protect::blocked_start(&args[1..]),
+        Some("--uninstall") => install::uninstall(&args[1..]),
         #[cfg(feature = "shots")]
         Some("--shots") => ui::shots(std::path::Path::new(args.get(1).map(String::as_str).unwrap_or("shots"))),
         Some(_) => cli::run(&args),

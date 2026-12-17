@@ -51,6 +51,8 @@ usage: rwm <command>
   profile export <file>    save every tweak that is on now as a profile file
   changed                  tweaks you turned on that something has changed back
   version                  this copy's version
+  install [--no-desktop]   install for this user: Start menu, desktop and Settings > Apps
+  uninstall                remove the installed copy (asks first; changes to Windows stay)
   update [check]           look for a newer signed release on apps.fsworx.com
   update install [--from <folder>]   download (or take from a folder), verify and install it
   update verify <folder>   check a release folder (latest.json, .sig and exe) before publishing
@@ -92,6 +94,8 @@ pub fn run(args: &[String]) -> ExitCode {
             Ok(())
         }
         "update" => update(&args[1..]),
+        "install" => crate::install::install(!args.iter().any(|a| a == "--no-desktop")).map(|exe| println!("installed: {}", exe.display())),
+        "uninstall" => return crate::install::uninstall(&args[1..]),
         "protect" => protect(args.get(1).map(String::as_str).unwrap_or(""), args.get(2).map(String::as_str)),
         "winsxs" => winsxs(args.get(1).is_some_and(|a| a == "cleanup")),
         "selftest" => selftest(),

@@ -1402,7 +1402,16 @@ fn render_updates(ui: &AppWindow, m: &Model) {
         let data = crate::journal_dir().parent().map(|p| p.to_path_buf()).unwrap_or_default();
         let exe = std::env::current_exe().unwrap_or_default();
         let lines = [
-            ("هذه النسخة", if crate::portable_dir().is_some() { "محمولة: بياناتها في مجلد بجانب البرنامج".to_string() } else { "عادية: بياناتها في مجلد حسابك".to_string() }),
+            (
+                "هذه النسخة",
+                if crate::portable_dir().is_some() {
+                    "محمولة: بياناتها في مجلد بجانب البرنامج".to_string()
+                } else if crate::install::is_installed_copy() {
+                    "مثبّتة لحسابك. تُزال من الإعدادات، ثم «التطبيقات المثبّتة»".to_string()
+                } else {
+                    "غير مثبّتة: تعمل من مكانها، وبياناتها في مجلد حسابك".to_string()
+                },
+            ),
             ("مكان البرنامج", format!("\u{2068}{}\u{2069}", exe.display())),
             ("مكان البيانات", format!("\u{2068}{}\u{2069}", data.display())),
             ("التوقيع", format!("شهادة Rust Windows Manager، بصمتها {}", ltr("E64D1D20 … 7E42EB4F"))),
@@ -2676,6 +2685,7 @@ fn build() -> Option<AppWindow> {
 
 pub fn run() -> ExitCode {
     crate::update::tidy();
+    crate::install::refresh();
     let Some(ui) = build() else { return ExitCode::FAILURE };
     if ui.show().is_err() {
         return ExitCode::FAILURE;

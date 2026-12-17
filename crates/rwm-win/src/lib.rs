@@ -9,6 +9,7 @@ pub mod events;
 pub mod files;
 pub mod hardware;
 pub mod hosts;
+pub mod install;
 pub mod locks;
 pub mod net;
 pub mod pipe;
