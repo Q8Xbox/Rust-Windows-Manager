@@ -394,6 +394,8 @@ struct Model {
     reverted: Vec<rwm_tweaks::engine::Chosen>,
     /// "tweak@session" pairs the user chose to leave as they are.
     ignored: std::collections::BTreeSet<String>,
+    /// A crash report saved since Home last showed one.
+    crash: Option<crate::crash::Unseen>,
     updates: crate::update::Updates,
     repairs: crate::repair::Repairs,
     checkup: crate::checkup::Checkup,
@@ -1229,6 +1231,24 @@ fn render(ui: &AppWindow) {
                     }
                 )
                 .into(),
+            );
+            ui.set_crash_title(match m.crash.as_ref().map(|c| c.count) {
+                None => SharedString::new(),
+                Some(1) => l!("توقّف البرنامج على نحو غير متوقّع", "The app stopped unexpectedly").into(),
+                Some(n) => lf!("توقّف البرنامج على نحو غير متوقّع {}", "The app stopped unexpectedly {}", crate::lang::count(n, ["مرة", "مرتين", "مرات", "مرة"], ["time", "times"])).into(),
+            });
+            ui.set_crash_detail(
+                m.crash
+                    .as_ref()
+                    .map(|c| {
+                        lf!(
+                            "الأخير {}. حُفظ تقرير على هذا الجهاز ولم يُرسل شيء. يمكنك نسخه ومشاركته مع المطوّر إن أردت.",
+                            "Last one: {}. A report was saved on this PC and nothing was sent. You can copy it to share with the developer.",
+                            ago_ar(c.at)
+                        )
+                    })
+                    .unwrap_or_default()
+                    .into(),
             );
             let tools: Vec<CategoryRow> = m
                 .tools
@@ -3911,6 +3931,7 @@ fn build() -> Option<AppWindow> {
         profiles: rwm_tweaks::profile::builtin(),
         reverted: Vec::new(),
         ignored: load_ignored(),
+        crash: crate::crash::unseen(),
         updates: crate::update::Updates::new(),
         repairs: crate::repair::Repairs::load(rwm_win::process::is_elevated()),
         checkup: crate::checkup::Checkup::default(),
@@ -4551,6 +4572,33 @@ fn build() -> Option<AppWindow> {
                 .map(|c| (c.tweak.clone(), true))
                 .collect();
             m.stage_wanted(&wanted);
+        })
+    });
+    let w = ui.as_weak();
+    ui.on_crash_copy(move || {
+        edit(&w, |m| {
+            let Some(c) = m.crash.take() else { return };
+            let _ = crate::crash::mark_seen(&c.name);
+            m.tray = match rwm_win::files::copy_text(&c.text) {
+                Ok(()) => (
+                    TRAY_INFO,
+                    l!("نُسخ التقرير", "Report copied").into(),
+                    l!(
+                        "الصقه في بلاغ جديد على GitHub، أو أينما تريد. راجعه قبل مشاركته، فقد يذكر اسم ملف.",
+                        "Paste it into a new issue on GitHub, or wherever you like. Read it before you share it: it can name a file."
+                    )
+                    .into(),
+                ),
+                Err(e) => (TRAY_ERROR, l!("تعذّر نسخ التقرير.", "Couldn't copy the report.").into(), e.to_string()),
+            };
+        })
+    });
+    let w = ui.as_weak();
+    ui.on_crash_dismiss(move || {
+        edit(&w, |m| {
+            if let Some(c) = m.crash.take() {
+                let _ = crate::crash::mark_seen(&c.name);
+            }
         })
     });
     let w = ui.as_weak();
@@ -5767,6 +5815,8 @@ pub fn shots(dir: &std::path::Path, english: bool) -> ExitCode {
     // the language switch sits in the rail header.
     // The off-screen platform has no event loop for the background loaders, so read those lists now.
     with(|m| {
+        // a crash report of this PC stays out of the pictures; a sample shows on Home below
+        m.crash = None;
         m.tools.services = Tools::load_services(&mut Reader).ok();
         m.tools.tasks = rwm_win::tasks::list().ok();
         m.tools.events = rwm_win::events::problems("System", crate::tools::EVENT_DAYS, 20_000).ok();
@@ -6136,9 +6186,12 @@ pub fn shots(dir: &std::path::Path, english: bool) -> ExitCode {
             when: 0,
         })
         .collect();
+        m.crash = Some(crate::crash::sample());
     });
     render(&ui);
     shot("52-home-changed-dark");
+    with(|m| m.crash = None);
+    render(&ui);
     ui.invoke_profile_action("quiet".into());
     window.dispatch_event(WindowEvent::PointerScrolled {
         position: LogicalPosition::new(500.0, 500.0),

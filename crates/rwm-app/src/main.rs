@@ -16,6 +16,7 @@ mod broker;
 mod checkup;
 mod cleaner;
 mod cli;
+mod crash;
 mod custom;
 mod health;
 mod install;
@@ -41,6 +42,14 @@ use std::process::ExitCode;
 
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
+    crash::install(match args.first().map(String::as_str) {
+        None => "app window",
+        Some("--broker") => "helper (administrator)",
+        Some("pin-lock") => "PIN lock window",
+        Some("--uninstall") => "uninstall",
+        Some(a) if a == rwm_core::policy::BLOCKED_ARG => "blocked app notice",
+        Some(_) => "command line",
+    });
     lang::load();
     match args.first().map(String::as_str) {
         Some("--broker") => broker::run(&args[1..]),
@@ -53,6 +62,15 @@ fn main() -> ExitCode {
             std::path::Path::new(args.get(1).map(String::as_str).unwrap_or("shots")),
             args.get(2).map(String::as_str) == Some("en"),
         ),
+        // debug builds only: stop on purpose, to check the crash reports
+        #[cfg(debug_assertions)]
+        Some("--crash-test") => {
+            if args.get(1).map(String::as_str) == Some("native") {
+                // an access violation, which no Rust code handles
+                unsafe { std::ptr::without_provenance_mut::<u8>(8).write_volatile(1) };
+            }
+            panic!("crash test")
+        }
         Some(_) => cli::run(&args),
         None => ui::run(),
     }

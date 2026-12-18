@@ -51,6 +51,14 @@ body:
     validations:
       required: true
   - type: textarea
+    id: crash
+    attributes:
+      label: Crash report / تقرير التوقّف
+      description: |
+        If the app stopped unexpectedly, Home offers "Copy report" the next time it opens. Paste it here. Reports are also kept in %LOCALAPPDATA%\RustWindowsManager\crashes.
+        إن توقّف البرنامج على نحو غير متوقّع، تعرض الرئيسية زر «انسخ التقرير» عند فتحه التالي. الصقه هنا. وتُحفظ التقارير أيضًا في %LOCALAPPDATA%\RustWindowsManager\crashes.
+      render: text
+  - type: textarea
     id: extra
     attributes:
       label: Screenshots or History / صور الشاشة أو السجل

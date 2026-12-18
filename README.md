@@ -36,7 +36,7 @@
 - **No surprises.** Switches don't change anything right away. Changes collect in a floating tray, where you can review each value before and after, then apply them all at once.
 - **Everything can be undone.** Each apply is saved in History, and Undo puts the previous values back exactly as they were.
 - **Light.** One 16 MB file that opens in under a tenth of a second and uses about 19 MB of its own memory. No background services, no .NET, no installer required. See [Size and speed](#size-and-speed).
-- **Doesn't send your data.** No usage tracking and no ads. The only connection is the check for a newer version, and you can turn it off.
+- **Doesn't send your data.** No usage tracking and no ads. The only connection is the check for a newer version, and you can turn it off. If the app ever stops on an error, it keeps a short report on your PC, and Home offers to copy it for you to share if you choose.
 - **English and Arabic.** The interface starts in English. The button at the top of the sidebar switches the whole app to Arabic, laid out right to left and written for Arabic readers rather than machine-translated. The app remembers your choice.
 - **Plain language.** Every tweak says what it does and what it affects.
 
@@ -163,7 +163,7 @@ Memory stays the same after 20 seconds. Most of the file is the Slint interface 
 1. Download [`RustWindowsManager.exe`](https://github.com/Q8Xbox/Rust-Windows-Manager/releases/latest/download/RustWindowsManager.exe) from the [latest release](https://github.com/Q8Xbox/Rust-Windows-Manager/releases/latest) and run it. No installation is needed. The release lists its SHA-256 in `SHA256SUMS.txt`.
 2. **To install:** run `rwm.exe install` once. The app copies itself to `%LOCALAPPDATA%\Programs\Rust Windows Manager`, adds Start menu and desktop shortcuts, and appears in Settings > Installed apps. No administrator rights are needed.
 3. **To uninstall:** use Installed apps in Settings. The app asks before removing itself. Changes you applied to Windows stay, and so does their History unless you choose to delete it.
-4. History is kept in `%LOCALAPPDATA%\RustWindowsManager`.
+4. History is kept in `%LOCALAPPDATA%\RustWindowsManager`, and crash reports in its `crashes` folder.
 5. **Portable copy:** put an empty file named `portable` next to `rwm.exe`. History is then kept in a folder beside it and travels with it on a USB drive.
 6. **Updates:** use "Update the app" on the About page, or let the app check once a day.
 

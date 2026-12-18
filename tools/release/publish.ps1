@@ -35,7 +35,13 @@ if (-not $cert -or -not $cert.HasPrivateKey) { throw "the signing certificate is
 $version = (Select-String -Path Cargo.toml -Pattern '^version = "(\d+\.\d+\.\d+)"').Matches[0].Groups[1].Value
 Write-Host "Rust Windows Manager $version"
 
-cargo build --release -p rwm-app
+# Panic messages name the source file they come from. Name dependency sources by their
+# registry ("crates.io\...") rather than by the folders of the PC that built the release.
+$cargoHome = if ($env:CARGO_HOME) { $env:CARGO_HOME } else { Join-Path $env:USERPROFILE ".cargo" }
+$remap = @(Get-ChildItem -Directory (Join-Path $cargoHome "registry\src") -ErrorAction SilentlyContinue |
+    ForEach-Object { "'--remap-path-prefix=$($_.FullName)=crates.io'" }) -join ","
+# these flags join the ones in .cargo\config.toml
+cargo build --release -p rwm-app --config "target.x86_64-pc-windows-msvc.rustflags=[$remap]"
 if ($LASTEXITCODE -ne 0) { throw "build failed" }
 
 $out = Join-Path $root "target\publish\$version"

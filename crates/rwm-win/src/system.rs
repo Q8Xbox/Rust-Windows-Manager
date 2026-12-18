@@ -69,6 +69,39 @@ pub fn local_hour() -> u32 {
     unsafe { GetLocalTime().wHour as u32 }
 }
 
+/// Local date and time, "2026-12-18 14:03:22".
+pub fn local_stamp() -> String {
+    let t = unsafe { GetLocalTime() };
+    format!("{:04}-{:02}-{:02} {:02}:{:02}:{:02}", t.wYear, t.wMonth, t.wDay, t.wHour, t.wMinute, t.wSecond)
+}
+
+/// What a crash that nothing handled is reported to: the exception code, where it happened and
+/// where this exe starts in memory.
+pub type CrashReport = fn(code: u32, address: usize, exe_base: usize);
+
+static ON_CRASH: std::sync::OnceLock<CrashReport> = std::sync::OnceLock::new();
+
+/// Calls `report` when the process is about to end on an exception that nothing handled (an
+/// access violation, say). Windows then carries on as it would have without it.
+pub fn on_native_crash(report: CrashReport) {
+    use windows::Win32::System::Diagnostics::Debug::{EXCEPTION_POINTERS, SetUnhandledExceptionFilter};
+    use windows::Win32::System::LibraryLoader::GetModuleHandleW;
+    unsafe extern "system" fn filter(info: *const EXCEPTION_POINTERS) -> i32 {
+        unsafe {
+            if let (Some(report), Some(record)) = (ON_CRASH.get(), info.as_ref().and_then(|i| i.ExceptionRecord.as_ref())) {
+                let base = GetModuleHandleW(None).map(|h| h.0 as usize).unwrap_or(0);
+                report(record.ExceptionCode.0 as u32, record.ExceptionAddress as usize, base);
+            }
+        }
+        0 // EXCEPTION_CONTINUE_SEARCH
+    }
+    if ON_CRASH.set(report).is_ok() {
+        unsafe {
+            SetUnhandledExceptionFilter(Some(filter));
+        }
+    }
+}
+
 /// Segoe Fluent Icons ships with Windows 11; Windows 10 has Segoe MDL2 Assets with the same code points.
 pub fn icon_font() -> &'static str {
     let windir = std::env::var_os("WINDIR").map(std::path::PathBuf::from).unwrap_or_else(|| r"C:\Windows".into());

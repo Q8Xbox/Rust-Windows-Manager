@@ -4,6 +4,9 @@ Every release of Rust Windows Manager. Downloads are on the [Releases](https://g
 
 ## Unreleased
 
+### Added
+- **Crash reports:** if the app stops on an error, it saves a short report on your PC. The next time it opens, Home tells you and offers "Copy report". Nothing is sent anywhere. The last 10 reports are kept in `%LOCALAPPDATA%\RustWindowsManager\crashes`.
+
 ### Changed
 - **Settings file:** exporting now also saves the services and startup apps you turned off, blocked apps, hidden drives and Settings pages, your DNS choice, the Game and Work modes and the weekly cleanup. Importing stages them on their pages so you can review them before applying. Older files still import.
 - Windows Wi-Fi and Security Center libraries load only when a page needs them.
@@ -11,6 +14,7 @@ Every release of Rust Windows Manager. Downloads are on the [Releases](https://g
 
 ### Fixed
 - The tests now pass on GitHub's Windows Server runners.
+- Release builds name dependency source files by crate instead of by the folders of the PC that built them.
 
 ## 0.7.3 (2026-12-18)
 

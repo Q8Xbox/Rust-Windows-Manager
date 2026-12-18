@@ -2618,6 +2618,8 @@ export component AppWindow inherits Window {
     in property <[ProfileItem]> profile-items;
     in property <string> reverted-title;    // empty: nothing changed back
     in property <string> reverted-detail;
+    in property <string> crash-title;       // empty: no new crash report
+    in property <string> crash-detail;
     in property <[MenuItem]> prot-list;     // the Protection page's list, by tab
     in property <bool> prot-loading;
     in property <bool> prot-scanning;
@@ -2767,6 +2769,8 @@ export component AppWindow inherits Window {
     callback export-profile();
     callback reapply-reverted();
     callback dismiss-reverted();
+    callback crash-copy();
+    callback crash-dismiss();
     callback pick-prot-tab(int);
     callback toggle-prot(string);
     callback prot-action(string);
@@ -3063,6 +3067,38 @@ export component AppWindow inherits Window {
                                     VerticalLayout { layout-order: L.en ? -2 : 0;
                                         alignment: center;
                                         GlyphTile { glyph: "\u{E7FC}"; }
+                                    }
+                                }
+                            }
+
+                            // the app stopped on an error last time; the report stays on this PC
+                            if root.crash-title != "": Rectangle {
+                                border-radius: 8px;
+                                background: Theme.staged-wash;
+                                border-width: 1px;
+                                border-color: Theme.staged.with-alpha(0.6);
+                                HorizontalLayout { padding-right: L.en ? 18px : 16px;
+                                    padding: 16px;
+                                    padding-left: L.en ? 16px : 18px;
+                                    spacing: 14px;
+                                    VerticalLayout {
+                                        alignment: center;
+                                        HorizontalLayout {
+                                            spacing: 8px;
+                                            Btn { kind: 2; text: L.en ? "Dismiss" : "تجاهل"; clicked => { root.crash-dismiss(); } }
+                                            Btn { layout-order: L.en ? -1 : 0; kind: 0; text: L.en ? "Copy report" : "انسخ التقرير"; icon: "\u{E8C8}"; clicked => { root.crash-copy(); } }
+                                        }
+                                    }
+                                    VerticalLayout { layout-order: L.en ? -1 : 0;
+                                        horizontal-stretch: 1;
+                                        alignment: center;
+                                        spacing: 2px;
+                                        Text { wrap: word-wrap; text: root.crash-title; color: Theme.ink; font-weight: 600; horizontal-alignment: Theme.start; }
+                                        Text { text: root.crash-detail; color: Theme.muted; font-size: Theme.fs-caption; horizontal-alignment: Theme.start; wrap: word-wrap; }
+                                    }
+                                    VerticalLayout { layout-order: L.en ? -2 : 0;
+                                        alignment: center;
+                                        GlyphTile { glyph: "\u{E7BA}"; tone: Theme.staged; wash: Theme.staged-wash; }
                                     }
                                 }
                             }
