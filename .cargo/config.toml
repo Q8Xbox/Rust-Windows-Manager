@@ -1,4 +1,15 @@
 # One self-contained rwm.exe: link the C runtime statically, so it runs on a clean
 # Windows (and in Windows Sandbox) without the Visual C++ redistributable.
 [target.x86_64-pc-windows-msvc]
-rustflags = ["-C", "target-feature=+crt-static"]
+#
+# wlanapi.dll (Wi-Fi) and wscapi.dll (Security Center) load only when first used: Windows
+# Server and some trimmed editions lack them, and the app still starts there; the code
+# checks for each one before calling it (rwm_win::system_dll).
+rustflags = [
+    "-C", "target-feature=+crt-static",
+    "-C", "link-arg=/DELAYLOAD:wlanapi.dll",
+    "-C", "link-arg=/DELAYLOAD:wscapi.dll",
+    "-C", "link-arg=delayimp.lib",
+    # LNK4199: a build script or test that never calls them has nothing to delay
+    "-C", "link-arg=/IGNORE:4199",
+]

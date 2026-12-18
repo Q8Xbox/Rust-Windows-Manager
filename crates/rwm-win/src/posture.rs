@@ -113,6 +113,10 @@ pub fn provider_health(p: Provider) -> Option<Health> {
         Provider::AutoUpdate => WSC_SECURITY_PROVIDER_AUTOUPDATE_SETTINGS,
         Provider::UserAccountControl => WSC_SECURITY_PROVIDER_USER_ACCOUNT_CONTROL,
     };
+    // wscapi.dll loads on first use, and not every edition has it
+    if !crate::system_dll("wscapi.dll") {
+        return None;
+    }
     let mut health = WSC_SECURITY_PROVIDER_HEALTH::default();
     unsafe { WscGetSecurityProviderHealth(which.0 as u32, &mut health) }.ok()?;
     Some(match health {

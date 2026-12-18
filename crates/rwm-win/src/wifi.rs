@@ -60,6 +60,10 @@ struct Wlan(HANDLE);
 
 impl Wlan {
     fn open() -> io::Result<Self> {
+        // Windows without the wireless service (Server) has no wlanapi.dll, which loads on first use
+        if !crate::system_dll("wlanapi.dll") {
+            return Err(io::Error::new(io::ErrorKind::NotFound, "this Windows has no Wi-Fi support (wlanapi.dll)"));
+        }
         let (mut version, mut h) = (0u32, HANDLE::default());
         win(unsafe { WlanOpenHandle(2, None, &mut version, &mut h) })?;
         Ok(Self(h))
