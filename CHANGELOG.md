@@ -2,7 +2,7 @@
 
 Every release of Rust Windows Manager. Downloads are on the [Releases](https://github.com/Q8Xbox/Rust-Windows-Manager/releases) page.
 
-## Unreleased
+## 0.7.5 (2026-12-18)
 
 ### Added
 - **Turn on a device:** on the Devices page, a device turned off in Device Manager (code 22) has a "Turn on" button. It asks for administrator permission once, and the change is kept in History, where undoing it turns the device off again.

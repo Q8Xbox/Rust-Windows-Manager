@@ -1,5 +1,2 @@
-Devices and drivers: a new page shows devices that aren't working, what each error code means and what to try, and drivers more than 3 years old.
-A welcome screen on the first run suggests a restore point and a profile that suits your PC.
-Crash reports stay on your PC, with "Copy report" on Home.
-Accessibility: keyboard and Narrator for every control, contrast themes, and small screens.
-The settings file now also saves services, startup apps, blocked apps, DNS, modes and the weekly cleanup.
+Devices and drivers: a device turned off in Device Manager now has a "Turn on" button, and History can turn it off again.
+After an update, the old copy of the app is deleted the next time it opens.
