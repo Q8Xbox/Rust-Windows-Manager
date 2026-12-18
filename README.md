@@ -39,6 +39,7 @@
 - **Doesn't send your data.** No usage tracking and no ads. The only connection is the check for a newer version, and you can turn it off. If the app ever stops on an error, it keeps a short report on your PC, and Home offers to copy it for you to share if you choose.
 - **English and Arabic.** The interface starts in English. The button at the top of the sidebar switches the whole app to Arabic, laid out right to left and written for Arabic readers rather than machine-translated. The app remembers your choice.
 - **Plain language.** Every tweak says what it does and what it affects.
+- **For everyone.** Every control works with the keyboard and is read by Narrator. With a Windows contrast theme on, the app uses its colours. The window fits small screens at 125% and 150% scaling.
 
 ## Features
 

@@ -64,6 +64,69 @@ pub fn accent_palette() -> Option<[u32; 7]> {
     Some(out)
 }
 
+/// The colours of a Windows contrast theme, as 0xRRGGBB, while one is on.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct HighContrast {
+    pub window: u32,
+    pub text: u32,
+    /// disabled text
+    pub gray: u32,
+    /// selected background, and its text
+    pub highlight: u32,
+    pub highlight_text: u32,
+    /// links
+    pub hotlight: u32,
+    pub button: u32,
+    pub button_text: u32,
+}
+
+/// The contrast theme's colours (Settings > Accessibility > Contrast themes), or None when off.
+pub fn high_contrast() -> Option<HighContrast> {
+    use windows::Win32::Graphics::Gdi::{
+        COLOR_BTNFACE, COLOR_BTNTEXT, COLOR_GRAYTEXT, COLOR_HIGHLIGHT, COLOR_HIGHLIGHTTEXT, COLOR_HOTLIGHT, COLOR_WINDOW,
+        COLOR_WINDOWTEXT, GetSysColor, SYS_COLOR_INDEX,
+    };
+    use windows::Win32::UI::Accessibility::{HCF_HIGHCONTRASTON, HIGHCONTRASTW};
+    use windows::Win32::UI::WindowsAndMessaging::{SPI_GETHIGHCONTRAST, SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS, SystemParametersInfoW};
+    let mut hc = HIGHCONTRASTW { cbSize: size_of::<HIGHCONTRASTW>() as u32, ..Default::default() };
+    unsafe {
+        SystemParametersInfoW(SPI_GETHIGHCONTRAST, hc.cbSize, Some(&mut hc as *mut _ as *mut c_void), SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS(0)).ok()?;
+    }
+    if hc.dwFlags.0 & HCF_HIGHCONTRASTON.0 == 0 {
+        return None;
+    }
+    // COLORREF is 0x00BBGGRR
+    let get = |i: SYS_COLOR_INDEX| {
+        let c = unsafe { GetSysColor(i) };
+        (c & 0xff) << 16 | (c & 0xff00) | (c >> 16 & 0xff)
+    };
+    Some(HighContrast {
+        window: get(COLOR_WINDOW),
+        text: get(COLOR_WINDOWTEXT),
+        gray: get(COLOR_GRAYTEXT),
+        highlight: get(COLOR_HIGHLIGHT),
+        highlight_text: get(COLOR_HIGHLIGHTTEXT),
+        hotlight: get(COLOR_HOTLIGHT),
+        button: get(COLOR_BTNFACE),
+        button_text: get(COLOR_BTNTEXT),
+    })
+}
+
+/// The primary screen's work area (without the taskbar): its left, top, width and height in
+/// pixels, and the display scale (1.5 at 150%).
+pub fn work_area() -> Option<(i32, i32, u32, u32, f32)> {
+    use windows::Win32::Foundation::RECT;
+    use windows::Win32::UI::HiDpi::GetDpiForSystem;
+    use windows::Win32::UI::WindowsAndMessaging::{SPI_GETWORKAREA, SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS, SystemParametersInfoW};
+    let mut r = RECT::default();
+    unsafe {
+        SystemParametersInfoW(SPI_GETWORKAREA, 0, Some(&mut r as *mut _ as *mut c_void), SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS(0)).ok()?;
+    }
+    let scale = unsafe { GetDpiForSystem() } as f32 / 96.0;
+    let (w, h) = ((r.right - r.left).max(0) as u32, (r.bottom - r.top).max(0) as u32);
+    (w > 0 && h > 0 && scale > 0.0).then_some((r.left, r.top, w, h, scale))
+}
+
 /// Local hour of day, 0–23.
 pub fn local_hour() -> u32 {
     unsafe { GetLocalTime().wHour as u32 }
@@ -130,6 +193,17 @@ pub fn style_title_bar(hwnd: isize, dark: bool, caption_rgb: u32, text_rgb: u32,
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn reads_the_screen_and_contrast_settings() {
+        // read only; a service session has no screen
+        if let Some((_, _, w, h, scale)) = work_area() {
+            assert!(w > 0 && h > 0 && (0.5..=5.0).contains(&scale));
+        }
+        if let Some(c) = high_contrast() {
+            assert_ne!(c.window, c.text, "a contrast theme's text stands out from its background");
+        }
+    }
+
     use super::*;
 
     #[test]

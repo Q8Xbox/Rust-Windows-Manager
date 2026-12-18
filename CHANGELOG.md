@@ -6,6 +6,11 @@ Every release of Rust Windows Manager. Downloads are on the [Releases](https://g
 
 ### Added
 - **Welcome screen:** the first time the app opens, it offers a restore point now and before each apply that needs administrator permission, and suggests a ready-made profile for the PC: Laptop battery when it has a battery, Performance and games when it has a dedicated graphics card, and A quieter Windows otherwise. The profile's changes wait in the tray for review; nothing is applied from this screen.
+- **Accessibility:**
+  - Every control can be reached and used with the keyboard (Tab, Space and Enter): the sidebar, category cards, filters, column headings, list rows, choices and icon buttons, with a visible focus ring.
+  - Narrator reads each control's role, name and state, including the description of each switch, the selected row and whether an event is expanded. Messages in the tray are announced as they appear.
+  - Contrast themes: with one on in Windows, the app uses its colours, and follows the change while open.
+  - Small screens: the window opens to fit the screen's work area (a 1366×768 screen at 125% or a 1080p screen at 150%), and can be made smaller than before.
 - **Crash reports:** if the app stops on an error, it saves a short report on your PC. The next time it opens, Home tells you and offers "Copy report". Nothing is sent anywhere. The last 10 reports are kept in `%LOCALAPPDATA%\RustWindowsManager\crashes`.
 
 ### Changed

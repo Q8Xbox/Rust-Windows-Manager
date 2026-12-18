@@ -3862,6 +3862,78 @@ fn rgb(c: u32) -> slint::Color {
     slint::Color::from_rgb_u8((c >> 16) as u8, (c >> 8) as u8, c as u8)
 }
 
+/// A laptop screen at 125% or 150% has less room than the window's usual size: open it as
+/// large as the work area allows, centred, so its bottom isn't under the taskbar.
+fn fit_to_screen(ui: &AppWindow) {
+    let Some((left, top, w, h, scale)) = rwm_win::system::work_area() else { return };
+    let (want_w, want_h) = (1180.0_f32, 780.0_f32);
+    let margin = 16.0;
+    let (room_w, room_h) = (w as f32 / scale - margin, h as f32 / scale - margin);
+    if want_w <= room_w && want_h <= room_h {
+        return;
+    }
+    let (fit_w, fit_h) = (want_w.min(room_w), want_h.min(room_h));
+    ui.window().set_size(slint::LogicalSize::new(fit_w, fit_h));
+    ui.window().set_position(slint::PhysicalPosition::new(
+        left + ((w as f32 - fit_w * scale) / 2.0) as i32,
+        top + ((h as f32 - fit_h * scale) / 2.0) as i32,
+    ));
+}
+
+/// Use a Windows contrast theme's own colours while one is on (or `None` to leave it).
+fn apply_contrast(theme: &Theme, hc: Option<rwm_win::system::HighContrast>) {
+    theme.set_hc(hc.is_some());
+    let Some(c) = hc else { return };
+    let luminance = |c: u32| 0.2126 * (c >> 16 & 0xff) as f32 + 0.7152 * (c >> 8 & 0xff) as f32 + 0.0722 * (c & 0xff) as f32;
+    theme.set_hc_dark(luminance(c.window) < 128.0);
+    theme.set_hc_window(rgb(c.window));
+    theme.set_hc_text(rgb(c.text));
+    theme.set_hc_gray(rgb(c.gray));
+    theme.set_hc_highlight(rgb(c.highlight));
+    theme.set_hc_highlight_text(rgb(c.highlight_text));
+    theme.set_hc_hotlight(rgb(c.hotlight));
+    theme.set_hc_button(rgb(c.button));
+    theme.set_hc_button_text(rgb(c.button_text));
+}
+
+/// Follows contrast themes as they are turned on and off, while the window is open.
+fn follow_contrast(ui: &AppWindow) {
+    thread_local! {
+        static WATCH: slint::Timer = slint::Timer::default();
+        static LAST: std::cell::Cell<Option<rwm_win::system::HighContrast>> = const { std::cell::Cell::new(None) };
+    }
+    let now = rwm_win::system::high_contrast();
+    LAST.with(|l| l.set(now));
+    apply_contrast(&ui.global::<Theme>(), now);
+    let weak = ui.as_weak();
+    WATCH.with(|t| {
+        t.start(slint::TimerMode::Repeated, std::time::Duration::from_secs(2), move || {
+            let now = rwm_win::system::high_contrast();
+            if LAST.with(|l| l.replace(now)) != now
+                && let Some(ui) = weak.upgrade()
+            {
+                apply_contrast(&ui.global::<Theme>(), now);
+                style_title_bar(&ui, ui.global::<Theme>().get_dark());
+            }
+        })
+    });
+}
+
+/// A contrast theme like Windows' Night sky, for the screenshots.
+#[cfg(feature = "shots")]
+fn sample_contrast() -> rwm_win::system::HighContrast {
+    rwm_win::system::HighContrast {
+        window: 0x000000,
+        text: 0xffffff,
+        gray: 0xa6a6a6,
+        highlight: 0xd6b4fd,
+        highlight_text: 0x2b2b2b,
+        hotlight: 0x8080ff,
+        button: 0x000000,
+        button_text: 0xffffff,
+    }
+}
+
 /// Follow the user's Windows accent, unless it is amber/yellow: that hue means "waiting" here.
 fn apply_accent(ui: &AppWindow) {
     if let Some((light, dark)) = accent_pair() {
@@ -5809,6 +5881,7 @@ pub fn run() -> ExitCode {
     let Some(ui) = build() else {
         return ExitCode::FAILURE;
     };
+    fit_to_screen(&ui);
     if ui.show().is_err() {
         return ExitCode::FAILURE;
     }
@@ -5817,6 +5890,7 @@ pub fn run() -> ExitCode {
     }
     // read-only: the Home card shows the result
     probe_checkup(&ui);
+    follow_contrast(&ui);
     style_title_bar(&ui, ui.global::<Theme>().get_dark());
     let r = slint::run_event_loop();
     let _ = ui.hide();
@@ -5845,9 +5919,12 @@ pub fn shots(dir: &std::path::Path, english: bool) -> ExitCode {
         }
     }
 
-    const W: f32 = 1180.0;
-    const H: f32 = 780.0;
-    const SCALE: f32 = 1.25;
+    // RWM_SHOTS_SIZE=1280x672 and RWM_SHOTS_SCALE=1.5 check other screens (sizes are logical)
+    let size: Option<(f32, f32)> = std::env::var("RWM_SHOTS_SIZE")
+        .ok()
+        .and_then(|v| v.split_once('x').and_then(|(w, h)| Some((w.parse().ok()?, h.parse().ok()?))));
+    let (win_w, win_h) = size.unwrap_or((1180.0, 780.0));
+    let scale: f32 = std::env::var("RWM_SHOTS_SCALE").ok().and_then(|v| v.parse().ok()).unwrap_or(1.25);
     let window = MinimalSoftwareWindow::new(RepaintBufferType::NewBuffer);
     if slint::platform::set_platform(Box::new(Offscreen(window.clone()))).is_err() {
         return ExitCode::FAILURE;
@@ -5857,9 +5934,9 @@ pub fn shots(dir: &std::path::Path, english: bool) -> ExitCode {
         return ExitCode::FAILURE;
     };
     window.dispatch_event(WindowEvent::ScaleFactorChanged {
-        scale_factor: SCALE,
+        scale_factor: scale,
     });
-    let (pw, ph) = ((W * SCALE) as u32, (H * SCALE) as u32);
+    let (pw, ph) = ((win_w * scale) as u32, (win_h * scale) as u32);
     ui.window().set_size(PhysicalSize::new(pw, ph));
     if ui.show().is_err() {
         return ExitCode::FAILURE;
@@ -5893,7 +5970,7 @@ pub fn shots(dir: &std::path::Path, english: bool) -> ExitCode {
     };
     // Coordinates below are for the Arabic layout; English is its mirror image.
     let click = |x: f32, y: f32| {
-        let x = if english { W - x } else { x };
+        let x = if english { win_w - x } else { x };
         let position = LogicalPosition::new(x, y);
         window.dispatch_event(WindowEvent::PointerMoved { position });
         window.dispatch_event(WindowEvent::PointerPressed {
@@ -5967,6 +6044,13 @@ pub fn shots(dir: &std::path::Path, english: bool) -> ExitCode {
     shot("03-speed-staged-light");
     click(rail, 748.0);
     shot("04-speed-staged-dark");
+    // a contrast theme: Windows' own colours replace the app's
+    apply_contrast(&ui.global::<Theme>(), Some(sample_contrast()));
+    shot("04c-speed-staged-contrast");
+    click(rail, 113.0);
+    shot("04d-home-contrast");
+    click(rail, 148.0);
+    apply_contrast(&ui.global::<Theme>(), None);
     let script: Vec<(f32, f32)> = std::env::var("RWM_SHOTS_CLICKS")
         .ok()
         .map(|v| {

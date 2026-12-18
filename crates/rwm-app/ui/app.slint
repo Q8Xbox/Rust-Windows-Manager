@@ -25,7 +25,19 @@ export global Theme {
     in-out property <color> accent-dark: #60cdff;
     in-out property <string> icon-font: "Segoe Fluent Icons";
 
-    out property <bool> dark: Palette.color-scheme == ColorScheme.dark;
+    // A Windows contrast theme, set from Rust: its own colours replace every colour below.
+    in-out property <bool> hc;
+    in-out property <bool> hc-dark;
+    in-out property <color> hc-window;
+    in-out property <color> hc-text;
+    in-out property <color> hc-gray;
+    in-out property <color> hc-highlight;
+    in-out property <color> hc-highlight-text;
+    in-out property <color> hc-hotlight;
+    in-out property <color> hc-button;
+    in-out property <color> hc-button-text;
+
+    out property <bool> dark: hc ? hc-dark : Palette.color-scheme == ColorScheme.dark;
 
     // Direction: the start side is the right in Arabic and the left in English.
     out property <bool> rtl: !L.en;
@@ -33,38 +45,38 @@ export global Theme {
     out property <TextHorizontalAlignment> end: rtl ? TextHorizontalAlignment.left : TextHorizontalAlignment.right;
 
     // Surfaces, back to front
-    out property <color> canvas: dark ? #202020 : #f3f3f3;
-    out property <color> layer: dark ? #272727 : #f9f9f9;
-    out property <color> layer-stroke: dark ? #1b1b1b : #e9e9e9;
-    out property <color> card: dark ? #2d2d2d : #ffffff;
-    out property <color> card-hover: dark ? #323232 : #f7f7f7;
-    out property <color> card-stroke: dark ? #1e1e1e : #e5e5e5;
-    out property <color> subtle: dark ? #ffffff0f : #0000000a;
-    out property <color> subtle-strong: dark ? #ffffff17 : #00000012;
-    out property <color> control: dark ? #ffffff0f : #ffffffb3;
-    out property <color> control-hover: dark ? #ffffff15 : #f9f9f980;
-    out property <color> control-stroke: dark ? #ffffff14 : #0000001a;
-    out property <color> strong-stroke: dark ? #ffffff8b : #00000072;
-    out property <color> track: dark ? #ffffff24 : #0000001a;
+    out property <color> canvas: hc ? hc-window : dark ? #202020 : #f3f3f3;
+    out property <color> layer: hc ? hc-window : dark ? #272727 : #f9f9f9;
+    out property <color> layer-stroke: hc ? hc-text : dark ? #1b1b1b : #e9e9e9;
+    out property <color> card: hc ? hc-window : dark ? #2d2d2d : #ffffff;
+    out property <color> card-hover: hc ? hc-window : dark ? #323232 : #f7f7f7;
+    out property <color> card-stroke: hc ? hc-text : dark ? #1e1e1e : #e5e5e5;
+    out property <color> subtle: hc ? hc-window : dark ? #ffffff0f : #0000000a;
+    out property <color> subtle-strong: hc ? hc-window : dark ? #ffffff17 : #00000012;
+    out property <color> control: hc ? hc-button : dark ? #ffffff0f : #ffffffb3;
+    out property <color> control-hover: hc ? hc-button : dark ? #ffffff15 : #f9f9f980;
+    out property <color> control-stroke: hc ? hc-button-text : dark ? #ffffff14 : #0000001a;
+    out property <color> strong-stroke: hc ? hc-text : dark ? #ffffff8b : #00000072;
+    out property <color> track: hc ? hc-gray : dark ? #ffffff24 : #0000001a;
 
     // Text
-    out property <color> ink: dark ? #ffffff : #1a1a1a;
-    out property <color> muted: dark ? #cfcfcf : #5d5d5d;
-    out property <color> faint: dark ? #9d9d9d : #8b8b8b;
+    out property <color> ink: hc ? hc-text : dark ? #ffffff : #1a1a1a;
+    out property <color> muted: hc ? hc-text : dark ? #cfcfcf : #5d5d5d;
+    out property <color> faint: hc ? hc-gray : dark ? #9d9d9d : #8b8b8b;
 
     // Meaning (each colour means one thing only)
-    out property <color> accent: dark ? accent-dark : accent-light;          // on / applied
-    out property <color> on-accent: dark ? #000000 : #ffffff;
-    out property <color> accent-wash: dark ? accent-dark.with-alpha(0.14) : accent-light.with-alpha(0.09);
-    out property <color> staged: dark ? #f7b32b : #9d5d00;                    // waiting to be applied
-    out property <color> on-staged: dark ? #000000 : #ffffff;
-    out property <color> staged-wash: dark ? #3b3019 : #fff4ce;
-    out property <color> success: dark ? #6ccb5f : #0f7b0f;
-    out property <color> success-wash: dark ? #393d1b : #dff6dd;
-    out property <color> danger: dark ? #ff99a4 : #c42b1c;                    // error / expert only
-    out property <color> danger-wash: dark ? #442726 : #fde7e9;
-    out property <color> scrim: dark ? #0000008c : #0000004d;
-    out property <color> shadow: dark ? #00000099 : #00000029;
+    out property <color> accent: hc ? hc-highlight : dark ? accent-dark : accent-light;          // on / applied
+    out property <color> on-accent: hc ? hc-highlight-text : dark ? #000000 : #ffffff;
+    out property <color> accent-wash: hc ? hc-window : dark ? accent-dark.with-alpha(0.14) : accent-light.with-alpha(0.09);
+    out property <color> staged: hc ? hc-hotlight : dark ? #f7b32b : #9d5d00;                    // waiting to be applied
+    out property <color> on-staged: hc ? hc-window : dark ? #000000 : #ffffff;
+    out property <color> staged-wash: hc ? hc-window : dark ? #3b3019 : #fff4ce;
+    out property <color> success: hc ? hc-text : dark ? #6ccb5f : #0f7b0f;
+    out property <color> success-wash: hc ? hc-window : dark ? #393d1b : #dff6dd;
+    out property <color> danger: hc ? hc-highlight : dark ? #ff99a4 : #c42b1c;                    // error / expert only
+    out property <color> danger-wash: hc ? hc-window : dark ? #442726 : #fde7e9;
+    out property <color> scrim: hc ? #000000b3 : dark ? #0000008c : #0000004d;
+    out property <color> shadow: hc ? transparent : dark ? #00000099 : #00000029;
 
     // Type ramp (Fluent sizes, IBM Plex Sans Arabic)
     out property <length> fs-caption: 12px;
@@ -312,6 +324,8 @@ component Toggle inherits Rectangle {
     in property <bool> on;
     in property <bool> staged;
     in property <string> label;
+    // read after the label by Narrator: what the switch does
+    in property <string> note;
     callback toggled();
 
     width: 40px;
@@ -324,6 +338,7 @@ component Toggle inherits Rectangle {
     accessible-role: switch;
     accessible-checked: on;
     accessible-label: label;
+    accessible-description: note;
     accessible-action-default => { toggled(); }
 
     knob := Rectangle {
@@ -454,7 +469,9 @@ component NavRow inherits Rectangle {
     background: ta.pressed ? Theme.subtle : selected || ta.has-hover ? Theme.subtle-strong : transparent;
     animate background { duration: Theme.quick; }
     accessible-role: tab;
-    accessible-label: label;
+    accessible-label: label + (badge > 0 ? (L.en ? ", " + badge + " waiting" : "، " + badge + " بالانتظار") : "");
+    accessible-item-selectable: true;
+    accessible-item-selected: selected;
     accessible-action-default => { select(); }
 
     HorizontalLayout {
@@ -499,6 +516,14 @@ component NavRow inherits Rectangle {
         mouse-cursor: pointer;
         clicked => { root.select(); }
     }
+    fs := FocusScope {
+        focus-on-click: false;
+        key-pressed(e) => {
+            if e.text == " " || e.text == Key.Return { root.select(); return accept; }
+            reject
+        }
+    }
+    FocusRing { show: fs.has-focus; radius: 6px; x: -3px; y: -3px; width: root.width + 6px; height: root.height + 6px; }
 }
 
 // ------------------------------------------------------------------ cards
@@ -546,6 +571,7 @@ component TweakCard inherits Rectangle {
                     on: root.it.on;
                     staged: root.it.staged;
                     label: root.it.title;
+                    note: root.it.desc;
                     toggled => { root.toggle(root.it.id); }
                 }
             }
@@ -635,12 +661,21 @@ component CategoryCard inherits Rectangle {
     animate background { duration: Theme.quick; }
     accessible-role: button;
     accessible-label: cat.label;
+    accessible-description: cat.desc + ". " + cat.status;
     accessible-action-default => { open(cat.id); }
 
     ta := TouchArea {
         mouse-cursor: pointer;
         clicked => { root.open(root.cat.id); }
     }
+    fs := FocusScope {
+        focus-on-click: false;
+        key-pressed(e) => {
+            if e.text == " " || e.text == Key.Return { root.open(root.cat.id); return accept; }
+            reject
+        }
+    }
+    FocusRing { show: fs.has-focus; radius: 10px; x: -3px; y: -3px; width: root.width + 6px; height: root.height + 6px; }
     VerticalLayout {
         padding: 20px;
         spacing: 6px;
@@ -840,6 +875,8 @@ component Chip inherits Rectangle {
     animate background { duration: Theme.quick; }
     accessible-role: button;
     accessible-label: text;
+    accessible-checkable: true;
+    accessible-checked: selected;
     accessible-action-default => { clicked(); }
     label := Text {
         text: root.text;
@@ -853,6 +890,14 @@ component Chip inherits Rectangle {
         mouse-cursor: pointer;
         clicked => { root.clicked(); }
     }
+    fs := FocusScope {
+        focus-on-click: false;
+        key-pressed(e) => {
+            if e.text == " " || e.text == Key.Return { root.clicked(); return accept; }
+            reject
+        }
+    }
+    FocusRing { show: fs.has-focus; radius: 16px; x: -3px; y: -3px; width: root.width + 6px; height: root.height + 6px; }
 }
 
 // Column heading that sorts the list; the arrow marks the active column.
@@ -873,10 +918,23 @@ component ColumnHead inherits Rectangle {
             vertical-alignment: center;
         }
     }
+    accessible-role: button;
+    accessible-label: (L.en ? "Sort by " : "رتّب حسب ") + text;
+    accessible-checkable: true;
+    accessible-checked: active;
+    accessible-action-default => { clicked(); }
     TouchArea {
         mouse-cursor: pointer;
         clicked => { root.clicked(); }
     }
+    fs := FocusScope {
+        focus-on-click: false;
+        key-pressed(e) => {
+            if e.text == " " || e.text == Key.Return { root.clicked(); return accept; }
+            reject
+        }
+    }
+    FocusRing { show: fs.has-focus; radius: 4px; x: -3px; y: -3px; width: root.width + 6px; height: root.height + 6px; }
 }
 
 // Click a row to select it; the selected row offers "End".
@@ -888,7 +946,21 @@ component ProcRow inherits Rectangle {
     height: 40px;
     border-radius: 4px;
     background: selected ? Theme.subtle-strong : ta.has-hover ? Theme.subtle : transparent;
+    accessible-role: list-item;
+    accessible-label: p.name;
+    accessible-description: (L.en ? "Process " : "العملية ") + p.pid-text + ", CPU " + p.cpu + ", " + p.mem;
+    accessible-item-selectable: true;
+    accessible-item-selected: selected;
+    accessible-action-default => { select(p.pid); }
     ta := TouchArea { clicked => { root.select(root.p.pid); } }
+    fs := FocusScope {
+        focus-on-click: false;
+        key-pressed(e) => {
+            if e.text == " " || e.text == Key.Return { root.select(root.p.pid); return accept; }
+            reject
+        }
+    }
+    FocusRing { show: fs.has-focus; radius: 6px; x: -3px; y: -3px; width: root.width + 6px; height: root.height + 6px; }
     HorizontalLayout {
         padding-left: L.en ? 14px : 8px;
         padding-right: L.en ? 8px : 14px;
@@ -955,6 +1027,7 @@ component StartupCard inherits Rectangle {
                     on: root.it.on;
                     staged: root.it.staged;
                     label: root.it.name;
+                    note: root.it.command;
                     toggled => { root.toggle(root.it.id); }
                 }
             }
@@ -1040,10 +1113,20 @@ component StartTypePicker inherits Rectangle {
                 horizontal-alignment: center;
                 vertical-alignment: center;
             }
+            accessible-checkable: true;
+            accessible-action-default => { root.picked(self.mode); }
             seg := TouchArea {
                 mouse-cursor: pointer;
                 clicked => { root.picked(parent.mode); }
             }
+            segfs := FocusScope {
+                focus-on-click: false;
+                key-pressed(e) => {
+                    if e.text == " " || e.text == Key.Return { root.picked(parent.mode); return accept; }
+                    reject
+                }
+            }
+            FocusRing { show: segfs.has-focus; radius: 6px; x: -3px; y: -3px; width: parent.width + 6px; height: parent.height + 6px; }
         }
     }
 }
@@ -1154,6 +1237,7 @@ component TaskCard inherits Rectangle {
                         on: root.it.on;
                         staged: root.it.staged;
                         label: root.it.name;
+                        note: root.it.detail;
                         toggled => { root.toggle(root.it.id); }
                     }
                 }
@@ -1265,6 +1349,7 @@ component MenuCard inherits Rectangle {
                         on: root.it.on;
                         staged: root.it.staged;
                         label: root.it.title;
+                        note: root.it.detail;
                         toggled => { root.toggle(root.it.id); }
                     }
                 }
@@ -1461,10 +1546,24 @@ component EventCard inherits Rectangle {
     border-color: Theme.card-stroke;
     animate background { duration: Theme.quick; }
 
+    accessible-role: button;
+    accessible-label: it.title;
+    accessible-description: it.when + ". " + it.message;
+    accessible-expandable: true;
+    accessible-expanded: open;
+    accessible-action-default => { open = !open; }
     ta := TouchArea {
         mouse-cursor: pointer;
         clicked => { root.open = !root.open; }
     }
+    fs := FocusScope {
+        focus-on-click: false;
+        key-pressed(e) => {
+            if e.text == " " || e.text == Key.Return { root.open = !root.open; return accept; }
+            reject
+        }
+    }
+    FocusRing { show: fs.has-focus; radius: 8px; x: -3px; y: -3px; width: root.width + 6px; height: root.height + 6px; }
 
     HorizontalLayout {
         padding-left: 18px;
@@ -1555,6 +1654,7 @@ component JunkRow inherits Rectangle {
     animate background { duration: Theme.quick; }
     accessible-role: checkbox;
     accessible-label: it.title;
+    accessible-description: it.desc + ". " + it.size;
     accessible-checked: it.checked;
     accessible-action-default => { toggle(it.id); }
 
@@ -1562,6 +1662,14 @@ component JunkRow inherits Rectangle {
         mouse-cursor: pointer;
         clicked => { root.toggle(root.it.id); }
     }
+    fs := FocusScope {
+        focus-on-click: false;
+        key-pressed(e) => {
+            if e.text == " " || e.text == Key.Return { root.toggle(root.it.id); return accept; }
+            reject
+        }
+    }
+    FocusRing { show: fs.has-focus; radius: 8px; x: -3px; y: -3px; width: root.width + 6px; height: root.height + 6px; }
     HorizontalLayout {
         padding-left: L.en ? 18px : 20px;
         padding-right: L.en ? 20px : 18px;
@@ -1657,6 +1765,14 @@ component LangSwitch inherits Rectangle {
         mouse-cursor: pointer;
         clicked => { root.clicked(); }
     }
+    fs := FocusScope {
+        focus-on-click: false;
+        key-pressed(e) => {
+            if e.text == " " || e.text == Key.Return { root.clicked(); return accept; }
+            reject
+        }
+    }
+    FocusRing { show: fs.has-focus; radius: 14px; x: -3px; y: -3px; width: root.width + 6px; height: root.height + 6px; }
 }
 
 component IconBtn inherits Rectangle {
@@ -1671,11 +1787,19 @@ component IconBtn inherits Rectangle {
     accessible-role: button;
     accessible-label: label;
     accessible-action-default => { clicked(); }
-    Icon { text: root.icon; font-size: 14px; color: root.danger && ta.has-hover ? Theme.danger : Theme.muted; }
+    Icon { text: root.icon; font-size: 14px; color: root.danger && (ta.has-hover || fs.has-focus) ? Theme.danger : Theme.muted; }
     ta := TouchArea {
         mouse-cursor: pointer;
         clicked => { root.clicked(); }
     }
+    fs := FocusScope {
+        focus-on-click: false;
+        key-pressed(e) => {
+            if e.text == " " || e.text == Key.Return { root.clicked(); return accept; }
+            reject
+        }
+    }
+    FocusRing { show: fs.has-focus; radius: 7px; x: -3px; y: -3px; width: root.width + 6px; height: root.height + 6px; }
 }
 
 component DiskRow inherits Rectangle {
@@ -1691,10 +1815,23 @@ component DiskRow inherits Rectangle {
     border-color: Theme.card-stroke;
     animate background { duration: Theme.quick; }
 
+    accessible-role: list-item;
+    accessible-label: it.name;
+    accessible-description: it.size + ", " + it.percent;
+    accessible-action-default => { if it.kind == 1 { open(it.key); } }
     ta := TouchArea {
         mouse-cursor: root.it.kind == 1 ? pointer : default;
         clicked => { if root.it.kind == 1 { root.open(root.it.key); } }
     }
+    fs := FocusScope {
+        enabled: root.it.kind == 1;
+        focus-on-click: false;
+        key-pressed(e) => {
+            if e.text == " " || e.text == Key.Return { root.open(root.it.key); return accept; }
+            reject
+        }
+    }
+    FocusRing { show: fs.has-focus; radius: 8px; x: -3px; y: -3px; width: root.width + 6px; height: root.height + 6px; }
     HorizontalLayout {
         padding-left: L.en ? 16px : 10px;
         padding-right: L.en ? 10px : 16px;
@@ -1810,6 +1947,14 @@ component DupRow inherits Rectangle {
         mouse-cursor: pointer;
         clicked => { root.keep(root.it.key); }
     }
+    fs := FocusScope {
+        focus-on-click: false;
+        key-pressed(e) => {
+            if e.text == " " || e.text == Key.Return { root.keep(root.it.key); return accept; }
+            reject
+        }
+    }
+    FocusRing { show: fs.has-focus; radius: 8px; x: -3px; y: -3px; width: root.width + 6px; height: root.height + 6px; }
     HorizontalLayout {
         padding-left: L.en ? 16px : 10px;
         padding-right: L.en ? 10px : 16px;
@@ -2275,6 +2420,9 @@ component Tray inherits Rectangle {
                 font-weight: 600;
                 color: Theme.ink;
                 horizontal-alignment: Theme.start;
+                // Narrator reads each new message, without interrupting
+                accessible-label: root.detail == "" ? root.text : root.text + ". " + root.detail;
+                accessible-live-region: polite;
             }
             if root.detail != "": Text {
                 text: root.detail;
@@ -2528,7 +2676,7 @@ component WelcomeSwitch inherits Rectangle {
         }
         VerticalLayout { layout-order: L.en ? -1 : 0;
             padding-top: 1px;
-            Toggle { on: root.on; label: root.title; toggled => { root.toggled(); } }
+            Toggle { on: root.on; label: root.title; note: root.note; toggled => { root.toggled(); } }
         }
     }
 }
@@ -2549,6 +2697,14 @@ component WelcomeChoiceRow inherits Rectangle {
     accessible-checked: checked;
     accessible-action-default => { picked(); }
     ta := TouchArea { mouse-cursor: pointer; clicked => { root.picked(); } }
+    fs := FocusScope {
+        focus-on-click: false;
+        key-pressed(e) => {
+            if e.text == " " || e.text == Key.Return { root.picked(); return accept; }
+            reject
+        }
+    }
+    FocusRing { show: fs.has-focus; radius: 8px; x: -3px; y: -3px; width: root.width + 6px; height: root.height + 6px; }
     row := HorizontalLayout {
         padding: 8px;
         padding-left: 12px;
@@ -2688,8 +2844,9 @@ export component AppWindow inherits Window {
     icon: @image-url("../assets/app-64.png");
     preferred-width: 1180px;
     preferred-height: 780px;
+    // fits a 1366×768 screen at 125% and a 1080p screen at 150%, taskbar included
     min-width: 900px;
-    min-height: 680px;
+    min-height: 560px;
     background: Theme.canvas;
     default-font-family: "IBM Plex Sans Arabic";
     default-font-size: Theme.fs-body;
