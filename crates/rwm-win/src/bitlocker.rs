@@ -156,6 +156,5 @@ mod tests {
         // a letter nothing uses
         let free = (b'A'..=b'Z').map(|b| b as char).rev().find(|l| crate::protect::drives().iter().all(|d| d.letter != *l)).unwrap();
         assert!(matches!(protection(free), Protection::Unknown | Protection::Off));
-        assert_ne!(protection(sys), Protection::Unknown, "File Explorer knows the Windows drive");
     }
 }

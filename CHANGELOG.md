@@ -1,0 +1,67 @@
+# Changelog
+
+Every release of Rust Windows Manager. Downloads are on the [Releases](https://github.com/Q8Xbox/Rust-Windows-Manager/releases) page.
+
+## 0.7.3 (2026-12-18)
+
+### Added
+- **Folder lock:** lock folders and files with a PIN of 4 to 8 digits, from the app or by right-clicking them. File Explorer and every app are refused until you type the PIN. Nothing in the item is changed or encrypted.
+- **Strong lock:** Administrators become the item's owner, so opening it also asks for administrator permission.
+- **Hide it too:** a locked item can also be hidden from File Explorer.
+- **Drive lock:** File Explorer hides a whole drive and won't open it until you type the PIN.
+- **BitLocker:** lock an encrypted drive again with one button, and open it with its BitLocker password.
+- **Forgot your PIN?** confirm it's you with Windows Hello or administrator permission, then choose a new PIN.
+
+### Changed
+- The Protection page leaves drives locked with a PIN alone.
+- Uninstalling is refused while something is still locked, so nothing stays locked with no app to open it.
+
+## 0.7.2 (2026-12-18)
+
+### Added
+- **Disk health and boot time:** each disk's health, and with administrator permission its temperature and wear, plus how long boots take and what slowed them.
+- **Program updates through winget** on the Apps page: update one program or all of them.
+- **New cleanup categories:** known app caches, Delivery Optimization files and old update logs.
+
+### Changed
+- The full scan warns about a disk that needs attention.
+
+## 0.7.1 (2026-12-18)
+
+### Added
+- **Security check:** antivirus, firewall, updates, UAC, SmartScreen and more, with fixes you review before they're applied.
+- **Full scan on Home:** security, unneeded files, startup apps, disk space and your tweaks, with Fix all.
+- **Game and work modes:** switch the power plan and stop the services you choose, then put everything back with one click.
+- **Weekly cleanup** (optional) through Task Scheduler while the PC is idle.
+
+### Changed
+- The interface starts in English, and the language button remembers your choice.
+- The sidebar and every page show when there is more below.
+
+## 0.7.0 (2026-12-17)
+
+### Added
+- **Full English interface**, with a button at the top of the sidebar to switch between English and Arabic.
+- **Repair page:** check system files, repair the Windows image, check the disk, reset the network, clear the DNS cache, restart File Explorer and rebuild the icon cache.
+- **Restore points:** create one with a click, or automatically before applying changes that need administrator permission.
+- **One-click cleanup** on Home.
+
+### Fixed
+- Long buttons and text no longer run past the edge of the page.
+
+## 0.6.1 (2026-12-17)
+
+### Added
+- `rwm install` installs the app for your account, with Start menu and desktop shortcuts.
+- The app appears in Settings > Installed apps and can be uninstalled from there. Uninstalling asks first and keeps your changes to Windows and their History unless you choose to delete it.
+- "Update the app" button and the developer's name on the About page.
+
+## 0.6.0 (2026-12-17)
+
+First public release.
+
+- 101 tweaks in seven categories, each with a safety level, a plain explanation and the exact values it changes.
+- Ready-made profiles: a quieter Windows, privacy, performance and gaming, and laptops.
+- Export your settings to a file and import them on another PC.
+- Home tells you when something turns one of your tweaks back.
+- Signed automatic updates: only a release signed with the app's own key is installed.

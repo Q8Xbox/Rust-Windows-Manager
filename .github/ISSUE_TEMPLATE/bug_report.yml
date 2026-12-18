@@ -1,0 +1,59 @@
+name: Bug report / الإبلاغ عن خطأ
+description: Something doesn't work as it should. / شيء لا يعمل كما يجب.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for the report. You can write in English or Arabic.
+        شكرًا على البلاغ. يمكنك الكتابة بالعربية أو الإنجليزية.
+  - type: input
+    id: version
+    attributes:
+      label: App version / إصدار البرنامج
+      description: The About page, or `rwm --version`. / صفحة «عن البرنامج»، أو الأمر `rwm --version`.
+      placeholder: "0.7.3"
+    validations:
+      required: true
+  - type: input
+    id: windows
+    attributes:
+      label: Windows version / إصدار Windows
+      description: Run `winver`. / شغّل الأمر `winver`.
+      placeholder: "Windows 11 24H2 (26100.2605)"
+    validations:
+      required: true
+  - type: dropdown
+    id: install
+    attributes:
+      label: How you run it / طريقة التشغيل
+      options:
+        - Installed (rwm install) / مثبّت
+        - Portable / محمول
+        - Run from the download / من ملف التنزيل مباشرة
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened / ماذا حدث
+      description: What you saw, and what you expected instead. / ما رأيته، وما كنت تتوقعه.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce / خطوات تكرار المشكلة
+      placeholder: |
+        1. Open …
+        2. Click …
+        3. …
+    validations:
+      required: true
+  - type: textarea
+    id: extra
+    attributes:
+      label: Screenshots or History / صور الشاشة أو السجل
+      description: |
+        For a change that went wrong, the History page shows its values before and after. Remove anything private first.
+        إن كانت المشكلة في تغيير طبّقته، فصفحة «السجل» تعرض قيمه قبل التغيير وبعده. احذف أي شيء خاص أولًا.

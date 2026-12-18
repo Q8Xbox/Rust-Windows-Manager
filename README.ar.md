@@ -15,11 +15,13 @@
   <img src="https://img.shields.io/badge/UI-Slint-2379F4" alt="UI: Slint">
   <img src="https://img.shields.io/badge/version-0.7.3-2E7D32" alt="Version 0.7.3">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-yellow" alt="License: MIT"></a>
+  <a href="https://github.com/Q8Xbox/Rust-Windows-Manager/actions/workflows/ci.yml"><img src="https://github.com/Q8Xbox/Rust-Windows-Manager/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
 </p>
 
 <p align="center">
   <a href="https://github.com/Q8Xbox/Rust-Windows-Manager/releases/latest/download/RustWindowsManager.exe"><b>تنزيل أحدث إصدار</b></a>
   &nbsp;·&nbsp; <a href="https://github.com/Q8Xbox/Rust-Windows-Manager/releases">كل الإصدارات</a>
+  &nbsp;·&nbsp; <a href="CHANGELOG.md">سجل التغييرات</a>
   &nbsp;·&nbsp; <a href="README.md">English</a> · العربية
 </p>
 

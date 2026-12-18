@@ -6,6 +6,10 @@
 !/Cargo.toml
 !/Cargo.lock
 !/README.md
+!/README.ar.md
+!/CHANGELOG.md
+!/SECURITY.md
+!/.github/
 !/LICENSE
 !/crates/
 !/docs/

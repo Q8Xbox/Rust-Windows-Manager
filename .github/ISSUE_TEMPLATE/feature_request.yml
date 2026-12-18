@@ -1,0 +1,21 @@
+name: Feature request / اقتراح ميزة
+description: An idea to make the app more useful. / فكرة تجعل البرنامج أنفع.
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What you want to do / ما الذي تريد فعله
+      description: The task or problem, in your own words. / المهمة أو المشكلة، بكلماتك.
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: How it could work / كيف يمكن أن تعمل
+      description: Optional. / اختياري.
+  - type: textarea
+    id: now
+    attributes:
+      label: What you do today / ما تفعله الآن
+      description: Another tool, a setting, a script… / أداة أخرى، أو إعداد، أو سكربت…
