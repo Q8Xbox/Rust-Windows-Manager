@@ -27,7 +27,7 @@ jobs:
         run: cargo clippy --workspace --all-targets --features rwm-app/shots -- -D warnings
 
       - name: Tests
-        run: cargo test --workspace
+        run: cargo test --workspace --features rwm-app/shots
 
       - name: Release build
         run: cargo build --release -p rwm-app

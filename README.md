@@ -199,6 +199,7 @@ cargo test --workspace
 - **Test every tweak:** `tools\sandbox\verify.ps1` runs `rwm verify` inside Windows Sandbox. It applies each tweak, checks it, undoes it, and compares the values with what they were before. It needs the Windows Sandbox feature and doesn't touch your PC.
 - **Test on Windows 10:** run `tools\vm\win10.ps1 -Iso <ISO file>` from an elevated PowerShell. It creates a temporary Hyper-V machine with no window and no setup screens, runs `rwm verify` there under a signed-in user, then brings back the report and deletes the machine.
 - **Screenshots without opening a window:** `cargo run -p rwm-app --features shots -- --shots <folder> [en]`.
+- **Catch layout changes:** `tools\shots\compare.ps1` renders every screen in Arabic and English and compares it with the last accepted set. Changed areas are marked in red in `target\shots\report\report.html`; `-Accept` makes the new set the base. Screens with live data (processes, connections, disks) are listed apart. The pictures show your own PC, so they stay in `target` and aren't committed.
 
 ### Repository layout
 

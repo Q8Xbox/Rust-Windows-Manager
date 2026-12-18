@@ -1,0 +1,16 @@
+# Screens that show live data from this PC, so they change between two runs with no code
+# change (measured by rendering twice). The comparison reports them in a section of their own.
+15-system-dark
+16-processes-dark
+21-events-dark
+22-events-open-dark
+23-cleaner-dark
+30-leftovers-dark
+42-network-dark
+43-network-dns-staged-dark
+46-connections-dark
+69-home-scanning-dark
+80-updates-dark
+24-disk-dark
+25-disk-light
+49-protect-drives-dark

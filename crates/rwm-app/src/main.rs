@@ -32,6 +32,8 @@ mod repair;
 mod router;
 mod scan;
 mod setupfile;
+#[cfg(feature = "shots")]
+mod shotdiff;
 mod tools;
 mod ui;
 mod update;
@@ -58,6 +60,8 @@ fn main() -> ExitCode {
         Some("--uninstall") => install::uninstall(&args[1..]),
         // the right-click command "Lock or open with PIN": a small window, no console
         Some("pin-lock") => ui::pin_lock(args.get(1).map(String::as_str)),
+        #[cfg(feature = "shots")]
+        Some("--shots-diff") => shotdiff::run(&args[1..]),
         #[cfg(feature = "shots")]
         Some("--shots") => ui::shots(
             std::path::Path::new(args.get(1).map(String::as_str).unwrap_or("shots")),
