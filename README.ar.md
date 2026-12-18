@@ -13,7 +13,7 @@
   <img src="https://img.shields.io/badge/platform-Windows%2010%20%7C%2011%20x64-0078D4" alt="Platform: Windows 10 | 11 x64">
   <img src="https://img.shields.io/badge/made%20with-Rust-B7410E" alt="Made with Rust">
   <img src="https://img.shields.io/badge/UI-Slint-2379F4" alt="UI: Slint">
-  <img src="https://img.shields.io/badge/version-0.7.2-2E7D32" alt="Version 0.7.2">
+  <img src="https://img.shields.io/badge/version-0.7.3-2E7D32" alt="Version 0.7.3">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-yellow" alt="License: MIT"></a>
 </p>
 
@@ -117,6 +117,8 @@
 - **إخفاء الأقراص أو منع فتحها.**
 - **إخفاء صفحات من تطبيق الإعدادات.**
 - **معرفة البرنامج الذي يمنعك من حذف ملف.**
+- **قفل المجلدات والملفات برمز** من 4 إلى 8 أرقام. يرفض المستكشف وكل البرامج فتح المقفل حتى تكتب الرمز، ولا يتغيّر شيء فيه ولا يُشفَّر. والقفل القوي يطلب إذن المسؤول أيضًا لفتحه. وتقفل المجلد أو الملف أو تفتحه بالزر الأيمن عليه.
+- **قفل قرص كامل برمز:** يُخفيه المستكشف ولا يفتحه حتى تكتب الرمز. والقرص المشفّر بـ BitLocker يُقفل مرة أخرى بزر واحد، فلا يُفتح إلا بكلمة مرور BitLocker أو مفتاح الاسترداد.
 
 <p align="center">
   <img src="docs/screenshots/protection.png" width="860" alt="صفحة الحماية: آثار النشاط (بيانات مثال)">

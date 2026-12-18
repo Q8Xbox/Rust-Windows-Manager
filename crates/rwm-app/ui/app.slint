@@ -141,6 +141,10 @@ export struct UpdRow { id: string, name: string, versions: string, status: strin
 export struct HealthDisk { name: string, detail: string, counters: string, tone: int, status: string, advice: string }
 export struct BootRow { when: string, total: string, detail: string }
 export struct SlowRow { kind: string, name: string, extra: string }
+// kind: 0 folder, 1 file
+export struct LockRow { path: string, name: string, place: string, kind: int, locked: bool, strong: bool, hidden: bool, status: string, missing: bool, busy: bool }
+// bl: 0 no BitLocker button, 1 open (can be locked), 2 locked by BitLocker
+export struct DriveRow { letter: string, name: string, removable: bool, connected: bool, status: string, bitlocker: string, pin-locked: bool, can-pin: bool, bl: int, force: bool, busy: bool }
 // Repair page row. tone: 0 plain, 1 good, 2 needs attention, 3 failed; percent < 0: no figure yet.
 export struct ModeChip { id: string, label: string, selected: bool }
 export struct ModeCard { kind: int, title: string, desc: string, glyph: string, on: bool, status: string, action: string, admin: bool, plans: [ModeChip], services: string, service-count: int, picking: bool, enabled: bool, can-toggle: bool }
@@ -2056,6 +2060,177 @@ component ConfirmDialog inherits Rectangle {
     }
 }
 
+// ------------------------------------------------------------------ PIN
+
+// A PIN box: what is typed shows as dots; Enter is `accepted`.
+component PinField inherits Rectangle {
+    in property <string> label;
+    in-out property <string> value <=> input.text;
+    callback accepted();
+    public function focus-input() { input.focus(); }
+
+    height: 40px;
+    border-radius: 4px;
+    background: input.has-focus ? Theme.card : Theme.control;
+    border-width: 1px;
+    border-color: Theme.control-stroke;
+    animate background { duration: Theme.quick; }
+    Rectangle {
+        y: parent.height - self.height;
+        height: input.has-focus ? 2px : 1px;
+        background: input.has-focus ? Theme.accent : Theme.strong-stroke.with-alpha(0.5);
+        border-bottom-left-radius: 4px;
+        border-bottom-right-radius: 4px;
+    }
+    if input.text == "": Text {
+        x: 12px;
+        width: parent.width - 24px;
+        height: parent.height;
+        text: root.label;
+        color: Theme.faint;
+        horizontal-alignment: Theme.start;
+        vertical-alignment: center;
+    }
+    input := TextInput {
+        x: 12px;
+        width: parent.width - 24px;
+        height: parent.height;
+        input-type: password;
+        font-size: 18px;
+        letter-spacing: 4px;
+        color: Theme.ink;
+        selection-background-color: Theme.accent.with-alpha(0.35);
+        horizontal-alignment: Theme.start;
+        vertical-alignment: center;
+        single-line: true;
+        accessible-label: root.label;
+        accepted => { root.accepted(); }
+    }
+}
+
+// The PIN prompt, over the window (`scrim`) or as the whole of the small right-click window.
+// mode: 0 type the PIN, 1 choose a PIN (twice), 2 no PIN box (confirm only)
+component PinDialog inherits Rectangle {
+    in property <string> heading;
+    in property <string> body;
+    in property <int> mode;
+    in property <string> error;
+    in property <bool> busy;
+    in property <string> action;
+    // empty: no "Forgot your PIN?" button
+    in property <string> forgot;
+    // the strong and hide choices, for a new lock from the right-click menu
+    in property <bool> options;
+    in property <bool> strong;
+    in property <bool> hidden-too;
+    // bumped after a wrong PIN: the boxes empty
+    in property <int> attempt;
+    in property <bool> scrim: true;
+    out property <length> panel-height: panel.height;
+    callback submit(string, string);
+    callback cancel();
+    callback forgot-pin();
+    callback toggle-option(int);
+
+    background: scrim ? Theme.scrim : Theme.layer;
+    changed attempt => { one.value = ""; two.value = ""; one.focus-input(); }
+    init => {
+        if mode == 2 { keys.focus(); } else { one.focus-input(); }
+    }
+    TouchArea { }
+    keys := FocusScope {
+        key-pressed(e) => {
+            if e.text == Key.Escape { root.cancel(); return accept; }
+            if e.text == Key.Return && root.mode == 2 && !root.busy { root.submit("", ""); return accept; }
+            reject
+        }
+        panel := Rectangle {
+            width: root.scrim ? min(420px, root.width - 64px) : root.width;
+            height: inner.preferred-height;
+            x: (root.width - self.width) / 2;
+            y: root.scrim ? (root.height - self.height) / 2 : 0px;
+            border-radius: root.scrim ? 8px : 0px;
+            clip: true;
+            background: Theme.layer;
+            border-width: root.scrim ? 1px : 0px;
+            border-color: Theme.card-stroke;
+            drop-shadow-blur: root.scrim ? 48px : 0px;
+            drop-shadow-offset-y: 16px;
+            drop-shadow-color: Theme.shadow;
+            TouchArea { }
+            inner := VerticalLayout {
+                VerticalLayout {
+                    padding: 24px;
+                    spacing: 12px;
+                    HorizontalLayout {
+                        spacing: 12px;
+                        Text { text: root.heading; font-size: Theme.fs-subtitle; font-weight: 600; color: Theme.ink; horizontal-alignment: Theme.start; vertical-alignment: center; wrap: word-wrap; horizontal-stretch: 1; }
+                        GlyphTile { layout-order: L.en ? -1 : 0; width: 40px; height: 40px; glyph-size: 18px; glyph: "\u{E72E}"; }
+                    }
+                    if root.body != "": Text { text: root.body; color: Theme.muted; horizontal-alignment: Theme.start; wrap: word-wrap; }
+                    one := PinField {
+                        visible: root.mode != 2;
+                        height: root.mode != 2 ? 40px : 0px;
+                        label: root.mode == 1 ? (L.en ? "New PIN, 4 to 8 digits" : "الرمز الجديد، من 4 إلى 8 أرقام") : (L.en ? "PIN" : "الرمز");
+                        accepted => {
+                            if root.mode == 1 { two.focus-input(); } else if !root.busy { root.submit(one.value, ""); }
+                        }
+                    }
+                    two := PinField {
+                        visible: root.mode == 1;
+                        height: root.mode == 1 ? 40px : 0px;
+                        label: L.en ? "Type it again" : "اكتبه مرة أخرى";
+                        accepted => { if !root.busy { root.submit(one.value, two.value); } }
+                    }
+                    if root.error != "": Text { text: root.error; color: Theme.danger; font-size: Theme.fs-caption; horizontal-alignment: Theme.start; wrap: word-wrap; }
+                    if root.options: VerticalLayout {
+                        spacing: 10px;
+                        padding-top: 4px;
+                        HorizontalLayout {
+                            spacing: 12px;
+                            VerticalLayout { alignment: center; Toggle { on: root.strong; label: L.en ? "Strong lock" : "قفل قوي"; toggled => { root.toggle-option(0); } } }
+                            VerticalLayout { layout-order: L.en ? -1 : 0;
+                                horizontal-stretch: 1;
+                                spacing: 1px;
+                                Text { text: L.en ? "Strong lock" : "قفل قوي"; color: Theme.ink; horizontal-alignment: Theme.start; }
+                                Text { text: L.en ? "Opening it also asks for administrator permission." : "فتحه يطلب إذن المسؤول أيضًا."; color: Theme.muted; font-size: Theme.fs-caption; horizontal-alignment: Theme.start; wrap: word-wrap; }
+                            }
+                        }
+                        HorizontalLayout {
+                            spacing: 12px;
+                            VerticalLayout { alignment: center; Toggle { on: root.hidden-too; label: L.en ? "Hide it too" : "أخفِه أيضًا"; toggled => { root.toggle-option(1); } } }
+                            VerticalLayout { layout-order: L.en ? -1 : 0;
+                                horizontal-stretch: 1;
+                                spacing: 1px;
+                                Text { text: L.en ? "Hide it too" : "أخفِه أيضًا"; color: Theme.ink; horizontal-alignment: Theme.start; }
+                                Text { text: L.en ? "File Explorer doesn't show it while it's locked." : "لا يظهر في المستكشف ما دام مقفلًا."; color: Theme.muted; font-size: Theme.fs-caption; horizontal-alignment: Theme.start; wrap: word-wrap; }
+                            }
+                        }
+                    }
+                    if root.forgot != "": HorizontalLayout {
+                        alignment: L.en ? start : end;
+                        Btn { kind: 2; text: root.forgot; enabled: !root.busy; clicked => { root.forgot-pin(); } }
+                    }
+                }
+                Rectangle {
+                    height: 80px;
+                    background: Theme.canvas;
+                    Rectangle { y: 0px; height: 1px; background: Theme.card-stroke; }
+                    HorizontalLayout {
+                        padding: 24px;
+                        spacing: 8px;
+                        Btn { horizontal-stretch: 1; kind: 1; text: L.en ? "Cancel" : "إلغاء"; clicked => { root.cancel(); } }
+                        if !root.busy: Btn { layout-order: L.en ? -1 : 0; horizontal-stretch: 1; kind: 0; text: root.action;
+                            clicked => { root.submit(one.value, two.value); }
+                        }
+                        if root.busy: HorizontalLayout { layout-order: L.en ? -1 : 0; horizontal-stretch: 1; alignment: center; Spinner { width: 24px; height: 24px; indeterminate: true; } }
+                    }
+                }
+            }
+        }
+    }
+}
+
 // ------------------------------------------------------------------ change tray
 
 // mode: 0 hidden, 1 staged, 2 busy, 3 applied (undo), 4 error, 5 info, 6 done (no undo)
@@ -2479,6 +2654,25 @@ export component AppWindow inherits Window {
     in property <string> boot-sub;
     in property <[BootRow]> boot-rows;
     in property <[SlowRow]> slow-rows;
+    // folder lock
+    in property <bool> lock-has-pin;
+    in property <bool> lock-loading;
+    in property <bool> lock-busy;
+    in property <bool> lock-strong;
+    in property <bool> lock-hide;
+    in property <string> lock-head;
+    in property <string> lock-sub;
+    in property <[LockRow]> lock-rows;
+    in property <[DriveRow]> lock-drives;
+    in property <bool> show-pin;
+    in property <string> pin-heading;
+    in property <string> pin-body;
+    in property <int> pin-mode;
+    in property <string> pin-error;
+    in property <bool> pin-busy;
+    in property <string> pin-action;
+    in property <string> pin-forgot-text;
+    in property <int> pin-attempt;
     in property <[ModeCard]> mode-cards;
     in property <[PickRow]> pick-rows;
     in property <bool> pick-loading;
@@ -2592,6 +2786,21 @@ export component AppWindow inherits Window {
     callback check-fix-all();
     callback check-refresh();
     callback health-read-details();
+    callback lock-new-pin();
+    callback lock-change-pin();
+    callback lock-forgot();
+    callback lock-pick(bool);
+    callback lock-open(string);
+    callback lock-relock(string);
+    callback lock-forget(string);
+    callback lock-option(int);
+    callback lock-drive(string);
+    callback lock-drive-open(string);
+    callback lock-bitlocker(string);
+    callback lock-bitlocker-open(string);
+    callback pin-submit(string, string);
+    callback pin-cancel();
+    callback pin-forgot();
     callback mode-toggle(int);
     callback mode-plan(int, string);
     callback mode-pick-open(int);
@@ -4584,6 +4793,185 @@ export component AppWindow inherits Window {
                     }
 
                     // ---- disk health and boot time
+                    if root.view == 22: ScrollView {
+                        vertical-stretch: 1;
+                        VerticalLayout {
+                            padding-left: Theme.pad;
+                            padding-right: Theme.pad;
+                            padding-top: 4px;
+                            padding-bottom: 110px;
+                            spacing: 12px;
+                            alignment: start;
+                            Card {
+                                hoverable: false;
+                                HorizontalLayout {
+                                    padding-top: 18px;
+                                    padding-bottom: 18px;
+                                    padding-left: L.en ? 20px : 16px;
+                                    padding-right: L.en ? 16px : 20px;
+                                    spacing: 16px;
+                                    VerticalLayout {
+                                        alignment: center;
+                                        spacing: 8px;
+                                        if !root.lock-has-pin: Btn { kind: 0; text: L.en ? "Choose a PIN" : "اختر رمزًا"; icon: "\u{E72E}"; enabled: !root.lock-loading; clicked => { root.lock-new-pin(); } }
+                                        if root.lock-has-pin: Btn { kind: 0; text: L.en ? "Lock a folder…" : "اقفل مجلدًا…"; icon: "\u{E8B7}"; enabled: !root.lock-busy; clicked => { root.lock-pick(true); } }
+                                        if root.lock-has-pin: Btn { kind: 1; text: L.en ? "Lock a file…" : "اقفل ملفًا…"; icon: "\u{E8A5}"; enabled: !root.lock-busy; clicked => { root.lock-pick(false); } }
+                                    }
+                                    VerticalLayout { layout-order: L.en ? -1 : 0;
+                                        horizontal-stretch: 1;
+                                        alignment: center;
+                                        spacing: 4px;
+                                        Text { text: root.lock-head; color: Theme.ink; font-size: Theme.fs-subtitle; font-weight: 600; horizontal-alignment: Theme.start; wrap: word-wrap; }
+                                        Text { text: root.lock-sub; color: Theme.muted; font-size: Theme.fs-caption; horizontal-alignment: Theme.start; wrap: word-wrap; }
+                                        if root.lock-has-pin: HorizontalLayout {
+                                            alignment: L.en ? start : end;
+                                            spacing: 4px;
+                                            padding-top: 4px;
+                                            Btn { kind: 2; text: L.en ? "Forgot your PIN?" : "نسيت الرمز؟"; enabled: !root.lock-busy; clicked => { root.lock-forgot(); } }
+                                            Btn { layout-order: L.en ? -1 : 0; kind: 2; text: L.en ? "Change PIN" : "غيّر الرمز"; icon: "\u{E70F}"; enabled: !root.lock-busy; clicked => { root.lock-change-pin(); } }
+                                        }
+                                    }
+                                    VerticalLayout { layout-order: L.en ? -2 : 0;
+                                        alignment: center;
+                                        GlyphTile { width: 52px; height: 52px; glyph-size: 24px; glyph: "\u{E72E}"; }
+                                    }
+                                }
+                            }
+                            if root.lock-has-pin: Card {
+                                hoverable: false;
+                                VerticalLayout {
+                                    padding-top: 14px;
+                                    padding-bottom: 14px;
+                                    padding-left: L.en ? 20px : 16px;
+                                    padding-right: L.en ? 16px : 20px;
+                                    spacing: 12px;
+                                    HorizontalLayout {
+                                        spacing: 14px;
+                                        VerticalLayout { alignment: center; Toggle { on: root.lock-strong; label: L.en ? "Strong lock" : "قفل قوي"; toggled => { root.lock-option(0); } } }
+                                        VerticalLayout { layout-order: L.en ? -1 : 0;
+                                            horizontal-stretch: 1;
+                                            spacing: 2px;
+                                            Text { text: L.en ? "Strong lock" : "قفل قوي"; color: Theme.ink; horizontal-alignment: Theme.start; }
+                                            Text { text: L.en ? "Administrators become its owner, so opening it also asks for administrator permission. For a PC shared with people who know Windows well." : "يصير «المسؤولون» مالكيه، فيطلب فتحه إذن المسؤول أيضًا. لجهاز يستعمله من يعرف Windows جيدًا."; color: Theme.muted; font-size: Theme.fs-caption; horizontal-alignment: Theme.start; wrap: word-wrap; }
+                                        }
+                                    }
+                                    Rectangle { height: 1px; background: Theme.card-stroke; }
+                                    HorizontalLayout {
+                                        spacing: 14px;
+                                        VerticalLayout { alignment: center; Toggle { on: root.lock-hide; label: L.en ? "Hide it too" : "أخفِه أيضًا"; toggled => { root.lock-option(1); } } }
+                                        VerticalLayout { layout-order: L.en ? -1 : 0;
+                                            horizontal-stretch: 1;
+                                            spacing: 2px;
+                                            Text { text: L.en ? "Hide it too" : "أخفِه أيضًا"; color: Theme.ink; horizontal-alignment: Theme.start; }
+                                            Text { text: L.en ? "File Explorer doesn't show it while it's locked." : "لا يظهر في المستكشف ما دام مقفلًا."; color: Theme.muted; font-size: Theme.fs-caption; horizontal-alignment: Theme.start; wrap: word-wrap; }
+                                        }
+                                    }
+                                    Text { text: L.en ? "These apply to the next item you lock." : "ينطبق هذان على العنصر التالي الذي تقفله."; color: Theme.faint; font-size: Theme.fs-caption; horizontal-alignment: Theme.start; }
+                                }
+                            }
+                            if root.lock-rows.length > 0: SectionHeading { text: L.en ? "In the lock list" : "في قائمة القفل"; }
+                            if root.lock-loading: HorizontalLayout { alignment: center; padding: 12px; Spinner { width: 24px; height: 24px; indeterminate: true; } }
+                            for r in root.lock-rows: Card {
+                                hoverable: false;
+                                HorizontalLayout {
+                                    padding-top: 12px;
+                                    padding-bottom: 12px;
+                                    padding-left: L.en ? 18px : 16px;
+                                    padding-right: L.en ? 16px : 18px;
+                                    spacing: 14px;
+                                    VerticalLayout {
+                                        alignment: center;
+                                        if r.busy: HorizontalLayout { alignment: center; Spinner { width: 24px; height: 24px; indeterminate: true; } }
+                                        if !r.busy && r.locked: Btn { kind: 1; text: L.en ? "Open" : "افتح"; icon: r.strong ? "\u{EA18}" : "\u{E785}"; enabled: !root.lock-busy && !r.missing; clicked => { root.lock-open(r.path); } }
+                                        if !r.busy && !r.locked: HorizontalLayout {
+                                            spacing: 6px;
+                                            Btn { kind: 2; text: L.en ? "Remove" : "أزل من القائمة"; enabled: !root.lock-busy; clicked => { root.lock-forget(r.path); } }
+                                            Btn { layout-order: L.en ? -1 : 0; kind: 0; text: L.en ? "Lock" : "اقفل"; icon: r.strong ? "\u{EA18}" : "\u{E72E}"; enabled: !root.lock-busy && !r.missing; clicked => { root.lock-relock(r.path); } }
+                                        }
+                                    }
+                                    VerticalLayout { layout-order: L.en ? -1 : 0;
+                                        horizontal-stretch: 1;
+                                        alignment: center;
+                                        spacing: 2px;
+                                        HorizontalLayout {
+                                            spacing: 8px;
+                                            alignment: L.en ? start : end;
+                                            if r.hidden: VerticalLayout { alignment: center; Tag { text: L.en ? "Hidden" : "مخفي"; tone: Theme.muted; wash: Theme.subtle-strong; } }
+                                            if r.strong: VerticalLayout { layout-order: L.en ? -1 : 0; alignment: center; Tag { text: L.en ? "Strong" : "قوي"; tone: Theme.accent; wash: Theme.accent-wash; } }
+                                            Text { layout-order: L.en ? -2 : 0; text: r.name; color: Theme.ink; font-size: Theme.fs-card; font-weight: 500; horizontal-alignment: Theme.start; overflow: elide; }
+                                        }
+                                        Text { text: r.place; color: Theme.faint; font-size: Theme.fs-caption; horizontal-alignment: Theme.start; overflow: elide; }
+                                        Text { text: r.status; color: r.missing ? Theme.danger : r.locked ? Theme.success : Theme.muted; font-size: Theme.fs-caption; horizontal-alignment: Theme.start; wrap: word-wrap; }
+                                    }
+                                    VerticalLayout { layout-order: L.en ? -2 : 0;
+                                        alignment: center;
+                                        GlyphTile {
+                                            glyph: r.locked ? "\u{E72E}" : r.kind == 0 ? "\u{E8B7}" : "\u{E8A5}";
+                                            tone: r.locked ? Theme.accent : Theme.muted;
+                                            wash: r.locked ? Theme.accent-wash : Theme.subtle-strong;
+                                        }
+                                    }
+                                }
+                            }
+                            if root.lock-drives.length > 0: SectionHeading { text: L.en ? "Drives" : "الأقراص"; }
+                            for d in root.lock-drives: Card {
+                                hoverable: false;
+                                HorizontalLayout {
+                                    padding-top: 12px;
+                                    padding-bottom: 12px;
+                                    padding-left: L.en ? 18px : 16px;
+                                    padding-right: L.en ? 16px : 18px;
+                                    spacing: 14px;
+                                    VerticalLayout {
+                                        alignment: center;
+                                        if d.busy: HorizontalLayout { alignment: center; Spinner { width: 24px; height: 24px; indeterminate: true; } }
+                                        if !d.busy: HorizontalLayout {
+                                            spacing: 6px;
+                                            if d.bl == 1: Btn { kind: 2; text: d.force ? (L.en ? "Lock anyway" : "اقفله على أي حال") : (L.en ? "Lock with BitLocker" : "اقفل بـ BitLocker"); icon: "\u{EA18}"; enabled: !root.lock-busy; clicked => { root.lock-bitlocker(d.letter); } }
+                                            if d.bl == 2: Btn { kind: 2; text: L.en ? "Open with password…" : "افتح بكلمة المرور…"; icon: "\u{E785}"; enabled: !root.lock-busy; clicked => { root.lock-bitlocker-open(d.letter); } }
+                                            if d.pin-locked: Btn { layout-order: L.en ? -1 : 0; kind: 1; text: L.en ? "Open" : "افتح"; icon: "\u{E785}"; enabled: !root.lock-busy; clicked => { root.lock-drive-open(d.letter); } }
+                                            if !d.pin-locked && d.can-pin && d.connected: Btn { layout-order: L.en ? -1 : 0; kind: 0; text: L.en ? "Lock" : "اقفل"; icon: "\u{E72E}"; enabled: !root.lock-busy && root.lock-has-pin; clicked => { root.lock-drive(d.letter); } }
+                                        }
+                                    }
+                                    VerticalLayout { layout-order: L.en ? -1 : 0;
+                                        horizontal-stretch: 1;
+                                        alignment: center;
+                                        spacing: 2px;
+                                        Text { text: d.name; color: d.connected ? Theme.ink : Theme.muted; font-size: Theme.fs-card; font-weight: 500; horizontal-alignment: Theme.start; overflow: elide; }
+                                        if d.status != "": Text { text: d.status; color: d.pin-locked ? Theme.success : Theme.muted; font-size: Theme.fs-caption; horizontal-alignment: Theme.start; wrap: word-wrap; }
+                                        if d.bitlocker != "": Text { text: d.bitlocker; color: d.bl == 2 ? Theme.success : Theme.faint; font-size: Theme.fs-caption; horizontal-alignment: Theme.start; wrap: word-wrap; }
+                                    }
+                                    VerticalLayout { layout-order: L.en ? -2 : 0;
+                                        alignment: center;
+                                        GlyphTile {
+                                            glyph: d.pin-locked || d.bl == 2 ? "\u{E72E}" : d.removable ? "\u{E88E}" : "\u{EDA2}";
+                                            tone: d.pin-locked || d.bl == 2 ? Theme.accent : Theme.muted;
+                                            wash: d.pin-locked || d.bl == 2 ? Theme.accent-wash : Theme.subtle-strong;
+                                        }
+                                    }
+                                }
+                            }
+                            SectionHeading { text: L.en ? "What the lock does" : "ما يفعله القفل"; }
+                            Card {
+                                hoverable: false;
+                                VerticalLayout {
+                                    padding-top: 14px;
+                                    padding-bottom: 14px;
+                                    padding-left: L.en ? 20px : 16px;
+                                    padding-right: L.en ? 16px : 20px;
+                                    spacing: 8px;
+                                    Text { wrap: word-wrap; color: Theme.muted; font-size: Theme.fs-caption; horizontal-alignment: Theme.start;
+                                        text: L.en ? "It adds a “deny” entry for everyone to the item's permissions. File Explorer and every app get “Access denied”, even to a file inside opened by its full path. Your files aren't changed or encrypted, so a forgotten PIN never loses anything." : "يضيف إلى أذونات العنصر سطر «منع» للجميع، فيرفض المستكشف وكل البرامج فتحه، حتى ملفًا بداخله يُفتح بمساره الكامل. ملفاتك لا تتغيّر ولا تُشفَّر، فلا يضيع شيء إن نسيت الرمز."; }
+                                    Text { wrap: word-wrap; color: Theme.muted; font-size: Theme.fs-caption; horizontal-alignment: Theme.start;
+                                        text: L.en ? "It isn't encryption. Someone with administrator rights who knows the Security tab, or who reads the disk in another PC, can still get in. For that, use BitLocker. Someone who can change the folder that holds a locked file can still delete or move the file, so lock the folder around what matters." : "ليس تشفيرًا. من يملك صلاحيات المسؤول ويعرف تبويب «الأمان»، أو يقرأ القرص في جهاز آخر، يستطيع الوصول. لذلك استعمل BitLocker. ومن يستطيع تغيير المجلد الذي فيه ملف مقفل يستطيع حذف الملف أو نقله، فاقفل المجلد حول ما يهمّك."; }
+                                    Text { wrap: word-wrap; color: Theme.muted; font-size: Theme.fs-caption; horizontal-alignment: Theme.start;
+                                        text: L.en ? "A drive locked with your PIN is hidden from File Explorer, which also refuses to open it, even when someone types its letter. Other apps and the command line can still read it. For a drive that must stay closed to everything, use BitLocker: “Lock with BitLocker” locks an encrypted drive again, and it opens only with its BitLocker password or recovery key. That needs administrator permission." : "القرص المقفل برمز يختفي من المستكشف، ويرفض المستكشف فتحه حتى لو كتب أحد حرفه. لكن البرامج الأخرى وسطر الأوامر تستطيع قراءته. فإن أردت قرصًا مغلقًا أمام كل شيء فاستعمل BitLocker: زر «اقفل بـ BitLocker» يقفل القرص المشفّر مرة أخرى، فلا يُفتح إلا بكلمة مرور BitLocker أو مفتاح الاسترداد. ويحتاج ذلك إذن المسؤول."; }
+                                    Text { wrap: word-wrap; color: Theme.muted; font-size: Theme.fs-caption; horizontal-alignment: Theme.start;
+                                        text: L.en ? "Locks aren't saved in History, so they can't be undone from there. Right-click a folder or file and choose “Show more options”, then “Lock or open with PIN”." : "القفل لا يُحفظ في «السجل»، فلا يُتراجع عنه من هناك. وفي المستكشف انقر بالزر الأيمن على مجلد أو ملف، ثم «عرض مزيد من الخيارات»، ثم «قفل أو فتح بالرمز»."; }
+                                }
+                            }
+                        }
+                    }
                     if root.view == 21: ScrollView {
                         vertical-stretch: 1;
                         VerticalLayout {
@@ -5214,5 +5602,68 @@ export component AppWindow inherits Window {
         action: root.confirm-action;
         confirmed => { root.show-confirm = false; root.confirm-accepted(); }
         close => { root.show-confirm = false; }
+    }
+    if root.show-pin: PinDialog {
+        x: 0px;
+        y: 0px;
+        width: root.width;
+        height: root.height;
+        heading: root.pin-heading;
+        body: root.pin-body;
+        mode: root.pin-mode;
+        error: root.pin-error;
+        busy: root.pin-busy;
+        action: root.pin-action;
+        forgot: root.pin-forgot-text;
+        attempt: root.pin-attempt;
+        submit(a, b) => { root.pin-submit(a, b); }
+        cancel => { root.pin-cancel(); }
+        forgot-pin => { root.pin-forgot(); }
+    }
+}
+
+// The small window of the right-click command "Lock or open with PIN".
+export component PinWindow inherits Window {
+    title: "Rust Windows Manager";
+    icon: @image-url("../assets/app-64.png");
+    width: 440px;
+    height: d.panel-height;
+    background: Theme.layer;
+    default-font-family: "IBM Plex Sans Arabic";
+    default-font-size: Theme.fs-body;
+    in property <string> heading;
+    in property <string> body;
+    in property <int> mode;
+    in property <string> error;
+    in property <bool> busy;
+    in property <string> action;
+    in property <string> forgot;
+    in property <bool> options;
+    in property <bool> strong;
+    in property <bool> hidden-too;
+    in property <int> attempt;
+    callback submit(string, string);
+    callback cancel();
+    callback forgot-pin();
+    callback toggle-option(int);
+    d := PinDialog {
+        width: root.width;
+        height: root.height;
+        scrim: false;
+        heading: root.heading;
+        body: root.body;
+        mode: root.mode;
+        error: root.error;
+        busy: root.busy;
+        action: root.action;
+        forgot: root.forgot;
+        options: root.options;
+        strong: root.strong;
+        hidden-too: root.hidden-too;
+        attempt: root.attempt;
+        submit(a, b) => { root.submit(a, b); }
+        cancel => { root.cancel(); }
+        forgot-pin => { root.forgot-pin(); }
+        toggle-option(i) => { root.toggle-option(i); }
     }
 }

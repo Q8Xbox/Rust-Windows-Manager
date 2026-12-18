@@ -77,6 +77,19 @@ pub fn junk_allowed(kinds: &[rwm_core::junk::Junk]) -> Result<(), String> {
     }
 }
 
+/// The helper locks or opens only what the app itself would: never a system or program folder,
+/// and it gives an item back only to an account (`S-1-5-…`), never to an arbitrary SID string.
+pub fn lock_allowed(path: &str, owner: Option<&str>) -> Result<(), String> {
+    rwm_core::lock::check(path, &crate::pinlock::places()).map_err(|r| format!("{path} may not be locked ({r:?})"))?;
+    if let Some(sid) = owner {
+        let ok = sid.starts_with("S-1-5-") && sid.len() <= 184 && sid[6..].bytes().all(|b| b.is_ascii_digit() || b == b'-');
+        if !ok {
+            return Err(format!("{sid} is not an account"));
+        }
+    }
+    Ok(())
+}
+
 fn arg<'a>(args: &'a [String], name: &str) -> Option<&'a str> {
     args.iter().position(|a| a == name).and_then(|i| args.get(i + 1)).map(String::as_str)
 }
@@ -158,6 +171,31 @@ pub fn run(args: &[String]) -> ExitCode {
             }
             // read only: fixed WMI queries and one event log, nothing from the request
             Request::Health => Response::Health { details: rwm_win::health::details() },
+            // a path the user chose, checked here again against the same rules as the app
+            Request::Lock { path, strong, hide } => match lock_allowed(&path, None) {
+                Err(reason) => Response::Denied { reason },
+                Ok(()) => match rwm_win::folderlock::lock(std::path::Path::new(&path), strong, hide) {
+                    Ok(d) => Response::Locked { attributes: d.attributes, owner: d.owner, volume: d.volume, file_id: d.file_id },
+                    Err(e) => Response::Failed { message: e.to_string() },
+                },
+            },
+            Request::Unlock { path, kind, owner, attributes } => match lock_allowed(&path, owner.as_deref()) {
+                Err(reason) => Response::Denied { reason },
+                Ok(()) => match rwm_win::folderlock::unlock(std::path::Path::new(&path), kind, owner.as_deref(), attributes) {
+                    Ok(()) => Response::Unlocked,
+                    Err(e) => Response::Failed { message: e.to_string() },
+                },
+            },
+            Request::BitLockerLock { letter, force } => {
+                if !letter.is_ascii_alphabetic() || letter.eq_ignore_ascii_case(&rwm_win::protect::system_letter()) {
+                    Response::Denied { reason: "not a drive this app locks".into() }
+                } else {
+                    match rwm_win::bitlocker::lock(letter, force) {
+                        Ok(code) => Response::BitLocker { code },
+                        Err(e) => Response::Failed { message: e.to_string() },
+                    }
+                }
+            }
             Request::Bye => return ExitCode::SUCCESS,
         };
         if write_frame(&mut conn, &resp).is_err() {
@@ -226,5 +264,17 @@ mod tests {
         assert!(junk_allowed(&[Junk::WindowsTemp, Junk::UpdateCache]).is_ok());
         assert!(junk_allowed(&[Junk::WindowsTemp, Junk::RecycleBin]).is_err());
         assert!(junk_allowed(&[Junk::UserTemp]).is_err());
+    }
+
+    #[test]
+    fn lock_requests_are_checked() {
+        let windir = std::env::var("SystemRoot").unwrap_or_else(|_| r"C:\Windows".into());
+        assert!(lock_allowed(&windir, None).is_err());
+        assert!(lock_allowed(r"C:\", None).is_err());
+        assert!(lock_allowed(r"D:\Private\Photos", None).is_ok());
+        assert!(lock_allowed(r"D:\Private\Photos", Some("S-1-5-21-1-2-3-1001")).is_ok());
+        assert!(lock_allowed(r"D:\Private\Photos", Some("S-1-5-32-544")).is_ok());
+        assert!(lock_allowed(r"D:\Private\Photos", Some("S-1-1-0")).is_err());
+        assert!(lock_allowed(r"D:\Private\Photos", Some("S-1-5-21-x")).is_err());
     }
 }

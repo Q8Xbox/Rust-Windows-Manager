@@ -7,7 +7,7 @@ use crate::repair::{Repair, RepairOutcome, RestorePoint};
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use std::io::{self, Read, Write};
 
-pub const PROTOCOL_VERSION: u32 = 7;
+pub const PROTOCOL_VERSION: u32 = 8;
 /// Frames larger than this are rejected (a registry write is a few hundred bytes).
 pub const MAX_FRAME: u32 = 1 << 20;
 
@@ -39,6 +39,14 @@ pub enum Request {
     RestorePoint { description: String },
     /// Read the disks' health counters and the boot history (read only).
     Health,
+    /// Lock a folder or file the user chose: a deny entry for Everyone, and with `strong`
+    /// Administrators as its owner. The helper checks the path against `lock::check` itself.
+    Lock { path: String, strong: bool, hide: bool },
+    /// Take a lock away again: the entry, then the owner (a user's SID) and the attributes.
+    Unlock { path: String, kind: crate::lock::Kind, owner: Option<String>, attributes: Option<u32> },
+    /// Lock an open BitLocker drive again; `force` takes it from apps that have files open on it.
+    /// Never the drive Windows runs from.
+    BitLockerLock { letter: char, force: bool },
     Bye,
 }
 
@@ -58,6 +66,10 @@ pub enum Response {
     Repaired { outcome: RepairOutcome },
     RestorePoint { result: RestorePoint },
     Health { details: crate::health::Details },
+    Locked { attributes: u32, owner: Option<String>, volume: u32, file_id: u64 },
+    Unlocked,
+    /// `Win32_EncryptableVolume.Lock`'s code (0 = locked).
+    BitLocker { code: u32 },
     Denied { reason: String },
     Failed { message: String },
 }

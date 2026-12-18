@@ -2816,6 +2816,187 @@ fn health_check(elevated: bool) -> Outcome {
     outcome(id, elevated, seen, f)
 }
 
+/// Folder lock on a folder made for the test: a plain lock stops reading, listing and adding,
+/// even by full path, and opening gives back the same permissions; a strong lock makes
+/// Administrators the owner and gives the owner back; a locked folder that was renamed is
+/// found again; the rules refuse system folders; the PIN and the right-click command work.
+fn lock_check(elevated: bool) -> Outcome {
+    use rwm_win::folderlock as fl;
+    let id = "tools.lock";
+    let mut f: Vec<String> = Vec::new();
+    let mut seen = Vec::new();
+    let perms = |p: &std::path::Path| fl::sddl(p).map(|s| s.replace("D:AI(", "D:(").replace("D:PAI(", "D:P(")).unwrap_or_default();
+    let base = std::path::PathBuf::from(format!(r"C:\RwmVerifyLock-{}", std::process::id()));
+    let dir = base.join("Private");
+    let note = dir.join("inner").join("note.txt");
+    let _ = std::fs::create_dir_all(dir.join("inner"));
+    let _ = std::fs::write(&note, b"private");
+    let before = (perms(&dir), perms(&note));
+
+    match fl::lock(&dir, false, true) {
+        Err(e) => f.push(format!("plain lock: {e}")),
+        Ok(done) => {
+            if std::fs::read_dir(&dir).is_ok() {
+                f.push("a locked folder still lists".into());
+            }
+            if std::fs::read(&note).is_ok() {
+                f.push("a file in a locked folder still opens by its full path".into());
+            }
+            if std::fs::write(dir.join("new.txt"), b"x").is_ok() {
+                f.push("a file can be added to a locked folder".into());
+            }
+            if !fl::is_locked(&dir).unwrap_or(false) {
+                f.push("the lock entry isn't there".into());
+            }
+            // renamed while locked: found again by its place on the disk
+            let moved = base.join("Moved");
+            let target = match std::fs::rename(&dir, &moved) {
+                Ok(()) => match fl::locate(done.volume, done.file_id) {
+                    Some(p) if rwm_core::lock::norm(&p.to_string_lossy()) == rwm_core::lock::norm(&moved.to_string_lossy()) => {
+                        seen.push("renamed while locked: found again".into());
+                        moved.clone()
+                    }
+                    other => {
+                        f.push(format!("renamed while locked: found {other:?}"));
+                        moved.clone()
+                    }
+                },
+                Err(e) => {
+                    seen.push(format!("rename refused while locked ({e})"));
+                    dir.clone()
+                }
+            };
+            match fl::unlock(&target, rwm_core::lock::Kind::Folder, None, Some(done.attributes)) {
+                Err(e) => f.push(format!("open: {e}")),
+                Ok(()) => {
+                    if std::fs::read(target.join("inner").join("note.txt")).ok().as_deref() != Some(b"private".as_slice()) {
+                        f.push("the file inside doesn't read after opening".into());
+                    }
+                    if (perms(&target), perms(&target.join("inner").join("note.txt"))) != before {
+                        f.push(format!("permissions differ after opening: {:?} -> {:?}", before, (perms(&target), perms(&target.join("inner").join("note.txt")))));
+                    }
+                    if fl::attributes(&target).ok() != Some(done.attributes) {
+                        f.push("the attributes weren't put back".into());
+                    }
+                }
+            }
+            if target != dir {
+                let _ = std::fs::rename(&target, &dir);
+            }
+        }
+    }
+
+    if elevated {
+        let owner = fl::owner(&dir).unwrap_or_default();
+        match fl::lock(&dir, true, false) {
+            Err(e) => f.push(format!("strong lock: {e}")),
+            Ok(done) => {
+                let now = fl::owner(&dir).unwrap_or_default();
+                if now != rwm_core::lock::ADMINS {
+                    f.push(format!("strong lock: the owner is {now}"));
+                }
+                if done.owner.as_deref() != Some(owner.as_str()) {
+                    f.push(format!("strong lock kept {:?} as the owner before, not {owner}", done.owner));
+                }
+                match fl::unlock(&dir, rwm_core::lock::Kind::Folder, done.owner.as_deref(), None) {
+                    Err(e) => f.push(format!("strong open: {e}")),
+                    Ok(()) => {
+                        if fl::owner(&dir).unwrap_or_default() != owner {
+                            f.push("strong open: the owner wasn't put back".into());
+                        }
+                        if perms(&dir) != before.0 {
+                            f.push("strong open: permissions differ".into());
+                        }
+                    }
+                }
+                seen.push(format!("strong lock: owner {owner} -> {now} -> back"));
+            }
+        }
+    }
+
+    let s = rwm_core::lock::State::default();
+    let windir = std::env::var("SystemRoot").unwrap_or_else(|_| r"C:\Windows".into());
+    for refused in [windir.as_str(), r"C:\", r"C:\Program Files"] {
+        if crate::pinlock::why_not(&s, std::path::Path::new(refused)).is_none() {
+            f.push(format!("{refused} may be locked"));
+        }
+    }
+    if let Some(why) = crate::pinlock::why_not(&s, &dir) {
+        f.push(format!("{} is refused: {why}", dir.display()));
+    }
+    match fl::new_pin("4821") {
+        Ok(pin) if fl::pin_matches("4821", &pin).unwrap_or(false) && !fl::pin_matches("1284", &pin).unwrap_or(true) => {}
+        other => f.push(format!("PIN: {other:?}")),
+    }
+    let had_menu = fl::has_menu();
+    if let Ok(exe) = std::env::current_exe() {
+        match fl::add_menu(&exe, "Lock or open with PIN") {
+            Ok(()) if fl::has_menu() => {}
+            other => f.push(format!("right-click command: {other:?}")),
+        }
+        if !had_menu {
+            fl::remove_menu();
+            if fl::has_menu() {
+                f.push("the right-click command wasn't removed".into());
+            }
+        }
+    }
+    let _ = std::fs::remove_dir_all(&base);
+    drive_lock_check(elevated, &mut seen, &mut f);
+    outcome(id, false, seen, f)
+}
+
+/// Drive lock: a letter no drive uses is locked and opened again (this account's Explorer
+/// policies, put back exactly), the Windows drive is refused, and BitLocker's lock answers for a
+/// drive that isn't there without locking anything.
+fn drive_lock_check(elevated: bool, seen: &mut Vec<String>, f: &mut Vec<String>) {
+    use rwm_win::protect::{drive_policy, drives, system_letter};
+    let sys = system_letter();
+    if crate::pinlock::lock_drive(sys, "").is_ok() {
+        f.push(format!("the Windows drive {sys}: was locked"));
+        let _ = crate::pinlock::open_drive(sys);
+    }
+    let Some(free) = ('L'..='Y').rev().find(|l| drives().iter().all(|d| d.letter != *l)) else {
+        seen.push("drive lock: no free letter to try".into());
+        return;
+    };
+    let before = drive_policy(rwm_core::Hive::CurrentUser);
+    let b = rwm_core::lock::drive_bit(free);
+    match crate::pinlock::lock_drive(free, "Verify") {
+        Err(e) => f.push(format!("drive lock {free}: {e}")),
+        Ok(()) => {
+            let locked = drive_policy(rwm_core::Hive::CurrentUser);
+            if locked.0 & b == 0 || locked.1 & b == 0 {
+                f.push(format!("drive lock {free}: policies are {locked:?}"));
+            }
+            let s = crate::pinlock::load();
+            if !crate::pinlock::drive_locked(&s, locked, free) {
+                f.push(format!("drive lock {free}: not listed as locked"));
+            }
+            if let Err(e) = crate::pinlock::open_drive(free) {
+                f.push(format!("drive open {free}: {e}"));
+            }
+            let after = drive_policy(rwm_core::Hive::CurrentUser);
+            if after != before {
+                f.push(format!("drive open {free}: policies {before:?} -> {after:?}"));
+            }
+            if crate::pinlock::load().drive(free).is_some() {
+                f.push(format!("drive open {free}: still listed"));
+            }
+            seen.push(format!("drive lock {free}: {before:?} -> {locked:?} -> {after:?}"));
+        }
+    }
+    seen.push(format!("BitLocker on {sys}: {:?}", rwm_win::bitlocker::protection(sys)));
+    if elevated {
+        match rwm_win::bitlocker::lock(free, false) {
+            Ok(rwm_win::bitlocker::LOCK_NOT_FOUND) => seen.push(format!("BitLocker lock {free}: no such volume")),
+            Ok(code) => f.push(format!("BitLocker lock {free}: code {code:#x}")),
+            // Windows editions without BitLocker have no such WMI namespace
+            Err(e) => seen.push(format!("BitLocker lock {free}: {e}")),
+        }
+    }
+}
+
 /// Security check: the read-only probes answer, and every row it builds is complete. The hidden
 /// tweaks its fixes stage are cycled with the rest of the catalog.
 fn checkup_check(e: &Engine, ex: &mut Router) -> Outcome {
@@ -2979,6 +3160,7 @@ fn tool_checks(e: &Engine, ex: &mut Router, elevated: bool) -> Vec<Outcome> {
     out.push(scan_check(e, ex));
     out.push(maintenance_check(elevated));
     out.push(health_check(elevated));
+    out.push(lock_check(elevated));
     out.push(net_wifi_check());
     out.push(net_connections_check());
     out.push(prot_drives_check(e, ex));

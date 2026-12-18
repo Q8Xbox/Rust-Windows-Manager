@@ -30,11 +30,16 @@ use windows::core::{BSTR, PCWSTR};
 const STORAGE: &str = r"ROOT\Microsoft\Windows\Storage";
 
 fn connect() -> io::Result<IWbemServices> {
+    connect_to(STORAGE)
+}
+
+/// A WMI namespace on this PC.
+pub(crate) fn connect_to(namespace: &str) -> io::Result<IWbemServices> {
     unsafe {
         let _ = CoInitializeEx(None, COINIT_MULTITHREADED);
         let loc: IWbemLocator = CoCreateInstance(&WbemLocator, None, CLSCTX_INPROC_SERVER).map_err(os_err)?;
         let svc = loc
-            .ConnectServer(&BSTR::from(STORAGE), &BSTR::new(), &BSTR::new(), &BSTR::new(), 0, &BSTR::new(), None)
+            .ConnectServer(&BSTR::from(namespace), &BSTR::new(), &BSTR::new(), &BSTR::new(), 0, &BSTR::new(), None)
             .map_err(os_err)?;
         // RPC_C_AUTHN_WINNT, RPC_C_AUTHZ_NONE
         CoSetProxyBlanket(&svc, 10, 0, PCWSTR::null(), RPC_C_AUTHN_LEVEL_CALL, RPC_C_IMP_LEVEL_IMPERSONATE, None, EOAC_NONE)
@@ -43,7 +48,7 @@ fn connect() -> io::Result<IWbemServices> {
     }
 }
 
-fn query(svc: &IWbemServices, wql: &str) -> io::Result<Vec<IWbemClassObject>> {
+pub(crate) fn query(svc: &IWbemServices, wql: &str) -> io::Result<Vec<IWbemClassObject>> {
     let en: IEnumWbemClassObject = unsafe {
         svc.ExecQuery(&BSTR::from("WQL"), &BSTR::from(wql), WBEM_FLAG_FORWARD_ONLY | WBEM_FLAG_RETURN_IMMEDIATELY, None)
     }
@@ -102,7 +107,7 @@ fn text(o: &IWbemClassObject, name: &str) -> String {
 }
 
 /// WMI gives 64-bit numbers as text.
-fn num(o: &IWbemClassObject, name: &str) -> Option<u64> {
+pub(crate) fn num(o: &IWbemClassObject, name: &str) -> Option<u64> {
     match get(o, name)? {
         Val::Num(n) => u64::try_from(n).ok(),
         Val::Text(s) => s.trim().parse().ok(),

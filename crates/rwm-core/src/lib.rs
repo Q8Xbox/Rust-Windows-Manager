@@ -4,6 +4,7 @@
 pub mod health;
 pub mod ipc;
 pub mod journal;
+pub mod lock;
 pub mod junk;
 pub mod policy;
 pub mod reg;

@@ -184,6 +184,20 @@ pub fn uninstall(args: &[String]) -> ExitCode {
         return ExitCode::FAILURE;
     }
 
+    // Something still locked would stay locked with no app to open it with the PIN.
+    let locked = crate::pinlock::load().locked_count();
+    if locked > 0 {
+        say(
+            &lf!(
+                "{} بالرمز. افتحها من صفحة «قفل المجلدات» في البرنامج، ثم أعد الإزالة.\n\nإن نسيت الرمز فاختر «نسيت الرمز؟» هناك.",
+                "{} with a PIN. Open them on the Folder lock page in the app, then uninstall again.\n\nIf you forgot the PIN, choose “Forgot your PIN?” there.",
+                crate::lang::count(locked, ["عنصر واحد مقفل", "عنصران مقفلان", "عناصر مقفلة", "عنصرًا مقفلًا"], ["item is locked", "items are locked"])
+            ),
+            true,
+        );
+        return ExitCode::FAILURE;
+    }
+
     if !quiet {
         let mut text = String::from(l!(
             "هل تريد إزالة Rust Windows Manager من هذا الجهاز؟\n\nالتغييرات التي طبّقتها على Windows تبقى كما هي. إن أردت التراجع عنها فافتح «السجل» في البرنامج قبل الإزالة.",
@@ -242,6 +256,7 @@ pub fn uninstall(args: &[String]) -> ExitCode {
     for l in shortcuts() {
         os::remove_shortcut_to(&l, &exe);
     }
+    rwm_win::folderlock::remove_menu();
     let _ = os::remove_uninstall_entry(KEY);
     let mut kept_hidden = false;
     if delete_history {
@@ -280,6 +295,7 @@ fn remove_data() -> bool {
         "updates.json",
         "ignored-changes.json",
         "repairs.json",
+        "locks.json",
         "language",
     ] {
         let _ = std::fs::remove_file(base.join(f));

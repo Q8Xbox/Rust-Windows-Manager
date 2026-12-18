@@ -214,6 +214,58 @@ impl Router {
         }
     }
 
+    /// Locks a folder or file. A strong lock always needs administrator rights (the helper,
+    /// unless this process has them); a plain one runs here, and goes to the helper only when
+    /// Windows refuses this account.
+    pub fn lock(&mut self, path: &std::path::Path, strong: bool, hide: bool) -> Result<rwm_win::folderlock::Locked, String> {
+        let here = !self.force_broker && (is_elevated() || !strong);
+        if here {
+            match rwm_win::folderlock::lock(path, strong, hide) {
+                Ok(d) => return Ok(d),
+                Err(e) if e.kind() != std::io::ErrorKind::PermissionDenied || is_elevated() => return Err(e.to_string()),
+                Err(_) => {}
+            }
+        }
+        match self.broker()?.ask(&Request::Lock { path: path.to_string_lossy().into_owned(), strong, hide }) {
+            Ok(Response::Locked { attributes, owner, volume, file_id }) => Ok(rwm_win::folderlock::Locked { attributes, owner, volume, file_id }),
+            Ok(other) => Err(format!("unexpected helper reply: {other:?}")),
+            Err(e) => Err(e),
+        }
+    }
+
+    /// Opens a locked item: here when this account may change it, else through the helper.
+    pub fn unlock(&mut self, path: &std::path::Path, kind: rwm_core::lock::Kind, owner: Option<String>, attributes: Option<u32>) -> Result<(), String> {
+        let here = !self.force_broker && (is_elevated() || owner.is_none());
+        if here {
+            match rwm_win::folderlock::unlock(path, kind, owner.as_deref(), attributes) {
+                Ok(()) => return Ok(()),
+                Err(e) if e.kind() != std::io::ErrorKind::PermissionDenied || is_elevated() => return Err(e.to_string()),
+                Err(_) => {}
+            }
+        }
+        match self.broker()?.ask(&Request::Unlock { path: path.to_string_lossy().into_owned(), kind, owner, attributes }) {
+            Ok(Response::Unlocked) => Ok(()),
+            Ok(other) => Err(format!("unexpected helper reply: {other:?}")),
+            Err(e) => Err(e),
+        }
+    }
+
+    /// Locks an open BitLocker drive: `Win32_EncryptableVolume.Lock`'s code. Administrators only,
+    /// so through the helper unless this app already has those rights.
+    pub fn bitlocker_lock(&mut self, letter: char, force: bool) -> Result<u32, String> {
+        if letter.eq_ignore_ascii_case(&rwm_win::protect::system_letter()) {
+            return Err("Windows runs from this drive".into());
+        }
+        if !self.force_broker && is_elevated() {
+            return rwm_win::bitlocker::lock(letter, force).map_err(|e| e.to_string());
+        }
+        match self.broker()?.ask(&Request::BitLockerLock { letter, force }) {
+            Ok(Response::BitLocker { code }) => Ok(code),
+            Ok(other) => Err(format!("unexpected helper reply: {other:?}")),
+            Err(e) => Err(e),
+        }
+    }
+
     /// A saved Wi-Fi password: read here when Windows allows it, else through the helper.
     pub fn wifi_password(&mut self, interface: &str, name: &str) -> Result<Option<String>, String> {
         match rwm_win::wifi::password(interface, name) {

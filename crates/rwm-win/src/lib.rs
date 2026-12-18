@@ -3,11 +3,13 @@
 pub mod apppaths;
 pub mod apps;
 pub mod appx;
+pub mod bitlocker;
 pub mod clean;
 pub mod diskscan;
 pub mod dupes;
 pub mod events;
 pub mod files;
+pub mod folderlock;
 pub mod hardware;
 pub mod health;
 pub mod hosts;

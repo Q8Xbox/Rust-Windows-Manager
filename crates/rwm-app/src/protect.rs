@@ -218,6 +218,8 @@ pub struct Snapshot {
     /// (NoDrives, NoViewOnDrive) for this user and for every user.
     pub user: (u32, u32),
     pub machine: (u32, u32),
+    /// Drives locked with the PIN on the Folder lock page: this page leaves them alone.
+    pub pin: u32,
     /// SettingsPageVisibility, as it is.
     pub pages: Option<String>,
 }
@@ -229,6 +231,7 @@ pub fn load() -> Snapshot {
         drives: rwm_win::protect::drives(),
         user: rwm_win::protect::drive_policy(Hive::CurrentUser),
         machine: rwm_win::protect::drive_policy(Hive::LocalMachine),
+        pin: crate::pinlock::load().drives.iter().fold(0, |m, d| m | bit(d.letter)),
         pages: match rwm_win::registry::read(&settings_pages_target()) {
             Ok(Some(RegData::Sz(s) | RegData::ExpandSz(s))) if !s.trim().is_empty() => Some(s),
             _ => None,
@@ -513,7 +516,15 @@ impl Protect {
 
     // ------------------------------------------------------------------ drives
 
+    fn pin_locked(&self, letter: char) -> bool {
+        self.snap.as_ref().is_some_and(|s| s.pin & bit(letter) != 0)
+    }
+
     pub fn toggle_drive(&mut self, letter: char, access: bool) {
+        // opening a drive locked with the PIN needs the PIN
+        if self.pin_locked(letter) {
+            return;
+        }
         let now = self.drive_now(letter);
         let mut want = self.drives.get(&letter).copied().unwrap_or(now);
         if access {
@@ -573,6 +584,7 @@ impl Protect {
                 places.push(l!("يعمل منه Windows", "Windows runs from it").into());
             }
             let system = d.is_some_and(|d| d.system);
+            let pin = self.pin_locked(l);
             let state = match (hide, deny) {
                 (false, false) => "",
                 (true, false) => l!("مخفي من «هذا الكمبيوتر»، ويفتح إن كتبت مساره", "Hidden from This PC; opens if you type its path"),
@@ -584,12 +596,14 @@ impl Protect {
                 id: format!("d:{l}").into(),
                 title: name.into(),
                 places: places.join(crate::lang::comma()).into(),
+                locked: pin,
+                lock_text: if pin { l!("مقفل برمز، ويُفتح من صفحة «قفل المجلدات»", "Locked with a PIN; open it on the Folder lock page").into() } else { "".into() },
                 detail: if by_admin { l!("تخفيه أيضًا سياسة لكل المستخدمين، لا تغيّرها هذه الصفحة", "Also hidden by a policy for all users, which this page doesn't change").into() } else { state.into() },
                 on: !hide,
                 staged: staged.is_some(),
                 on_text: l!("ظاهر", "Shown").into(),
                 off_text: l!("مخفي", "Hidden").into(),
-                action: if system && !deny { "".into() } else if deny { l!("اسمح بفتحه", "Allow opening").into() } else { l!("امنع فتحه", "Block opening").into() },
+                action: if pin || (system && !deny) { "".into() } else if deny { l!("اسمح بفتحه", "Allow opening").into() } else { l!("امنع فتحه", "Block opening").into() },
                 tag: if deny { l!("لا يفتح", "Won't open").into() } else { "".into() },
                 warn: deny,
                 note: if staged.is_some() { l!("يتغيّر بعد التطبيق وإعادة فتح نوافذ المستكشف", "Changes when you apply and reopen File Explorer windows").into() } else { "".into() },
@@ -760,6 +774,10 @@ impl Protect {
             let (mut hide, mut deny) = s.user;
             for (l, (h, d)) in &self.drives {
                 let b = bit(*l);
+                // locked with the PIN since it was staged: left as it is
+                if s.pin & b != 0 {
+                    continue;
+                }
                 hide = if *h { hide | b } else { hide & !b };
                 deny = if *d { deny | b } else { deny & !b };
             }
@@ -987,6 +1005,7 @@ mod tests {
             drives: vec![Drive { letter: 'C', label: String::new(), kind: DriveKind::Fixed, total: 1, free: 1, system: true }],
             user: (0, 0),
             machine: (0, 0),
+            pin: 0,
             pages: Some("hide:about".into()),
         }
     }

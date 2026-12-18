@@ -6,6 +6,7 @@
 //!   rwm.exe --broker …          elevated helper, started by the app through UAC
 //!   rwm.exe --blocked <program> started by Windows instead of a program blocked on the Protection page
 //!   rwm.exe --uninstall         what Settings > Apps runs to remove the installed copy
+//!   rwm.exe pin-lock <path>     the right-click command that locks or opens with a PIN
 
 // First, so l! and lf! are in scope in every module below.
 #[macro_use]
@@ -22,6 +23,7 @@ mod maintenance;
 mod manage;
 mod menus;
 mod modes;
+mod pinlock;
 mod network;
 mod programs;
 mod protect;
@@ -43,6 +45,8 @@ fn main() -> ExitCode {
         Some("--broker") => broker::run(&args[1..]),
         Some(rwm_core::policy::BLOCKED_ARG) => protect::blocked_start(&args[1..]),
         Some("--uninstall") => install::uninstall(&args[1..]),
+        // the right-click command "Lock or open with PIN": a small window, no console
+        Some("pin-lock") => ui::pin_lock(args.get(1).map(String::as_str)),
         #[cfg(feature = "shots")]
         Some("--shots") => ui::shots(
             std::path::Path::new(args.get(1).map(String::as_str).unwrap_or("shots")),

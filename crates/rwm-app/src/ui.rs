@@ -162,6 +162,14 @@ const PAGES: &[(&str, &str, &str, &str, &str, &str)] = &[
         "\u{E7FC}",
     ),
     (
+        "lock",
+        "قفل المجلدات",
+        "Folder lock",
+        "اقفل المجلدات والملفات والأقراص برمز، فلا يفتحها أحد حتى يُكتب الرمز. ملفاتك لا تتغيّر ولا تُشفَّر.",
+        "Lock folders, files and drives with a PIN, so no one opens them until the PIN is typed. Your files aren't changed or encrypted.",
+        "\u{E72E}",
+    ),
+    (
         "cleaner",
         "التنظيف",
         "Cleanup",
@@ -315,7 +323,7 @@ fn glyph(name: &str) -> &'static str {
     }
 }
 
-const TOOL_PAGES: [&str; 18] = [
+const TOOL_PAGES: [&str; 19] = [
     "system",
     "processes",
     "startup",
@@ -326,6 +334,7 @@ const TOOL_PAGES: [&str; 18] = [
     "checkup",
     "health",
     "modes",
+    "lock",
     "cleaner",
     "disk",
     "duplicates",
@@ -392,6 +401,7 @@ struct Model {
     modes: crate::modes::Modes,
     health: crate::health::HealthPage,
     upgrades: crate::upgrades::Upgrades,
+    lock: crate::pinlock::LockPage,
 }
 
 thread_local! {
@@ -1074,6 +1084,7 @@ fn view_of(page: &str, searching: bool) -> i32 {
         "checkup" => 19,
         "modes" => 20,
         "health" => 21,
+        "lock" => 22,
         _ => 1,
     }
 }
@@ -1434,6 +1445,33 @@ fn render(ui: &AppWindow) {
             ui.set_boot_sub(bs.into());
             ui.set_boot_rows(ModelRc::new(VecModel::from(boots)));
             ui.set_slow_rows(ModelRc::new(VecModel::from(slow)));
+        }
+        if page.0 == "lock" {
+            let l = &m.lock;
+            ui.set_lock_has_pin(l.has_pin());
+            ui.set_lock_loading(l.state.is_none());
+            ui.set_lock_busy(l.busy.is_some());
+            ui.set_lock_strong(l.strong);
+            ui.set_lock_hide(l.hide);
+            let (head, sub) = l.head();
+            ui.set_lock_head(head.into());
+            ui.set_lock_sub(sub.into());
+            ui.set_lock_rows(ModelRc::new(VecModel::from(l.rows())));
+            ui.set_lock_drives(ModelRc::new(VecModel::from(l.drive_rows())));
+        }
+        match m.lock.dialog().filter(|_| page.0 == "lock") {
+            Some((heading, body, mode, action, forgot)) => {
+                ui.set_pin_heading(heading.into());
+                ui.set_pin_body(body.into());
+                ui.set_pin_mode(mode);
+                ui.set_pin_action(action.into());
+                ui.set_pin_forgot_text(forgot.into());
+                ui.set_pin_error(m.lock.error.clone().into());
+                ui.set_pin_busy(m.lock.busy.is_some());
+                ui.set_pin_attempt(m.lock.attempt);
+                ui.set_show_pin(true);
+            }
+            None => ui.set_show_pin(false),
         }
         // a mode undone from History is no longer on
         m.modes.sync(&m.engine.journal);
@@ -3299,6 +3337,235 @@ fn run_upgrades(ui: &AppWindow, ids: Vec<String>) {
     });
 }
 
+/// Reads the lock list and brings it in line with the disk, on a worker thread.
+fn load_locks(ui: &AppWindow) {
+    if with(|m| m.lock.loading) {
+        return;
+    }
+    with(|m| m.lock.loading = true);
+    let weak = ui.as_weak();
+    std::thread::spawn(move || {
+        let snap = crate::pinlock::snapshot();
+        if snap.state.pin.is_some() {
+            crate::pinlock::refresh_menu();
+        }
+        let _ = slint::invoke_from_event_loop(move || {
+            let Some(ui) = weak.upgrade() else { return };
+            with(|m| {
+                m.lock.loading = false;
+                lock_take(m, snap);
+            });
+            render(&ui);
+        });
+    });
+}
+
+/// Puts a fresh read of the lock list in place, and tells the Protection page which drives
+/// are locked now, so it never writes over them.
+fn lock_take(m: &mut Model, snap: crate::pinlock::Snapshot) {
+    let pin = snap.state.drives.iter().fold(0, |a, d| a | rwm_core::lock::drive_bit(d.letter));
+    if let Some(p) = &mut m.protect.snap {
+        p.user = snap.masks;
+        p.pin = pin;
+    }
+    m.lock.take(snap);
+}
+
+/// Locks or opens on a worker thread (`busy` names the listed item), then reads the list again.
+fn lock_job(ui: &AppWindow, busy: String, job: impl FnOnce(&mut Router) -> Result<(String, String), String> + Send + 'static) {
+    let Some(router) = with(|m| {
+        if m.lock.busy.is_some() {
+            return None;
+        }
+        m.lock.busy = Some(busy);
+        Some(m.router.clone())
+    }) else {
+        return;
+    };
+    render(ui);
+    let weak = ui.as_weak();
+    std::thread::spawn(move || {
+        let r = job(&mut router.lock().unwrap_or_else(|p| p.into_inner()));
+        let snap = crate::pinlock::snapshot();
+        let _ = slint::invoke_from_event_loop(move || {
+            let Some(ui) = weak.upgrade() else { return };
+            with(|m| {
+                m.lock.busy = None;
+                lock_take(m, snap);
+                m.tray = match r {
+                    Ok((text, detail)) => (TRAY_DONE, text, detail),
+                    Err(e) => (TRAY_ERROR, l!("لم يتغيّر شيء.", "Nothing changed.").into(), e),
+                };
+            });
+            render(&ui);
+        });
+    });
+}
+
+/// Locks an open BitLocker drive through the helper. When apps are using it, the button turns
+/// into "Lock anyway", which takes the drive from them.
+fn bitlocker_lock(ui: &AppWindow, letter: char) {
+    let key = crate::pinlock::drive_key(letter);
+    let Some((router, force)) = with(|m| {
+        if m.lock.busy.is_some() {
+            return None;
+        }
+        m.lock.busy = Some(key);
+        Some((m.router.clone(), m.lock.force == Some(letter)))
+    }) else {
+        return;
+    };
+    render(ui);
+    let weak = ui.as_weak();
+    std::thread::spawn(move || {
+        let code = router.lock().unwrap_or_else(|p| p.into_inner()).bitlocker_lock(letter, force);
+        let snap = crate::pinlock::snapshot();
+        let _ = slint::invoke_from_event_loop(move || {
+            let Some(ui) = weak.upgrade() else { return };
+            with(|m| {
+                m.lock.busy = None;
+                lock_take(m, snap);
+                m.lock.force = None;
+                m.tray = match code.and_then(|c| if c == rwm_win::bitlocker::LOCK_IN_USE { Err(String::new()) } else { crate::pinlock::bitlocker_result(c) }) {
+                    Ok(()) => (
+                        TRAY_DONE,
+                        lf!("أقفل BitLocker القرص {}.", "BitLocker locked drive {}.", crate::ui::ltr(&format!("{letter}:"))),
+                        l!("يُفتح بكلمة مرور BitLocker أو مفتاح الاسترداد.", "It opens with its BitLocker password or recovery key.").into(),
+                    ),
+                    Err(e) if e.is_empty() => {
+                        m.lock.force = Some(letter);
+                        (TRAY_ERROR, l!("لم يُقفل القرص.", "The drive wasn't locked.").into(), crate::pinlock::bitlocker_result(rwm_win::bitlocker::LOCK_IN_USE).unwrap_err())
+                    }
+                    Err(e) => (TRAY_ERROR, l!("لم يُقفل القرص.", "The drive wasn't locked.").into(), e),
+                };
+            });
+            render(&ui);
+        });
+    });
+}
+
+/// The PIN dialog's button: saves or checks the PIN on a worker thread (it takes a moment on
+/// purpose), then goes on with what it was asked for.
+fn pin_submit(ui: &AppWindow, first: String, second: String) {
+    use crate::pinlock::{Ask, PinCheck};
+    let Some(ask) = with(|m| if m.lock.busy.is_some() { None } else { m.lock.ask.clone() }) else { return };
+    with(|m| {
+        m.lock.busy = Some(String::new());
+        m.lock.error.clear();
+    });
+    render(ui);
+    let weak = ui.as_weak();
+    std::thread::spawn(move || {
+        enum Next {
+            Done(String),
+            Ask(Ask),
+            Wrong(String),
+            Open(String),
+            OpenDrive(char),
+        }
+        let next = match &ask {
+            Ask::NewPin | Ask::ChangeNew | Ask::AfterForgot => match crate::pinlock::set_pin(&first, &second) {
+                Ok(()) => Next::Done(l!("حُفظ الرمز.", "PIN saved.").into()),
+                Err(e) => Next::Wrong(e),
+            },
+            Ask::ChangeOld | Ask::Open(_) | Ask::OpenDrive(_) => match crate::pinlock::check_pin(&first) {
+                PinCheck::Right if ask == Ask::ChangeOld => Next::Ask(Ask::ChangeNew),
+                PinCheck::Right => match &ask {
+                    Ask::Open(p) => Next::Open(p.clone()),
+                    Ask::OpenDrive(c) => Next::OpenDrive(*c),
+                    _ => unreachable!(),
+                },
+                other => Next::Wrong(crate::pinlock::pin_error(&other)),
+            },
+        };
+        let s = crate::pinlock::load();
+        let _ = slint::invoke_from_event_loop(move || {
+            let Some(ui) = weak.upgrade() else { return };
+            let open = with(|m| {
+                m.lock.busy = None;
+                m.lock.state = Some(s);
+                match next {
+                    Next::Done(text) => {
+                        m.lock.ask = None;
+                        m.tray = (TRAY_DONE, text, String::new());
+                        None
+                    }
+                    Next::Ask(a) => {
+                        m.lock.ask = Some(a);
+                        m.lock.attempt += 1;
+                        None
+                    }
+                    Next::Wrong(e) => {
+                        m.lock.error = e;
+                        m.lock.attempt += 1;
+                        None
+                    }
+                    Next::Open(p) => {
+                        m.lock.ask = None;
+                        Some(Ok(p))
+                    }
+                    Next::OpenDrive(c) => {
+                        m.lock.ask = None;
+                        Some(Err(c))
+                    }
+                }
+            });
+            match open {
+                Some(Ok(p)) => lock_job(&ui, p.clone(), move |r| {
+                    let item = crate::pinlock::open(r, &p)?;
+                    Ok((lf!("فُتح «{}».", "“{}” is open.", item.name()), l!("يبقى مفتوحًا حتى تقفله.", "It stays open until you lock it.").into()))
+                }),
+                Some(Err(c)) => lock_job(&ui, crate::pinlock::drive_key(c), move |_| {
+                    crate::pinlock::open_drive(c)?;
+                    Ok((
+                        lf!("فُتح القرص {}.", "Drive {} is open.", crate::ui::ltr(&format!("{c}:"))),
+                        l!("أعد فتح نوافذ المستكشف لتراه. يبقى مفتوحًا حتى تقفله.", "Reopen File Explorer windows to see it. It stays open until you lock it.").into(),
+                    ))
+                }),
+                None => {}
+            }
+            render(&ui);
+        });
+    });
+}
+
+/// "Forgot your PIN?": Windows Hello or administrator permission, then a new PIN.
+fn pin_forgot(ui: &AppWindow) {
+    if with(|m| m.lock.busy.is_some()) {
+        return;
+    }
+    let window = window_handle(ui).unwrap_or(0);
+    with(|m| {
+        m.lock.busy = Some(String::new());
+        m.lock.error.clear();
+    });
+    render(ui);
+    let weak = ui.as_weak();
+    std::thread::spawn(move || {
+        let r = crate::pinlock::confirm_owner(window);
+        let _ = slint::invoke_from_event_loop(move || {
+            let Some(ui) = weak.upgrade() else { return };
+            with(|m| {
+                m.lock.busy = None;
+                match r {
+                    Ok(()) => {
+                        m.lock.ask = Some(crate::pinlock::Ask::AfterForgot);
+                        m.lock.attempt += 1;
+                    }
+                    Err(e) => {
+                        if m.lock.ask.is_none() {
+                            m.tray = (TRAY_ERROR, l!("لم يُغيَّر الرمز.", "The PIN wasn't changed.").into(), e);
+                        } else {
+                            m.lock.error = e;
+                        }
+                    }
+                }
+            });
+            render(&ui);
+        });
+    });
+}
+
 /// Read the disks' health (no permission needed) on a worker thread, once per visit.
 fn load_disks(ui: &AppWindow) {
     if with(|m| m.health.loading || matches!(m.health.disks, Some(Ok(_)))) {
@@ -3497,9 +3764,16 @@ fn rgb(c: u32) -> slint::Color {
 
 /// Follow the user's Windows accent, unless it is amber/yellow: that hue means "waiting" here.
 fn apply_accent(ui: &AppWindow) {
-    let Some(p) = rwm_win::system::accent_palette() else {
-        return;
-    };
+    if let Some((light, dark)) = accent_pair() {
+        let theme = ui.global::<Theme>();
+        theme.set_accent_light(light);
+        theme.set_accent_dark(dark);
+    }
+}
+
+/// The accent for light and for dark backgrounds, unless the Windows accent is amber/yellow.
+fn accent_pair() -> Option<(slint::Color, slint::Color)> {
+    let p = rwm_win::system::accent_palette()?;
     let base = rgb(p[3]);
     let (r, g, b) = (
         base.red() as f32 / 255.0,
@@ -3518,15 +3792,14 @@ fn apply_accent(ui: &AppWindow) {
         60.0 * ((r - g) / (max - min) + 4.0)
     };
     if sat > 0.3 && (20.0..=70.0).contains(&hue) {
-        return;
+        return None;
     }
-    let theme = ui.global::<Theme>();
-    theme.set_accent_light(rgb(p[4])); // Dark1 on light backgrounds
-    theme.set_accent_dark(rgb(p[1])); // Light2 on dark backgrounds
+    // Dark1 on light backgrounds, Light2 on dark backgrounds
+    Some((rgb(p[4]), rgb(p[1])))
 }
 
 /// The native window handle, for dialogs owned by the window.
-fn window_handle(ui: &AppWindow) -> Option<isize> {
+fn window_handle<C: ComponentHandle>(ui: &C) -> Option<isize> {
     use raw_window_handle::{HasWindowHandle, RawWindowHandle};
     use slint::winit_030::WinitWindowAccessor;
     ui.window()
@@ -3590,6 +3863,7 @@ fn build() -> Option<AppWindow> {
         scan: crate::scan::Scan::default(),
         health: crate::health::HealthPage::default(),
         upgrades: crate::upgrades::Upgrades::default(),
+        lock: crate::pinlock::LockPage::default(),
         modes: {
             let mut md = crate::modes::Modes::load();
             md.load_plans();
@@ -3660,6 +3934,180 @@ fn build() -> Option<AppWindow> {
         if let Some(ui) = w.upgrade() {
             read_health_details(&ui);
         }
+    });
+    let w = ui.as_weak();
+    ui.on_lock_new_pin(move || {
+        let Some(ui) = w.upgrade() else { return };
+        with(|m| {
+            m.lock.ask = Some(crate::pinlock::Ask::NewPin);
+            m.lock.error.clear();
+        });
+        render(&ui);
+    });
+    let w = ui.as_weak();
+    ui.on_lock_change_pin(move || {
+        let Some(ui) = w.upgrade() else { return };
+        with(|m| {
+            m.lock.ask = Some(crate::pinlock::Ask::ChangeOld);
+            m.lock.error.clear();
+        });
+        render(&ui);
+    });
+    let w = ui.as_weak();
+    ui.on_lock_forgot(move || {
+        if let Some(ui) = w.upgrade() {
+            pin_forgot(&ui);
+        }
+    });
+    let w = ui.as_weak();
+    ui.on_pin_forgot(move || {
+        if let Some(ui) = w.upgrade() {
+            pin_forgot(&ui);
+        }
+    });
+    let w = ui.as_weak();
+    ui.on_pin_cancel(move || {
+        let Some(ui) = w.upgrade() else { return };
+        with(|m| {
+            if m.lock.busy.as_deref() != Some("") {
+                m.lock.ask = None;
+                m.lock.error.clear();
+            }
+        });
+        render(&ui);
+    });
+    let w = ui.as_weak();
+    ui.on_pin_submit(move |a, b| {
+        if let Some(ui) = w.upgrade() {
+            pin_submit(&ui, a.to_string(), b.to_string());
+        }
+    });
+    let w = ui.as_weak();
+    ui.on_lock_option(move |i| {
+        let Some(ui) = w.upgrade() else { return };
+        with(|m| {
+            if i == 0 {
+                m.lock.strong = !m.lock.strong;
+            } else {
+                m.lock.hide = !m.lock.hide;
+            }
+        });
+        render(&ui);
+    });
+    let w = ui.as_weak();
+    ui.on_lock_open(move |path| {
+        let Some(ui) = w.upgrade() else { return };
+        with(|m| {
+            m.lock.ask = Some(crate::pinlock::Ask::Open(path.to_string()));
+            m.lock.error.clear();
+        });
+        render(&ui);
+    });
+    let w = ui.as_weak();
+    ui.on_lock_drive(move |letter| {
+        let Some(ui) = w.upgrade() else { return };
+        let Some(c) = letter.chars().next() else { return };
+        let label = with(|m| {
+            m.protect.drives.remove(&c);
+            m.lock.drives.iter().find(|d| d.letter == c).map(|d| d.label.clone()).unwrap_or_default()
+        });
+        lock_job(&ui, crate::pinlock::drive_key(c), move |_| {
+            crate::pinlock::lock_drive(c, &label)?;
+            Ok((
+                lf!("قُفل القرص {}.", "Drive {} is locked.", crate::ui::ltr(&format!("{c}:"))),
+                l!("لا يظهر في نوافذ المستكشف الجديدة ولا يفتح فيها حتى تفتحه بالرمز.", "New File Explorer windows won't show it or open it until you open it with your PIN.").into(),
+            ))
+        });
+    });
+    let w = ui.as_weak();
+    ui.on_lock_drive_open(move |letter| {
+        let Some(ui) = w.upgrade() else { return };
+        let Some(c) = letter.chars().next() else { return };
+        with(|m| {
+            m.lock.ask = Some(crate::pinlock::Ask::OpenDrive(c));
+            m.lock.error.clear();
+        });
+        render(&ui);
+    });
+    let w = ui.as_weak();
+    ui.on_lock_bitlocker(move |letter| {
+        if let (Some(ui), Some(c)) = (w.upgrade(), letter.chars().next()) {
+            bitlocker_lock(&ui, c);
+        }
+    });
+    let w = ui.as_weak();
+    ui.on_lock_bitlocker_open(move |letter| {
+        let Some(ui) = w.upgrade() else { return };
+        let Some(c) = letter.chars().next() else { return };
+        match rwm_win::bitlocker::ask_password(c) {
+            // read the drives again once Windows' window closes
+            Ok(mut child) => {
+                let weak = ui.as_weak();
+                std::thread::spawn(move || {
+                    let _ = child.wait();
+                    let _ = slint::invoke_from_event_loop(move || {
+                        if let Some(ui) = weak.upgrade() {
+                            load_locks(&ui);
+                        }
+                    });
+                });
+            }
+            Err(e) => {
+                with(|m| m.tray = (TRAY_ERROR, l!("تعذّر فتح نافذة BitLocker.", "Couldn't open the BitLocker window.").into(), e.to_string()));
+                render(&ui);
+            }
+        }
+    });
+    let w = ui.as_weak();
+    ui.on_lock_relock(move |path| {
+        let Some(ui) = w.upgrade() else { return };
+        let p = path.to_string();
+        lock_job(&ui, p.clone(), move |r| {
+            let item = crate::pinlock::lock(r, std::path::Path::new(&p), false, false)?;
+            Ok((lf!("قُفل «{}».", "“{}” is locked.", item.name()), String::new()))
+        });
+    });
+    let w = ui.as_weak();
+    ui.on_lock_forget(move |path| {
+        let Some(ui) = w.upgrade() else { return };
+        let r = crate::pinlock::forget(&path);
+        with(|m| {
+            if let Err(e) = r {
+                m.tray = (TRAY_ERROR, l!("لم يتغيّر شيء.", "Nothing changed.").into(), e);
+            }
+            m.lock.state = Some(crate::pinlock::load());
+        });
+        render(&ui);
+    });
+    let w = ui.as_weak();
+    ui.on_lock_pick(move |folder| {
+        let Some(ui) = w.upgrade() else { return };
+        let owner = window_handle(&ui).unwrap_or(0);
+        let (strong, hide) = with(|m| (m.lock.strong, m.lock.hide));
+        let weak = ui.as_weak();
+        std::thread::spawn(move || {
+            let picked = rwm_win::files::pick_path(
+                owner,
+                if folder { l!("اختر المجلد الذي تريد قفله", "Choose the folder to lock") } else { l!("اختر الملف الذي تريد قفله", "Choose the file to lock") },
+                folder,
+            );
+            let _ = slint::invoke_from_event_loop(move || {
+                let Some(path) = picked else { return };
+                let Some(ui) = weak.upgrade() else { return };
+                let key = path.to_string_lossy().into_owned();
+                lock_job(&ui, key, move |r| {
+                    let item = crate::pinlock::lock(r, &path, strong, hide)?;
+                    Ok((
+                        lf!("قُفل «{}».", "“{}” is locked.", item.name()),
+                        if item.hidden {
+                            l!("ولا يظهر في المستكشف حتى تفتحه.", "File Explorer won't show it until you open it.").into()
+                        } else {
+                            l!("يُفتح من هنا أو بالزر الأيمن ثم «قفل أو فتح بالرمز».", "Open it here, or right-click it and choose “Lock or open with PIN”.").into()
+                        },
+                    ))
+                });
+            });
+        });
     });
     let w = ui.as_weak();
     ui.on_maint_toggle(move || {
@@ -3868,6 +4316,9 @@ fn build() -> Option<AppWindow> {
         ensure_loaded(&ui);
         if id == "health" {
             load_disks(&ui);
+        }
+        if id == "lock" {
+            load_locks(&ui);
         }
         if id == "cleaner" && with(|m| m.cleaner.maint.is_none() && !m.cleaner.maint_busy) {
             with(|m| m.cleaner.maint = Some(crate::maintenance::status()));
@@ -4936,6 +5387,247 @@ fn build() -> Option<AppWindow> {
     Some(ui)
 }
 
+/// What the right-click window is doing.
+#[derive(Clone, Copy, PartialEq)]
+enum PinStep {
+    /// Choose a PIN, then lock.
+    NewPin,
+    /// Lock (no PIN needed).
+    Confirm,
+    /// Type the PIN to open.
+    Open,
+    /// A new PIN after Windows Hello or an administrator confirmed it's the owner.
+    AfterForgot,
+    /// This can't be locked: say why.
+    Refused,
+}
+
+struct PinFlow {
+    path: std::path::PathBuf,
+    name: String,
+    step: PinStep,
+    strong: bool,
+    hide: bool,
+    error: String,
+    attempt: i32,
+    busy: bool,
+    refusal: String,
+    router: Arc<Mutex<Router>>,
+}
+
+fn pin_render(win: &PinWindow, f: &PinFlow) {
+    let name = if crate::lang::en() { f.name.clone() } else { format!("\u{2068}{}\u{2069}", f.name) };
+    let strong_note = l!("هذا قفل قوي: بعد الرمز يطلب Windows إذن المسؤول.", "This is a strong lock: after the PIN, Windows asks for administrator permission.");
+    let (heading, body, mode, action) = match f.step {
+        PinStep::NewPin => (
+            lf!("اقفل «{}»", "Lock “{}”", name),
+            l!("اختر أولًا رمزًا من 4 إلى 8 أرقام. ستكتبه كل مرة تفتح فيها شيئًا مقفلًا.", "First choose a PIN of 4 to 8 digits. You'll type it each time you open something locked.").to_string(),
+            1,
+            l!("احفظ واقفل", "Save and lock"),
+        ),
+        PinStep::Confirm => (
+            lf!("اقفل «{}»", "Lock “{}”", name),
+            l!("لن يفتحه أحد حتى يُكتب الرمز. ملفاتك لا تتغيّر ولا تُشفَّر.", "No one opens it until the PIN is typed. Your files aren't changed or encrypted.").to_string(),
+            2,
+            l!("اقفل", "Lock"),
+        ),
+        PinStep::Open => (lf!("افتح «{}»", "Open “{}”", name), if f.strong { strong_note.to_string() } else { String::new() }, 0, l!("افتح", "Open")),
+        PinStep::AfterForgot => (
+            l!("اختر رمزًا جديدًا", "Choose a new PIN").to_string(),
+            l!("من 4 إلى 8 أرقام. يبقى ما هو مقفل مقفلًا، ويُفتح بالرمز الجديد.", "4 to 8 digits. What's locked stays locked, and opens with the new PIN.").to_string(),
+            1,
+            l!("احفظ الرمز", "Save PIN"),
+        ),
+        PinStep::Refused => (lf!("لا يمكن قفل «{}»", "“{}” can't be locked", name), f.refusal.clone(), 2, l!("حسنًا", "OK")),
+    };
+    win.set_heading(heading.into());
+    win.set_body(body.into());
+    win.set_mode(mode);
+    win.set_action(action.into());
+    win.set_forgot(if f.step == PinStep::Open { l!("نسيت الرمز؟", "Forgot your PIN?") } else { "" }.into());
+    win.set_options(matches!(f.step, PinStep::NewPin | PinStep::Confirm));
+    win.set_strong(f.strong);
+    win.set_hidden_too(f.hide);
+    win.set_error(f.error.clone().into());
+    win.set_busy(f.busy);
+    win.set_attempt(f.attempt);
+}
+
+/// `rwm.exe pin-lock <path>`: the window of the right-click command "Lock or open with PIN".
+pub fn pin_lock(arg: Option<&str>) -> ExitCode {
+    use crate::pinlock::PinCheck;
+    let Some(arg) = arg.filter(|a| !a.is_empty()) else { return ExitCode::FAILURE };
+    let path = std::path::PathBuf::from(arg);
+    let Ok(win) = PinWindow::new() else { return ExitCode::FAILURE };
+    win.global::<L>().set_en(crate::lang::en());
+    win.global::<Theme>().set_icon_font(rwm_win::system::icon_font().into());
+    if let Some((light, dark)) = accent_pair() {
+        win.global::<Theme>().set_accent_light(light);
+        win.global::<Theme>().set_accent_dark(dark);
+    }
+    let mut s = crate::pinlock::load();
+    let _ = crate::pinlock::refresh(&mut s);
+    let listed = s.find(&path.to_string_lossy()).map(|i| s.items[i].clone());
+    let name = path.file_name().map_or_else(|| arg.to_string(), |n| n.to_string_lossy().into_owned());
+    let mut flow = PinFlow {
+        path: path.clone(),
+        name,
+        step: PinStep::Confirm,
+        strong: false,
+        hide: false,
+        error: String::new(),
+        attempt: 0,
+        busy: false,
+        refusal: String::new(),
+        router: Arc::new(Mutex::new(Router::new())),
+    };
+    match &listed {
+        Some(item) if item.locked => {
+            flow.step = PinStep::Open;
+            flow.strong = item.strong;
+        }
+        Some(item) => {
+            flow.strong = item.strong;
+            flow.hide = item.hidden;
+        }
+        None => {}
+    }
+    if flow.step != PinStep::Open {
+        if let Some(why) = crate::pinlock::why_not(&s, &path) {
+            flow.step = PinStep::Refused;
+            flow.refusal = why;
+        } else if s.pin.is_none() {
+            flow.step = PinStep::NewPin;
+        }
+    }
+    pin_render(&win, &flow);
+    let flow = Arc::new(Mutex::new(flow));
+
+    let f = flow.clone();
+    let w = win.as_weak();
+    win.on_toggle_option(move |i| {
+        let Some(win) = w.upgrade() else { return };
+        let mut f = f.lock().unwrap_or_else(|p| p.into_inner());
+        if i == 0 {
+            f.strong = !f.strong;
+        } else {
+            f.hide = !f.hide;
+        }
+        pin_render(&win, &f);
+    });
+    win.on_cancel(|| {
+        let _ = slint::quit_event_loop();
+    });
+    let f = flow.clone();
+    let w = win.as_weak();
+    win.on_forgot_pin(move || {
+        let Some(win) = w.upgrade() else { return };
+        let window = window_handle(&win).unwrap_or(0);
+        {
+            let mut g = f.lock().unwrap_or_else(|p| p.into_inner());
+            if g.busy {
+                return;
+            }
+            g.busy = true;
+            g.error.clear();
+            pin_render(&win, &g);
+        }
+        let (f, w) = (f.clone(), w.clone());
+        std::thread::spawn(move || {
+            let r = crate::pinlock::confirm_owner(window);
+            let _ = slint::invoke_from_event_loop(move || {
+                let Some(win) = w.upgrade() else { return };
+                let mut g = f.lock().unwrap_or_else(|p| p.into_inner());
+                g.busy = false;
+                match r {
+                    Ok(()) => {
+                        g.step = PinStep::AfterForgot;
+                        g.attempt += 1;
+                    }
+                    Err(e) => g.error = e,
+                }
+                pin_render(&win, &g);
+            });
+        });
+    });
+    let f = flow.clone();
+    let w = win.as_weak();
+    win.on_submit(move |a, b| {
+        let Some(win) = w.upgrade() else { return };
+        let (step, path, strong, hide, router) = {
+            let mut g = f.lock().unwrap_or_else(|p| p.into_inner());
+            if g.busy {
+                return;
+            }
+            if g.step == PinStep::Refused {
+                let _ = slint::quit_event_loop();
+                return;
+            }
+            g.busy = true;
+            g.error.clear();
+            pin_render(&win, &g);
+            (g.step, g.path.clone(), g.strong, g.hide, g.router.clone())
+        };
+        let (a, b) = (a.to_string(), b.to_string());
+        let (f, w) = (f.clone(), w.clone());
+        std::thread::spawn(move || {
+            // Ok(None): finished, close; Ok(Some(step)): go on; Err: say why, stay
+            let r: Result<Option<PinStep>, (String, bool)> = (|| {
+                let mut router = router.lock().unwrap_or_else(|p| p.into_inner());
+                match step {
+                    PinStep::NewPin => {
+                        crate::pinlock::set_pin(&a, &b).map_err(|e| (e, true))?;
+                        crate::pinlock::lock(&mut router, &path, strong, hide).map_err(|e| (e, false))?;
+                        Ok(None)
+                    }
+                    PinStep::AfterForgot => {
+                        crate::pinlock::set_pin(&a, &b).map_err(|e| (e, true))?;
+                        Ok(Some(PinStep::Open))
+                    }
+                    PinStep::Confirm => {
+                        crate::pinlock::lock(&mut router, &path, strong, hide).map_err(|e| (e, false))?;
+                        Ok(None)
+                    }
+                    PinStep::Open => match crate::pinlock::check_pin(&a) {
+                        PinCheck::Right => {
+                            crate::pinlock::open(&mut router, &path.to_string_lossy()).map_err(|e| (e, false))?;
+                            Ok(None)
+                        }
+                        other => Err((crate::pinlock::pin_error(&other), true)),
+                    },
+                    PinStep::Refused => Ok(None),
+                }
+            })();
+            let _ = slint::invoke_from_event_loop(move || {
+                let Some(win) = w.upgrade() else { return };
+                let mut g = f.lock().unwrap_or_else(|p| p.into_inner());
+                g.busy = false;
+                match r {
+                    Ok(None) => {
+                        let _ = slint::quit_event_loop();
+                        return;
+                    }
+                    Ok(Some(next)) => {
+                        g.step = next;
+                        g.attempt += 1;
+                    }
+                    Err((e, clear)) => {
+                        g.error = e;
+                        if clear {
+                            g.attempt += 1;
+                        }
+                    }
+                }
+                pin_render(&win, &g);
+            });
+        });
+    });
+    let _ = win.show();
+    let _ = slint::run_event_loop_until_quit();
+    let _ = win.hide();
+    ExitCode::SUCCESS
+}
+
 pub fn run() -> ExitCode {
     crate::update::tidy();
     crate::install::refresh();
@@ -5784,6 +6476,74 @@ pub fn shots(dir: &std::path::Path, english: bool) -> ExitCode {
     shot("79-health-boot-light");
     click(rail, 748.0);
     with(|m| m.health = crate::health::HealthPage::default());
+    // Folder lock: a sample list, not this PC's (loading stays set so the real list isn't read).
+    with(|m| {
+        use rwm_core::lock::{Item, Kind, Pin, State};
+        let now = crate::update::now();
+        let item = |path: &str, kind, locked, strong, hidden, ago: u64| Item {
+            path: path.into(),
+            kind,
+            strong,
+            hidden,
+            locked,
+            attributes: 0x10,
+            owner: None,
+            volume: 1,
+            file_id: 1,
+            at: now - ago,
+        };
+        m.lock = crate::pinlock::LockPage::default();
+        m.lock.loading = true;
+        m.lock.state = Some(State {
+            pin: Some(Pin { salt: String::new(), hash: String::new(), rounds: 1 }),
+            failed: 0,
+            wait_until: 0,
+            items: vec![
+                item(r"D:\Family\Tax returns", Kind::Folder, true, true, true, 86_400 * 3),
+                item(r"C:\Users\Sample\Documents\Private", Kind::Folder, true, false, false, 7_200),
+                item(r"C:\Users\Sample\Documents\passport-scan.pdf", Kind::File, false, false, false, 600),
+                item(r"E:\Backup\Old photos", Kind::Folder, true, false, false, 86_400 * 40),
+            ],
+            drives: vec![rwm_core::lock::DriveLock { letter: 'E', label: "Backup".into(), was_hidden: false, was_blocked: false, at: now - 3_600 }],
+        });
+        m.lock.missing = vec![r"E:\Backup\Old photos".into()];
+        use crate::pinlock::DriveInfo;
+        use rwm_win::bitlocker::Protection;
+        let drive = |letter, label: &str, removable, bitlocker, refusal| DriveInfo { letter, label: label.into(), removable, connected: true, bitlocker, refusal };
+        m.lock.drives = vec![
+            drive('C', "", false, Protection::Off, Some(l!("يعمل منه Windows.", "Windows runs from it."))),
+            drive('D', "Data", false, Protection::On, None),
+            drive('E', "Backup", false, Protection::Off, None),
+            drive('F', "Work USB", true, Protection::Locked, None),
+        ];
+        m.lock.masks = (rwm_core::lock::drive_bit('E'), rwm_core::lock::drive_bit('E'));
+    });
+    ui.invoke_select_page("lock".into());
+    shot("82-lock-dark");
+    window.dispatch_event(WindowEvent::PointerScrolled {
+        position: LogicalPosition::new(700.0, 500.0),
+        delta_x: 0.0,
+        delta_y: -1400.0,
+    });
+    shot("85-lock-drives-dark");
+    with(|m| {
+        m.lock.ask = Some(crate::pinlock::Ask::Open(r"D:\Family\Tax returns".into()));
+        m.lock.error = crate::pinlock::pin_error(&crate::pinlock::PinCheck::Wrong(3));
+    });
+    render(&ui);
+    shot("83-lock-pin-dark");
+    with(|m| {
+        m.lock.ask = None;
+        m.lock.error.clear();
+        if let Some(st) = &mut m.lock.state {
+            st.pin = None;
+            st.items.clear();
+        }
+        m.lock.ask = Some(crate::pinlock::Ask::NewPin);
+    });
+    render(&ui);
+    shot("84-lock-new-dark");
+    with(|m| m.lock = crate::pinlock::LockPage::default());
     ui.invoke_select_page("home".into());
     with(|m| {
         m.reverted.clear();

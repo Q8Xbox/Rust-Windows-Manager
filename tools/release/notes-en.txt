@@ -1,4 +1,3 @@
-Disk health and boot time: each disk's health, temperature and wear with administrator permission, how long boots take and what slowed them.
-Program updates through winget on the Apps page: update one program or all of them.
-New cleanup categories: known app caches, Delivery Optimization files and old update logs.
-The full scan warns about a disk that needs attention.
+Folder lock: lock folders and files with a PIN of 4 to 8 digits, from the app or by right-clicking them. A strong lock also asks for administrator permission to open.
+Lock a whole drive with a PIN: File Explorer hides it and won't open it until you type the PIN.
+BitLocker: lock an encrypted drive again with one button, and open it with its password.

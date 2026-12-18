@@ -13,7 +13,7 @@
   <img src="https://img.shields.io/badge/platform-Windows%2010%20%7C%2011%20x64-0078D4" alt="Platform: Windows 10 | 11 x64">
   <img src="https://img.shields.io/badge/made%20with-Rust-B7410E" alt="Made with Rust">
   <img src="https://img.shields.io/badge/UI-Slint-2379F4" alt="UI: Slint">
-  <img src="https://img.shields.io/badge/version-0.7.2-2E7D32" alt="Version 0.7.2">
+  <img src="https://img.shields.io/badge/version-0.7.3-2E7D32" alt="Version 0.7.3">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-yellow" alt="License: MIT"></a>
 </p>
 
@@ -116,6 +116,8 @@ You can undo any hide or delete from History.
 - **Hide drives** or block opening them.
 - **Hide pages** in the Settings app.
 - **Find which program** is stopping you from deleting a file.
+- **Lock folders and files with a PIN** of 4 to 8 digits. File Explorer and every app are refused until you type the PIN, and nothing in the item is changed or encrypted. A strong lock also asks for administrator permission to open. Right-click a folder or file to lock or open it.
+- **Lock a whole drive with a PIN:** File Explorer hides it and won't open it until you type the PIN. A drive encrypted with BitLocker can be locked again with one button, and then it opens only with its BitLocker password or recovery key.
 
 <p align="center">
   <img src="docs/screenshots/en/protection.png" width="860" alt="The Protection page: activity traces (sample data)">
