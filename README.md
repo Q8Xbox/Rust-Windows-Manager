@@ -35,7 +35,7 @@
 
 - **No surprises.** Switches don't change anything right away. Changes collect in a floating tray, where you can review each value before and after, then apply them all at once.
 - **Everything can be undone.** Each apply is saved in History, and Undo puts the previous values back exactly as they were.
-- **Light.** One file. No background services, no .NET, no installer required.
+- **Light.** One 16 MB file that opens in under a tenth of a second and uses about 19 MB of its own memory. No background services, no .NET, no installer required. See [Size and speed](#size-and-speed).
 - **Doesn't send your data.** No usage tracking and no ads. The only connection is the check for a newer version, and you can turn it off.
 - **English and Arabic.** The interface starts in English. The button at the top of the sidebar switches the whole app to Arabic, laid out right to left and written for Arabic readers rather than machine-translated. The app remembers your choice.
 - **Plain language.** Every tweak says what it does and what it affects.
@@ -144,6 +144,19 @@ You can undo any hide or delete from History.
   - that the version is newer than the copy you have.
 
   Any file that doesn't match is refused, and your current copy stays as it is.
+
+## Size and speed
+
+Measured with version 0.7.3 on Windows 11 (build 26300), Intel Core i9-12900K. Each figure is the median of five runs after a first, cold one.
+
+| | |
+|---|---|
+| File size | 16.0 MB, one file |
+| From launch to the window on screen | 82 ms (first run 236 ms) |
+| Memory of its own (private) | 19 MB |
+| Working set, including shared Windows libraries | 54 MB |
+
+Memory stays the same after 20 seconds. Most of the file is the Slint interface toolkit and its text engine, which lays out Arabic and English text itself. To measure on your PC, run `tools\measure\startup.ps1`. It opens the app on a hidden desktop with a temporary data folder, so nothing appears on screen and your settings aren't touched.
 
 ## Download and run
 

@@ -7,6 +7,7 @@ Every release of Rust Windows Manager. Downloads are on the [Releases](https://g
 ### Changed
 - **Settings file:** exporting now also saves the services and startup apps you turned off, blocked apps, hidden drives and Settings pages, your DNS choice, the Game and Work modes and the weekly cleanup. Importing stages them on their pages so you can review them before applying. Older files still import.
 - Windows Wi-Fi and Security Center libraries load only when a page needs them.
+- The README lists measured startup time and memory, and `tools/measure/startup.ps1` measures them on your PC.
 
 ### Fixed
 - The tests now pass on GitHub's Windows Server runners.
