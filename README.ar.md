@@ -10,11 +10,17 @@
 </p>
 
 <p align="center">
-  <a href="https://apps.fsworx.com/rwm/rwm-0.7.1.exe"><b>تنزيل الإصدار 0.7.1</b></a>
-  &nbsp;·&nbsp; Windows 10 و11 (64-bit)
-  &nbsp;·&nbsp; 15.7 ميغابايت
-  &nbsp;·&nbsp; <a href="LICENSE">MIT</a>
-  &nbsp;·&nbsp; <a href="README.md">English</a>
+  <img src="https://img.shields.io/badge/platform-Windows%2010%20%7C%2011%20x64-0078D4" alt="Platform: Windows 10 | 11 x64">
+  <img src="https://img.shields.io/badge/made%20with-Rust-B7410E" alt="Made with Rust">
+  <img src="https://img.shields.io/badge/UI-Slint-2379F4" alt="UI: Slint">
+  <img src="https://img.shields.io/badge/version-0.7.2-2E7D32" alt="Version 0.7.2">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-yellow" alt="License: MIT"></a>
+</p>
+
+<p align="center">
+  <a href="https://github.com/Q8Xbox/Rust-Windows-Manager/releases/latest/download/RustWindowsManager.exe"><b>تنزيل أحدث إصدار</b></a>
+  &nbsp;·&nbsp; <a href="https://github.com/Q8Xbox/Rust-Windows-Manager/releases">كل الإصدارات</a>
+  &nbsp;·&nbsp; <a href="README.md">English</a> · العربية
 </p>
 
 <p align="center">
@@ -138,7 +144,7 @@
 
 ## التنزيل والتشغيل
 
-1. نزّل [`rwm-0.7.1.exe`](https://apps.fsworx.com/rwm/rwm-0.7.1.exe) وشغّله مباشرة، فهو لا يحتاج إلى تثبيت.
+1. نزّل [`RustWindowsManager.exe`](https://github.com/Q8Xbox/Rust-Windows-Manager/releases/latest/download/RustWindowsManager.exe) من [أحدث إصدار](https://github.com/Q8Xbox/Rust-Windows-Manager/releases/latest) وشغّله مباشرة، فهو لا يحتاج إلى تثبيت. بصمة SHA-256 للملف مذكورة في `SHA256SUMS.txt` ضمن الإصدار.
 2. **للتثبيت:** شغّل `rwm.exe install` مرة واحدة. ينسخ البرنامج نفسه إلى `%LOCALAPPDATA%\Programs\Rust Windows Manager`، ويضيف اختصارًا في قائمة ابدأ وعلى سطح المكتب، ويظهر في «الإعدادات» ثم «التطبيقات المثبّتة». ولا يحتاج إلى صلاحيات المسؤول.
 3. **للإزالة:** من «التطبيقات المثبّتة» في الإعدادات. يسأل البرنامج قبل الإزالة. التغييرات التي طبّقتها على Windows تبقى، وسجلها يبقى ما لم تختر حذفه.
 4. يحفظ البرنامج سجل التغييرات في `%LOCALAPPDATA%\RustWindowsManager`.

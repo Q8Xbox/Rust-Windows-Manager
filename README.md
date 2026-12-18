@@ -10,11 +10,17 @@
 </p>
 
 <p align="center">
-  <a href="https://apps.fsworx.com/rwm/rwm-0.7.1.exe"><b>Download 0.7.1</b></a>
-  &nbsp;·&nbsp; Windows 10 and 11 (64-bit)
-  &nbsp;·&nbsp; 15.7 MB
-  &nbsp;·&nbsp; <a href="LICENSE">MIT</a>
-  &nbsp;·&nbsp; <a href="README.ar.md">العربية</a>
+  <img src="https://img.shields.io/badge/platform-Windows%2010%20%7C%2011%20x64-0078D4" alt="Platform: Windows 10 | 11 x64">
+  <img src="https://img.shields.io/badge/made%20with-Rust-B7410E" alt="Made with Rust">
+  <img src="https://img.shields.io/badge/UI-Slint-2379F4" alt="UI: Slint">
+  <img src="https://img.shields.io/badge/version-0.7.2-2E7D32" alt="Version 0.7.2">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-yellow" alt="License: MIT"></a>
+</p>
+
+<p align="center">
+  <a href="https://github.com/Q8Xbox/Rust-Windows-Manager/releases/latest/download/RustWindowsManager.exe"><b>Download the latest version</b></a>
+  &nbsp;·&nbsp; <a href="https://github.com/Q8Xbox/Rust-Windows-Manager/releases">All releases</a>
+  &nbsp;·&nbsp; English · <a href="README.ar.md">العربية</a>
 </p>
 
 <p align="center">
@@ -137,7 +143,7 @@ You can undo any hide or delete from History.
 
 ## Download and run
 
-1. Download [`rwm-0.7.1.exe`](https://apps.fsworx.com/rwm/rwm-0.7.1.exe) and run it. No installation is needed.
+1. Download [`RustWindowsManager.exe`](https://github.com/Q8Xbox/Rust-Windows-Manager/releases/latest/download/RustWindowsManager.exe) from the [latest release](https://github.com/Q8Xbox/Rust-Windows-Manager/releases/latest) and run it. No installation is needed. The release lists its SHA-256 in `SHA256SUMS.txt`.
 2. **To install:** run `rwm.exe install` once. The app copies itself to `%LOCALAPPDATA%\Programs\Rust Windows Manager`, adds Start menu and desktop shortcuts, and appears in Settings > Installed apps. No administrator rights are needed.
 3. **To uninstall:** use Installed apps in Settings. The app asks before removing itself. Changes you applied to Windows stay, and so does their History unless you choose to delete it.
 4. History is kept in `%LOCALAPPDATA%\RustWindowsManager`.
