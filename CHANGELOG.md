@@ -5,6 +5,7 @@ Every release of Rust Windows Manager. Downloads are on the [Releases](https://g
 ## Unreleased
 
 ### Added
+- **Welcome screen:** the first time the app opens, it offers a restore point now and before each apply that needs administrator permission, and suggests a ready-made profile for the PC: Laptop battery when it has a battery, Performance and games when it has a dedicated graphics card, and A quieter Windows otherwise. The profile's changes wait in the tray for review; nothing is applied from this screen.
 - **Crash reports:** if the app stops on an error, it saves a short report on your PC. The next time it opens, Home tells you and offers "Copy report". Nothing is sent anywhere. The last 10 reports are kept in `%LOCALAPPDATA%\RustWindowsManager\crashes`.
 
 ### Changed

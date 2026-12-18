@@ -37,6 +37,7 @@ mod ui;
 mod update;
 mod upgrades;
 mod verify;
+mod welcome;
 
 use std::process::ExitCode;
 

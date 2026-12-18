@@ -102,6 +102,9 @@ export struct CategoryRow { items: [CategoryItem] }
 // A ready-made profile: how much of it is on, and what its button does now.
 export struct ProfileItem { id: string, icon: string, title: string, desc: string, status: string, progress: float, staged: int, action: string }
 
+// One choice on the welcome screen: a ready-made profile, or none (empty id).
+export struct WelcomeChoice { id: string, title: string, desc: string, suggested: bool }
+
 export struct PreviewItem { title: string, target: string, before: string, after: string }
 
 // status: 0 = applied (can be undone), 1 = undone, 2 = an undo, 3 = bottom spacer
@@ -2507,6 +2510,179 @@ component CheckRow inherits Rectangle {
     }
 }
 
+// ------------------------------------------------------------------ welcome (first run)
+
+component WelcomeSwitch inherits Rectangle {
+    in property <bool> on;
+    in property <string> title;
+    in property <string> note;
+    callback toggled();
+    height: row.preferred-height;
+    row := HorizontalLayout {
+        spacing: 12px;
+        VerticalLayout {
+            horizontal-stretch: 1;
+            spacing: 2px;
+            Text { text: root.title; color: Theme.ink; horizontal-alignment: Theme.start; wrap: word-wrap; }
+            Text { text: root.note; color: Theme.muted; font-size: Theme.fs-caption; horizontal-alignment: Theme.start; wrap: word-wrap; }
+        }
+        VerticalLayout { layout-order: L.en ? -1 : 0;
+            padding-top: 1px;
+            Toggle { on: root.on; label: root.title; toggled => { root.toggled(); } }
+        }
+    }
+}
+
+component WelcomeChoiceRow inherits Rectangle {
+    in property <WelcomeChoice> it;
+    in property <bool> checked;
+    callback picked();
+    height: row.preferred-height;
+    border-radius: 6px;
+    background: checked ? Theme.accent.with-alpha(0.10) : ta.has-hover ? Theme.subtle : transparent;
+    border-width: 1px;
+    border-color: checked ? Theme.accent.with-alpha(0.45) : transparent;
+    animate background, border-color { duration: Theme.quick; }
+    accessible-role: radio-button;
+    accessible-label: it.title + (it.suggested ? (L.en ? ", suggested" : "، مقترح") : "");
+    accessible-description: it.desc;
+    accessible-checked: checked;
+    accessible-action-default => { picked(); }
+    ta := TouchArea { mouse-cursor: pointer; clicked => { root.picked(); } }
+    row := HorizontalLayout {
+        padding: 8px;
+        padding-left: 12px;
+        padding-right: 12px;
+        spacing: 12px;
+        VerticalLayout {
+            horizontal-stretch: 1;
+            spacing: 2px;
+            HorizontalLayout {
+                spacing: 8px;
+                alignment: L.en ? LayoutAlignment.start : LayoutAlignment.end;
+                if root.it.suggested: Tag { text: L.en ? "Suggested" : "مقترح"; tone: Theme.accent; wash: Theme.accent.with-alpha(0.14); y: 1px; }
+                Text { layout-order: L.en ? -1 : 0; text: root.it.title; color: Theme.ink; font-weight: 600; vertical-alignment: center; }
+            }
+            Text { text: root.it.desc; color: Theme.muted; font-size: Theme.fs-caption; horizontal-alignment: Theme.start; wrap: word-wrap; }
+        }
+        VerticalLayout { layout-order: L.en ? -1 : 0;
+            alignment: start;
+            padding-top: 1px;
+            RadioDot { checked: root.checked; }
+        }
+    }
+}
+
+// The first run: a way back, and a ready-made profile to start from. Nothing is applied here.
+component WelcomeDialog inherits Rectangle {
+    in property <[WelcomeChoice]> choices;
+    in property <string> pick;
+    in property <string> reason;
+    in property <bool> restore-now;
+    in property <bool> restore-before;
+    callback picked(string);
+    callback restore-now-toggled();
+    callback restore-before-toggled();
+    callback switch-language();
+    callback start();
+    callback skip();
+
+    background: Theme.scrim;
+    init => { keys.focus(); }
+    TouchArea { }
+    keys := FocusScope {
+        key-pressed(e) => {
+            if e.text == Key.Escape { root.skip(); return accept; }
+            reject
+        }
+    }
+    Rectangle {
+        width: min(640px, root.width - 64px);
+        // as tall as its content; below that the content scrolls and the buttons stay
+        height: min(body.preferred-height + 80px, root.height - 32px);
+        x: (root.width - self.width) / 2;
+        y: (root.height - self.height) / 2;
+        border-radius: 8px;
+        clip: true;
+        background: Theme.layer;
+        border-width: 1px;
+        border-color: Theme.card-stroke;
+        drop-shadow-blur: 48px;
+        drop-shadow-offset-y: 16px;
+        drop-shadow-color: Theme.shadow;
+        TouchArea { }
+        VerticalLayout {
+            ScrollView {
+              vertical-stretch: 1;
+              body := VerticalLayout {
+                padding: 24px;
+                padding-bottom: 16px;
+                spacing: 12px;
+                HorizontalLayout {
+                    spacing: 12px;
+                    VerticalLayout { alignment: LayoutAlignment.start; LangSwitch { clicked => { root.switch-language(); } } }
+                    Text { layout-order: L.en ? -1 : 0; horizontal-stretch: 1;
+                        text: L.en ? "Welcome to Rust Windows Manager" : "أهلًا بك في Rust Windows Manager";
+                        font-size: Theme.fs-subtitle; font-weight: 600; color: Theme.ink; horizontal-alignment: Theme.start; wrap: word-wrap;
+                        accessible-role: text;
+                    }
+                }
+                Text {
+                    text: L.en
+                        ? "Nothing changes until you apply it, and History can undo anything you apply."
+                        : "لا يتغيّر شيء حتى تطبّقه، ويمكنك التراجع عن أي شيء طبّقته من «السجل».";
+                    color: Theme.muted; horizontal-alignment: Theme.start; wrap: word-wrap;
+                }
+                Text { text: L.en ? "A way back" : "طريق للعودة"; color: Theme.ink; font-weight: 600; horizontal-alignment: Theme.start; }
+                WelcomeSwitch {
+                    on: root.restore-now;
+                    title: L.en ? "Create a restore point now" : "أنشئ نقطة استعادة الآن";
+                    note: L.en
+                        ? "Windows can then go back to how it is today, even after changes this app doesn't make. It asks for administrator permission."
+                        : "فيستطيع Windows العودة إلى حاله اليوم، حتى بعد تغييرات لا يجريها هذا البرنامج. يطلب صلاحية المسؤول.";
+                    toggled => { root.restore-now-toggled(); }
+                }
+                WelcomeSwitch {
+                    on: root.restore-before;
+                    title: L.en ? "Create one before each apply that needs administrator permission" : "وأنشئ واحدة قبل كل تطبيق يحتاج صلاحية المسؤول";
+                    note: L.en ? "You can change this later on the Repair page." : "يمكنك تغيير ذلك لاحقًا من صفحة «إصلاح».";
+                    toggled => { root.restore-before-toggled(); }
+                }
+                VerticalLayout {
+                    padding-top: 4px;
+                    spacing: 2px;
+                    Text { text: L.en ? "A place to start" : "نقطة بداية"; color: Theme.ink; font-weight: 600; horizontal-alignment: Theme.start; }
+                    Text {
+                        text: L.en ? "A profile's changes wait in the tray for you to review before you apply them." : "تنتظر تغييرات ملف التعريف في الدرج لتراجعها قبل أن تطبّقها.";
+                        color: Theme.muted; font-size: Theme.fs-caption; horizontal-alignment: Theme.start; wrap: word-wrap;
+                    }
+                }
+                VerticalLayout {
+                    spacing: 2px;
+                    for c in root.choices: WelcomeChoiceRow {
+                        it: c;
+                        checked: c.id == root.pick;
+                        picked => { root.picked(c.id); }
+                    }
+                }
+                Text { text: root.reason; color: Theme.faint; font-size: Theme.fs-caption; horizontal-alignment: Theme.start; wrap: word-wrap; }
+              }
+            }
+            Rectangle {
+                height: 80px;
+                background: Theme.canvas;
+                Rectangle { y: 0px; height: 1px; background: Theme.card-stroke; }
+                HorizontalLayout {
+                    padding: 24px;
+                    spacing: 8px;
+                    Btn { horizontal-stretch: 1; kind: 1; text: L.en ? "Skip" : "تخطَّ"; clicked => { root.skip(); } }
+                    Btn { layout-order: L.en ? -1 : 0; horizontal-stretch: 1; kind: 0; text: L.en ? "Get started" : "ابدأ"; clicked => { root.start(); } }
+                }
+            }
+        }
+    }
+}
+
 export component AppWindow inherits Window {
     title: "Rust Windows Manager";
     icon: @image-url("../assets/app-64.png");
@@ -2619,6 +2795,12 @@ export component AppWindow inherits Window {
     in property <string> reverted-title;    // empty: nothing changed back
     in property <string> reverted-detail;
     in property <string> crash-title;       // empty: no new crash report
+    in property <bool> show-welcome;        // the first run
+    in property <[WelcomeChoice]> welcome-choices;
+    in property <string> welcome-pick;
+    in property <string> welcome-reason;
+    in property <bool> welcome-restore-now;
+    in property <bool> welcome-restore-before;
     in property <string> crash-detail;
     in property <[MenuItem]> prot-list;     // the Protection page's list, by tab
     in property <bool> prot-loading;
@@ -2770,6 +2952,11 @@ export component AppWindow inherits Window {
     callback reapply-reverted();
     callback dismiss-reverted();
     callback crash-copy();
+    callback welcome-picked(string);
+    callback welcome-restore-now-toggled();
+    callback welcome-restore-before-toggled();
+    callback welcome-start();
+    callback welcome-skip();
     callback crash-dismiss();
     callback pick-prot-tab(int);
     callback toggle-prot(string);
@@ -5628,6 +5815,23 @@ export component AppWindow inherits Window {
         skip => { root.skip-leftovers(); }
     }
 
+    if root.show-welcome: WelcomeDialog {
+        x: 0px;
+        y: 0px;
+        width: root.width;
+        height: root.height;
+        choices: root.welcome-choices;
+        pick: root.welcome-pick;
+        reason: root.welcome-reason;
+        restore-now: root.welcome-restore-now;
+        restore-before: root.welcome-restore-before;
+        picked(id) => { root.welcome-picked(id); }
+        restore-now-toggled => { root.welcome-restore-now-toggled(); }
+        restore-before-toggled => { root.welcome-restore-before-toggled(); }
+        switch-language => { root.language-changed(!L.en); }
+        start => { root.welcome-start(); }
+        skip => { root.welcome-skip(); }
+    }
     if root.show-confirm: ConfirmDialog {
         x: 0px;
         y: 0px;

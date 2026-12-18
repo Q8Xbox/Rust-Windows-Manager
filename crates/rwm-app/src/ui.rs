@@ -396,6 +396,8 @@ struct Model {
     ignored: std::collections::BTreeSet<String>,
     /// A crash report saved since Home last showed one.
     crash: Option<crate::crash::Unseen>,
+    /// The welcome screen of the first run, while it is open.
+    welcome: Option<Welcome>,
     updates: crate::update::Updates,
     repairs: crate::repair::Repairs,
     checkup: crate::checkup::Checkup,
@@ -1232,6 +1234,30 @@ fn render(ui: &AppWindow) {
                 )
                 .into(),
             );
+            ui.set_show_welcome(m.welcome.is_some());
+            if let Some(w) = &m.welcome {
+                let mut choices: Vec<WelcomeChoice> = m
+                    .profiles
+                    .iter()
+                    .map(|p| WelcomeChoice {
+                        id: p.id.clone().into(),
+                        title: crate::lang::pick(&p.title).into(),
+                        desc: crate::lang::pick(&p.desc).into(),
+                        suggested: p.id == w.reason.profile(),
+                    })
+                    .collect();
+                choices.push(WelcomeChoice {
+                    id: SharedString::new(),
+                    title: l!("لا شيء الآن", "Nothing for now").into(),
+                    desc: l!("تختار بنفسك من الصفحات، أو من الرئيسية لاحقًا.", "Choose for yourself on the pages, or from Home later.").into(),
+                    suggested: false,
+                });
+                ui.set_welcome_choices(ModelRc::new(VecModel::from(choices)));
+                ui.set_welcome_pick(w.pick.clone().into());
+                ui.set_welcome_reason(w.reason.text().into());
+                ui.set_welcome_restore_now(w.restore_now);
+                ui.set_welcome_restore_before(w.restore_before);
+            }
             ui.set_crash_title(match m.crash.as_ref().map(|c| c.count) {
                 None => SharedString::new(),
                 Some(1) => l!("توقّف البرنامج على نحو غير متوقّع", "The app stopped unexpectedly").into(),
@@ -3908,8 +3934,26 @@ fn label_static(ui: &AppWindow) {
     ui.set_os_line(os_line(&os).into());
 }
 
+/// The choices on the welcome screen.
+struct Welcome {
+    reason: crate::welcome::Reason,
+    /// a profile id, or "" for none
+    pick: String,
+    restore_now: bool,
+    restore_before: bool,
+}
+
+impl Welcome {
+    fn new() -> Self {
+        let reason = crate::welcome::suggest();
+        Welcome { reason, pick: reason.profile().into(), restore_now: true, restore_before: true }
+    }
+}
+
 /// Create the window, its model and every callback. Shared by the real window and the off-screen renderer.
 fn build() -> Option<AppWindow> {
+    // before anything is saved, so a first run is told apart from an update
+    let first_run = crate::welcome::due();
     let journal = Journal::open(crate::journal_dir()).ok()?;
     let mut model = Model {
         engine: Arc::new(Engine::new(Catalog::builtin(), journal)),
@@ -3932,6 +3976,7 @@ fn build() -> Option<AppWindow> {
         reverted: Vec::new(),
         ignored: load_ignored(),
         crash: crate::crash::unseen(),
+        welcome: first_run.then(Welcome::new),
         updates: crate::update::Updates::new(),
         repairs: crate::repair::Repairs::load(rwm_win::process::is_elevated()),
         checkup: crate::checkup::Checkup::default(),
@@ -4592,6 +4637,66 @@ fn build() -> Option<AppWindow> {
                 Err(e) => (TRAY_ERROR, l!("تعذّر نسخ التقرير.", "Couldn't copy the report.").into(), e.to_string()),
             };
         })
+    });
+    let w = ui.as_weak();
+    ui.on_welcome_picked(move |id| {
+        with(|m| {
+            if let Some(c) = m.welcome.as_mut() {
+                c.pick = id.to_string();
+            }
+        });
+        if let Some(ui) = w.upgrade() {
+            render(&ui);
+        }
+    });
+    let w = ui.as_weak();
+    ui.on_welcome_restore_now_toggled(move || {
+        with(|m| {
+            if let Some(c) = m.welcome.as_mut() {
+                c.restore_now = !c.restore_now;
+            }
+        });
+        if let Some(ui) = w.upgrade() {
+            render(&ui);
+        }
+    });
+    let w = ui.as_weak();
+    ui.on_welcome_restore_before_toggled(move || {
+        with(|m| {
+            if let Some(c) = m.welcome.as_mut() {
+                c.restore_before = !c.restore_before;
+            }
+        });
+        if let Some(ui) = w.upgrade() {
+            render(&ui);
+        }
+    });
+    let w = ui.as_weak();
+    ui.on_welcome_start(move || {
+        let Some(ui) = w.upgrade() else { return };
+        let Some(choice) = with(|m| m.welcome.take()) else { return };
+        crate::welcome::mark_done();
+        with(|m| {
+            m.repairs.set_restore_before_apply(choice.restore_before);
+            if !choice.pick.is_empty() {
+                let wanted = m.profile_wanted(&choice.pick);
+                m.stage_wanted(&wanted);
+            }
+        });
+        render(&ui);
+        // asks for administrator permission; the tray says how it went
+        if choice.restore_now {
+            make_restore_point(&ui);
+        }
+    });
+    let w = ui.as_weak();
+    ui.on_welcome_skip(move || {
+        if with(|m| m.welcome.take()).is_some() {
+            crate::welcome::mark_done();
+        }
+        if let Some(ui) = w.upgrade() {
+            render(&ui);
+        }
     });
     let w = ui.as_weak();
     ui.on_crash_dismiss(move || {
@@ -5817,6 +5922,8 @@ pub fn shots(dir: &std::path::Path, english: bool) -> ExitCode {
     with(|m| {
         // a crash report of this PC stays out of the pictures; a sample shows on Home below
         m.crash = None;
+        // the welcome screen of a first run, as this PC would get it (nothing is saved or applied)
+        m.welcome = Some(Welcome::new());
         m.tools.services = Tools::load_services(&mut Reader).ok();
         m.tools.tasks = rwm_win::tasks::list().ok();
         m.tools.events = rwm_win::events::problems("System", crate::tools::EVENT_DAYS, 20_000).ok();
@@ -5848,6 +5955,10 @@ pub fn shots(dir: &std::path::Path, english: bool) -> ExitCode {
         m.protect.snap = Some(snap);
     });
     let rail = 1030.0;
+    render(&ui);
+    shot("00-welcome-light");
+    with(|m| m.welcome = None);
+    render(&ui);
     shot("01-home-light");
     click(rail, 148.0);
     shot("02-speed-light");

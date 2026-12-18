@@ -57,6 +57,8 @@ Four profiles that each apply what you need for one goal in a single click:
 - **Performance and gaming.**
 - **Laptop.**
 
+The first time it opens, the app offers to create a restore point and suggests the profile that suits the PC: Laptop when it has a battery, Performance when it has a dedicated graphics card, and Quieter Windows otherwise. The profile's changes wait in the tray for you to review; nothing is applied until you choose to.
+
 You can export your own settings to a small file and import it on another PC: your tweaks, plus the services and startup apps you turned off, blocked apps, hidden drives and Settings pages, your DNS choice, the Game and Work modes and the weekly cleanup. If a Windows update turns one of your tweaks back, Home tells you and offers to apply it again.
 
 <p align="center">

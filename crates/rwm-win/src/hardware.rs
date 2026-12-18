@@ -133,6 +133,15 @@ pub struct Gpu {
     pub memory: u64,
 }
 
+/// Whether this PC has a battery of its own (a laptop or tablet). A desktop on a UPS that
+/// Windows knows about may count too.
+pub fn has_battery() -> bool {
+    use windows::Win32::System::Power::{GetSystemPowerStatus, SYSTEM_POWER_STATUS};
+    let mut s = SYSTEM_POWER_STATUS::default();
+    // BatteryFlag 128: no system battery; 255: unknown
+    unsafe { GetSystemPowerStatus(&mut s) }.is_ok() && s.BatteryFlag != 128 && s.BatteryFlag != 255
+}
+
 pub fn gpus() -> Vec<Gpu> {
     let mut out: Vec<Gpu> = Vec::new();
     let Ok(factory) = (unsafe { CreateDXGIFactory1::<IDXGIFactory1>() }) else { return out };
