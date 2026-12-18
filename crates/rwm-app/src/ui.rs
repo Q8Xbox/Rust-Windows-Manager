@@ -642,7 +642,7 @@ impl Model {
                 rwm_win::system::os_info().computer
             ),
             on,
-            default: Vec::new(),
+            ..Default::default()
         }
     }
 
@@ -3402,6 +3402,60 @@ fn lock_job(ui: &AppWindow, busy: String, job: impl FnOnce(&mut Router) -> Resul
     });
 }
 
+/// Stages an imported settings file: its tweaks, then what it carries for the other pages,
+/// which may need those pages read first (on a worker thread). Everything waits in the tray
+/// for review; only the modes' choices are saved straight away.
+fn import_settings(ui: &AppWindow, path: std::path::PathBuf, f: rwm_tweaks::ProfileFile) {
+    let name = if f.title.trim().is_empty() {
+        path.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default()
+    } else {
+        f.title.clone()
+    };
+    let (have_s, have_p, have_n) = with(|m| (m.tools.services.is_some(), m.protect.snap.is_some(), m.network.snap.is_some()));
+    let weak = ui.as_weak();
+    std::thread::spawn(move || {
+        let loaded = (f.extras() > 0).then(|| crate::setupfile::load(&f, have_s, have_p, have_n));
+        let _ = slint::invoke_from_event_loop(move || {
+            let Some(ui) = weak.upgrade() else { return };
+            with(|m| {
+                let (wanted, unknown) = f.resolve(&m.engine.catalog);
+                let mut n = m.stage_wanted(&wanted);
+                let mut skipped = unknown.len();
+                let mut notes = Vec::new();
+                if let Some(l) = loaded {
+                    let mut pages = crate::setupfile::Pages { tools: &mut m.tools, protect: &mut m.protect, network: &mut m.network, modes: &mut m.modes };
+                    let (plans, weekly_on, error) = crate::setupfile::take(l, &mut pages);
+                    let r = crate::setupfile::stage(&f, &mut pages, &plans, weekly_on, true);
+                    n += r.staged;
+                    skipped += r.skipped.len();
+                    notes = r.notes;
+                    if let Some(e) = error {
+                        notes.push(lf!("تعذّرت قراءة الخدمات: {}", "Couldn't read the services: {}", e));
+                    }
+                }
+                let mut detail = if n == 0 {
+                    l!("كل ما فيه مطبّق على هذا الجهاز بالفعل.", "Everything in it is already set on this PC.").to_string()
+                } else {
+                    l!("راجع التغييرات ثم طبّقها.", "Review the changes, then apply them.").to_string()
+                };
+                if skipped > 0 {
+                    detail.push_str(&lf!(
+                        " تُخطّي {} لا يعرفه هذا الجهاز أو هذا الإصدار.",
+                        " Skipped {} this PC or this version doesn't have.",
+                        crate::lang::count(skipped, ["إعداد واحد", "إعدادان", "إعدادات", "إعدادًا"], ["setting", "settings"])
+                    ));
+                }
+                for note in notes {
+                    detail.push(' ');
+                    detail.push_str(&note);
+                }
+                m.tray = (TRAY_INFO, lf!("استُورد «{name}»", "Imported “{name}”"), detail);
+            });
+            render(&ui);
+        });
+    });
+}
+
 /// Locks an open BitLocker drive through the helper. When apps are using it, the button turns
 /// into "Lock anyway", which takes the drive from them.
 fn bitlocker_lock(ui: &AppWindow, letter: char) {
@@ -4542,55 +4596,20 @@ fn build() -> Option<AppWindow> {
                 let read = std::fs::read_to_string(&path)
                     .map_err(|e| e.to_string())
                     .and_then(|t| rwm_tweaks::ProfileFile::parse(&t));
-                edit(&weak, |m| match read {
-                    Err(e) => {
+                match read {
+                    Err(e) => edit(&weak, |m| {
                         m.tray = (
                             TRAY_ERROR,
                             l!("لم يُستورد الملف.", "The file wasn't imported.").into(),
                             e,
                         )
-                    }
+                    }),
                     Ok(f) => {
-                        let (wanted, unknown) = f.resolve(&m.engine.catalog);
-                        let n = m.stage_wanted(&wanted);
-                        let name = if f.title.trim().is_empty() {
-                            path.file_stem()
-                                .map(|s| s.to_string_lossy().into_owned())
-                                .unwrap_or_default()
-                        } else {
-                            f.title.clone()
-                        };
-                        let mut detail = if n == 0 {
-                            l!(
-                                "كل ما فيه مطبّق على هذا الجهاز بالفعل.",
-                                "Everything in it is already applied on this PC."
-                            )
-                            .to_string()
-                        } else {
-                            l!(
-                                "راجع التغييرات ثم طبّقها.",
-                                "Review the changes, then apply them."
-                            )
-                            .to_string()
-                        };
-                        if !unknown.is_empty() {
-                            detail.push_str(&lf!(
-                                " تُخطّي {} لا يعرفها هذا الإصدار.",
-                                " Skipped {} this version doesn't know.",
-                                crate::lang::count(
-                                    unknown.len(),
-                                    ["تعديل واحد", "تعديلان", "تعديلات", "تعديلًا"],
-                                    ["tweak", "tweaks"]
-                                )
-                            ));
+                        if let Some(ui) = weak.upgrade() {
+                            import_settings(&ui, path, f);
                         }
-                        m.tray = (
-                            TRAY_INFO,
-                            lf!("استُورد «{name}»", "Imported “{name}”"),
-                            detail,
-                        );
                     }
-                });
+                }
             });
         });
     });
@@ -4598,35 +4617,38 @@ fn build() -> Option<AppWindow> {
     ui.on_export_profile(move || {
         let Some(ui) = w.upgrade() else { return };
         let owner = window_handle(&ui).unwrap_or(0);
-        let file = with(|m| m.own_profile());
-        if file.on.is_empty() {
-            edit(&w, |m| m.tray = (TRAY_INFO, l!("لا تعديلات مفعّلة لتصديرها.", "There are no tweaks turned on to export.").into(), String::new()));
-            return;
-        }
+        let (file, saved) = with(|m| (m.own_profile(), m.modes.saved.clone()));
         let weak = ui.as_weak();
         std::thread::spawn(move || {
-            let picked = rwm_win::files::pick_save(
-                owner,
-                l!("احفظ إعداداتك", "Save your settings"),
-                (l!("ملفات تعريف Rust Windows Manager", "Rust Windows Manager profiles"), "*.toml"),
-                l!("إعداداتي.toml", "My settings.toml"),
-            );
+            let mut file = file;
+            crate::setupfile::gather(&mut file, &saved);
+            let n = file.on.len() + file.extras();
+            let picked = if n == 0 {
+                None
+            } else {
+                rwm_win::files::pick_save(
+                    owner,
+                    l!("احفظ إعداداتك", "Save your settings"),
+                    (l!("ملفات تعريف Rust Windows Manager", "Rust Windows Manager profiles"), "*.toml"),
+                    l!("إعداداتي.toml", "My settings.toml"),
+                )
+            };
+            let saved = picked.map(|path| std::fs::write(&path, file.to_toml()));
             let _ = slint::invoke_from_event_loop(move || {
-                let Some(path) = picked else { return };
-                let n = file.on.len();
-                let saved = std::fs::write(&path, file.to_toml());
                 edit(&weak, |m| {
                     m.tray = match saved {
-                        Ok(()) => (
+                        _ if n == 0 => (TRAY_INFO, l!("لا إعدادات مغيّرة لتصديرها.", "There are no changed settings to export.").into(), String::new()),
+                        None => return,
+                        Some(Ok(())) => (
                             TRAY_DONE,
-                            lf!("حُفظ {} في ملف", "Saved {} to a file", crate::lang::count(n, ["تعديل واحد", "تعديلان", "تعديلات", "تعديلًا"], ["tweak", "tweaks"])),
+                            lf!("حُفظ {} في ملف", "Saved {} to a file", crate::lang::count(n, ["إعداد واحد", "إعدادان", "إعدادات", "إعدادًا"], ["setting", "settings"])),
                             l!(
-                                "استورده على أي جهاز بعد تثبيت Windows من جديد، من «ملفات تعريف جاهزة» في الرئيسية.",
-                                "Import it on any PC after you reinstall Windows, from “Ready-made profiles” on Home."
+                                "فيه التعديلات وما غيّرته في الصفحات الأخرى. استورده على أي جهاز بعد تثبيت Windows من جديد، من «ملفات تعريف جاهزة» في الرئيسية.",
+                                "It has your tweaks and what you changed on the other pages. Import it on any PC after you reinstall Windows, from “Ready-made profiles” on Home."
                             )
                             .into(),
                         ),
-                        Err(e) => (TRAY_ERROR, l!("لم يُحفظ الملف.", "The file wasn't saved.").into(), e.to_string()),
+                        Some(Err(e)) => (TRAY_ERROR, l!("لم يُحفظ الملف.", "The file wasn't saved.").into(), e.to_string()),
                     };
                 });
             });

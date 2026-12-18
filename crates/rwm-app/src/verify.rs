@@ -2570,12 +2570,13 @@ fn profiles_check(e: &Engine, ex: &mut Router) -> Outcome {
         .filter(|t| e.state(ex, &t.id).ok() == Some(State::On))
         .map(|t| t.id.clone())
         .collect();
-    let file = rwm_tweaks::ProfileFile {
+    let mut file = rwm_tweaks::ProfileFile {
         format: rwm_tweaks::profile::FORMAT,
         title: "تحقق".into(),
         on: on.clone(),
-        default: Vec::new(),
+        ..Default::default()
     };
+    crate::setupfile::gather(&mut file, &crate::modes::Modes::load().saved);
     match rwm_tweaks::ProfileFile::parse(&file.to_toml()) {
         Ok(back) if back == file => {}
         other => f.push(format!("export does not read back: {other:?}")),

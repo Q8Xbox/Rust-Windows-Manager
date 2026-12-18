@@ -2,6 +2,15 @@
 
 Every release of Rust Windows Manager. Downloads are on the [Releases](https://github.com/Q8Xbox/Rust-Windows-Manager/releases) page.
 
+## Unreleased
+
+### Changed
+- **Settings file:** exporting now also saves the services and startup apps you turned off, blocked apps, hidden drives and Settings pages, your DNS choice, the Game and Work modes and the weekly cleanup. Importing stages them on their pages so you can review them before applying. Older files still import.
+- Windows Wi-Fi and Security Center libraries load only when a page needs them.
+
+### Fixed
+- The tests now pass on GitHub's Windows Server runners.
+
 ## 0.7.3 (2026-12-18)
 
 ### Added

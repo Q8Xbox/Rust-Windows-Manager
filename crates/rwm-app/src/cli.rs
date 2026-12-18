@@ -56,7 +56,7 @@ usage: rwm <command>
   protect lockers <file or folder>            programs that keep it in use
   profile                  ready-made profiles and how much of each is on
   profile apply <id|file> [--dry-run]   turn on a profile's tweaks (journaled)
-  profile export <file>    save every tweak that is on now as a profile file
+  profile export <file>    save every tweak that is on now, and what the other pages changed, as a file
   changed                  tweaks you turned on that something has changed back
   version                  this copy's version
   install [--no-desktop]   install for this user: Start menu, desktop and Settings > Apps
@@ -261,6 +261,27 @@ fn profile(args: &[String]) -> Result<(), String> {
             for (id, on) in &wanted {
                 changes.extend(e.plan(&mut r, id, *on).map_err(|e| e.to_string())?.changes);
             }
+            // the file's other pages: staged through each page's checks, then planned the same way
+            if file.extras() > 0 {
+                let (mut tools, mut protect, mut network, mut modes) = (crate::tools::Tools::new(), crate::protect::Protect::new(), crate::network::Network::new(), crate::modes::Modes::load());
+                let mut pages = crate::setupfile::Pages { tools: &mut tools, protect: &mut protect, network: &mut network, modes: &mut modes };
+                let loaded = crate::setupfile::load(&file, false, false, false);
+                let (plans, weekly_on, error) = crate::setupfile::take(loaded, &mut pages);
+                if let Some(err) = error {
+                    println!("services couldn't be read: {err}");
+                }
+                // a dry run saves nothing, not even the modes' choices
+                let report = crate::setupfile::stage(&file, &mut pages, &plans, weekly_on, !dry);
+                for name in &report.skipped {
+                    println!("skipped (not on this PC, or refused): {name}");
+                }
+                for note in &report.notes {
+                    println!("{note}");
+                }
+                changes.extend(tools.changes(&mut r)?);
+                changes.extend(protect.changes(&mut |t| rwm_tweaks::Executor::read(&mut r, t))?);
+                changes.extend(network.changes(&mut |t| rwm_tweaks::Executor::read(&mut r, t))?);
+            }
             for c in &changes {
                 println!(
                     "{}: {}  {} -> {}",
@@ -290,6 +311,9 @@ fn profile(args: &[String]) -> Result<(), String> {
             let s = e
                 .apply(&mut r, &label, changes)
                 .map_err(|e| e.to_string())?;
+            if s.changes.iter().any(|c| c.target.key.eq_ignore_ascii_case(rwm_core::policy::EXPLORER_POLICIES)) {
+                rwm_win::protect::notify_policy_change();
+            }
             println!("done: {} change(s), session {}", s.changes.len(), s.id);
             Ok(())
         }
@@ -301,14 +325,14 @@ fn profile(args: &[String]) -> Result<(), String> {
                     on.push(t.id.clone());
                 }
             }
-            let f = ProfileFile {
+            let mut f = ProfileFile {
                 format: rwm_tweaks::profile::FORMAT,
-                title: String::new(),
                 on,
-                default: Vec::new(),
+                ..Default::default()
             };
+            crate::setupfile::gather(&mut f, &crate::modes::Modes::load().saved);
             std::fs::write(path, f.to_toml()).map_err(|e| format!("{path}: {e}"))?;
-            println!("saved {} tweak(s) to {path}", f.on.len());
+            println!("saved {} tweak(s) and {} other setting(s) to {path}", f.on.len(), f.extras());
             Ok(())
         }
         Some(other) => Err(format!("unknown profile command {other}")),

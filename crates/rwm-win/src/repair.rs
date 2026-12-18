@@ -443,8 +443,9 @@ mod tests {
 
     #[test]
     fn borrows_an_unelevated_token_on_a_desktop() {
-        // read-only: opens tokens, starts nothing. A service session has none of these processes.
-        if !explorer_pids().is_empty() {
+        // read-only: opens tokens, starts nothing. A service session has none of these processes,
+        // and GitHub's runners turn UAC off, so every process there is elevated.
+        if !explorer_pids().is_empty() && std::env::var_os("GITHUB_ACTIONS").is_none() {
             assert!(UserToken::find().is_ok());
         }
     }

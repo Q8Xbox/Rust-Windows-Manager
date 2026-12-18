@@ -30,6 +30,7 @@ mod protect;
 mod repair;
 mod router;
 mod scan;
+mod setupfile;
 mod tools;
 mod ui;
 mod update;

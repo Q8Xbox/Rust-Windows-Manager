@@ -65,6 +65,11 @@ impl AdapterInfo {
     }
 }
 
+/// The DNS choice a settings file carries: the named one a connected adapter uses, if any.
+pub fn exported_dns(s: &Snapshot) -> Option<String> {
+    s.adapters.iter().filter(|a| !a.a.virtual_ && a.a.up).filter_map(|a| a.preset()).find(|p| *p > 0).map(|p| PRESETS[p].name.to_string())
+}
+
 /// What the page reads on a worker thread.
 pub struct Snapshot {
     pub adapters: Vec<AdapterInfo>,
@@ -222,6 +227,17 @@ impl Network {
     }
 
     // ------------------------------------------------------------------ adapters
+
+    /// Stages a DNS choice from a settings file (by its name) on every connected adapter that
+    /// isn't virtual. Returns how many were staged.
+    pub fn stage_dns_named(&mut self, name: &str) -> usize {
+        let Some(p) = PRESETS.iter().skip(1).position(|p| p.name.eq_ignore_ascii_case(name)).map(|i| i + 1) else { return 0 };
+        let guids: Vec<String> = self.snap.iter().flat_map(|s| &s.adapters).filter(|a| !a.a.virtual_ && a.a.up && a.preset() != Some(p)).map(|a| a.a.guid.clone()).collect();
+        for g in &guids {
+            self.pick_dns(g, p);
+        }
+        guids.len()
+    }
 
     pub fn pick_dns(&mut self, guid: &str, preset: usize) {
         let Some(a) = self.adapter(guid) else { return };

@@ -607,7 +607,9 @@ mod tests {
         assert!(fs::write(dir.join("new.txt"), b"x").is_err(), "a file can still be added");
         assert_eq!(attributes(&dir).unwrap() & (ATTR_HIDDEN | ATTR_SYSTEM), ATTR_HIDDEN | ATTR_SYSTEM);
         assert_eq!(identify(&dir).unwrap().file_id, done.file_id);
-        assert_eq!(locate(done.volume, done.file_id).map(|p| rwm_core::lock::norm(&p.to_string_lossy())), Some(rwm_core::lock::norm(&dir.to_string_lossy())));
+        // %TEMP% can be a short 8.3 path (CI runners); the volume gives back the long one
+        let long = fs::canonicalize(&dir).unwrap().to_string_lossy().trim_start_matches(r"\\?\").to_string();
+        assert_eq!(locate(done.volume, done.file_id).map(|p| rwm_core::lock::norm(&p.to_string_lossy())), Some(rwm_core::lock::norm(&long)));
 
         unlock(&dir, Kind::Folder, None, Some(done.attributes)).unwrap();
         assert!(!is_locked(&dir).unwrap());

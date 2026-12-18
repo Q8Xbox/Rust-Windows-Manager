@@ -239,6 +239,28 @@ pub fn load() -> Snapshot {
     }
 }
 
+/// What a settings file carries from this page: programs this app blocks, this account's
+/// hidden and blocked drives (not those locked with the PIN), and hidden Settings pages.
+pub fn exported(s: &Snapshot) -> (Vec<String>, std::collections::BTreeMap<String, String>, Vec<String>) {
+    let blocked = s.blocked.iter().filter(|(_, d)| blocker_path(d).is_some()).map(|(n, _)| n.clone()).collect();
+    let mut drives = std::collections::BTreeMap::new();
+    for i in 0..26u8 {
+        let b = 1u32 << i;
+        if s.pin & b != 0 {
+            continue;
+        }
+        let state = match (s.user.0 & b != 0, s.user.1 & b != 0) {
+            (true, true) => "hidden-blocked",
+            (true, false) => "hidden",
+            (false, true) => "blocked",
+            (false, false) => continue,
+        };
+        drives.insert(((b'A' + i) as char).to_string(), state.to_string());
+    }
+    let pages = s.pages.as_deref().and_then(settings_hidden).unwrap_or_default();
+    (blocked, drives, pages)
+}
+
 /// A program name and the debugger Windows starts in its place.
 type Debugger = (String, String);
 
@@ -612,6 +634,49 @@ impl Protect {
         }
         out.push(MenuItem { kind: 2, ..Default::default() });
         out
+    }
+
+    // ------------------------------------------------------------------ settings files
+
+    /// Stages a blocked program named in a settings file, through the same checks as the form.
+    /// Ok(false) when it is blocked already.
+    pub fn stage_block_named(&mut self, raw: &str) -> Result<bool, String> {
+        let name = parse_program(raw)?;
+        if self.is_blocked_now(&name) || self.blocks.get(&name) == Some(&true) {
+            return Ok(false);
+        }
+        self.input = raw.into();
+        let r = self.add_block();
+        self.input.clear();
+        r.map(|()| true)
+    }
+
+    /// Stages a drive's state from a settings file. A drive locked with the PIN is left alone,
+    /// and the Windows drive is never blocked. True when something was staged.
+    pub fn stage_drive(&mut self, letter: char, hide: bool, deny: bool) -> bool {
+        let letter = letter.to_ascii_uppercase();
+        if !letter.is_ascii_uppercase() || self.pin_locked(letter) || self.snap.is_none() {
+            return false;
+        }
+        let deny = deny && letter != rwm_win::protect::system_letter();
+        let now = self.drive_now(letter);
+        if (hide, deny) == now {
+            self.drives.remove(&letter);
+            false
+        } else {
+            self.drives.insert(letter, (hide, deny));
+            true
+        }
+    }
+
+    /// Stages a Settings page from a file as hidden. False for a name this app doesn't know.
+    pub fn stage_page_hidden(&mut self, name: &str) -> bool {
+        let known = SETTINGS_PAGES.iter().flat_map(|(_, _, p)| p.iter()).any(|(n, _, _)| *n == name);
+        if !known || self.pages_locked() || self.hidden_pages_now().unwrap_or_default().iter().any(|p| p == name) {
+            return false;
+        }
+        self.pages.insert(name.to_string(), true);
+        true
     }
 
     // ------------------------------------------------------------------ Settings pages

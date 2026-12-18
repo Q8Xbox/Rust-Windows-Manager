@@ -57,7 +57,7 @@ Four profiles that each apply what you need for one goal in a single click:
 - **Performance and gaming.**
 - **Laptop.**
 
-You can export your own settings to a small file and import it on another PC. If a Windows update turns one of your tweaks back, Home tells you and offers to apply it again.
+You can export your own settings to a small file and import it on another PC: your tweaks, plus the services and startup apps you turned off, blocked apps, hidden drives and Settings pages, your DNS choice, the Game and Work modes and the weekly cleanup. If a Windows update turns one of your tweaks back, Home tells you and offers to apply it again.
 
 <p align="center">
   <img src="docs/screenshots/en/profiles.png" width="860" alt="Ready-made profiles on Home">

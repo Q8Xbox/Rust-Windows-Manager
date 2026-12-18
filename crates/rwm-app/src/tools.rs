@@ -697,6 +697,24 @@ impl Tools {
         }
     }
 
+    /// Stages a service's start mode from a settings file. False when this PC has no such
+    /// service, it is protected, or it is set so already.
+    pub fn stage_service_named(&mut self, name: &str, want: StartMode) -> bool {
+        let Some(row) = self.services.as_ref().and_then(|l| l.iter().find(|r| r.s.name.eq_ignore_ascii_case(name))) else { return false };
+        let id = manage::service_id(&row.s.name);
+        self.pick_service(&id, want.index());
+        self.staged_services.contains_key(&id)
+    }
+
+    /// Stages turning off the startup apps with this name. Returns how many.
+    pub fn stage_startup_off_named(&mut self, name: &str) -> usize {
+        let ids: Vec<String> = self.startup.iter().filter(|e| e.enabled && e.name.eq_ignore_ascii_case(name) && !self.staged_startup.contains_key(&e.id())).map(|e| e.id()).collect();
+        for id in &ids {
+            self.staged_startup.insert(id.clone(), false);
+        }
+        ids.len()
+    }
+
     pub fn pick_service(&mut self, id: &str, mode: i32) {
         let Some(want) = StartMode::from_index(mode) else {
             return;
