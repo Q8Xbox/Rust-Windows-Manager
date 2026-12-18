@@ -5,6 +5,7 @@ pub mod apps;
 pub mod appx;
 pub mod bitlocker;
 pub mod clean;
+pub mod devices;
 pub mod diskscan;
 pub mod dupes;
 pub mod events;

@@ -2617,6 +2617,10 @@ fn scan_check(e: &Engine, ex: &mut Router) -> Outcome {
         )),
         disk,
         health: rwm_win::health::disks().ok().map(|d| (d.iter().map(|d| rwm_core::health::assess(d, None)).max().unwrap_or(rwm_core::health::Health::Healthy), d.len())),
+        devices: rwm_win::devices::devices().ok().map(|d| {
+            let (broken, restart, _) = crate::devices::tally(&d);
+            broken + restart
+        }),
         reverted: e.reverted(ex).map(|r| r.len()).unwrap_or(0),
     };
     let rows = crate::scan::rows(&found);
@@ -2815,6 +2819,45 @@ fn health_check(elevated: bool) -> Outcome {
         }
     }
     outcome(id, elevated, seen, f)
+}
+
+/// Devices and drivers: the devices Device Manager shows are listed with a name, an ID and a
+/// class; a processor is among them; each problem code has words; the page reads them.
+fn devices_check() -> Outcome {
+    use rwm_core::devices::{explain, old_drivers, problems, today};
+    let id = "tools.devices";
+    let mut f = Vec::new();
+    let mut seen = Vec::new();
+    match rwm_win::devices::devices() {
+        Ok(d) => {
+            let problem = problems(&d);
+            let old = old_drivers(&d, today());
+            seen.push(format!("{} devices, {} with a problem, {} old drivers", d.len(), problem.len(), old.len()));
+            for x in &problem {
+                seen.push(format!("problem {}: {} [{}] {}", x.problem, x.name, x.class, explain(x.problem).0.1));
+            }
+            for x in &old {
+                seen.push(format!("old driver: {} [{}] {:?}", x.name, x.class, x.driver));
+            }
+            if d.len() < 5 {
+                f.push(format!("only {} devices listed", d.len()));
+            }
+            if !d.iter().any(|x| x.class.eq_ignore_ascii_case("Processor")) {
+                f.push("no processor listed".into());
+            }
+            if let Some(x) = d.iter().find(|x| x.name.is_empty() || x.id.is_empty()) {
+                f.push(format!("incomplete device: {x:?}"));
+            }
+            let page = crate::devices::DevicesPage { list: Some(Ok(d)), loading: false };
+            let (head, _, tone) = page.summary();
+            seen.push(format!("page: {head} (tone {tone}), {} kinds", page.kind_rows().len()));
+            if head.is_empty() || tone == 0 {
+                f.push("the page has no summary".into());
+            }
+        }
+        Err(e) => f.push(format!("devices: {e}")),
+    }
+    outcome(id, false, seen, f)
 }
 
 /// Folder lock on a folder made for the test: a plain lock stops reading, listing and adding,
@@ -3161,6 +3204,7 @@ fn tool_checks(e: &Engine, ex: &mut Router, elevated: bool) -> Vec<Outcome> {
     out.push(scan_check(e, ex));
     out.push(maintenance_check(elevated));
     out.push(health_check(elevated));
+    out.push(devices_check());
     out.push(lock_check(elevated));
     out.push(net_wifi_check());
     out.push(net_connections_check());

@@ -154,6 +154,14 @@ const PAGES: &[(&str, &str, &str, &str, &str, &str)] = &[
         "\u{E95E}",
     ),
     (
+        "devices",
+        "الأجهزة والتعريفات",
+        "Devices and drivers",
+        "الأجهزة التي لا تعمل كما تراها «إدارة الأجهزة»، ومعنى كل رمز خطأ وما يمكن تجربته، والتعريفات التي مضى عليها أكثر من ثلاث سنوات. قراءة فقط.",
+        "Devices that aren't working as Device Manager sees them, what each error code means and what to try, and drivers more than three years old. Read only.",
+        "\u{E772}",
+    ),
+    (
         "modes",
         "أوضاع الألعاب والعمل",
         "Game and work modes",
@@ -323,7 +331,7 @@ fn glyph(name: &str) -> &'static str {
     }
 }
 
-const TOOL_PAGES: [&str; 19] = [
+const TOOL_PAGES: [&str; 20] = [
     "system",
     "processes",
     "startup",
@@ -333,6 +341,7 @@ const TOOL_PAGES: [&str; 19] = [
     "repair",
     "checkup",
     "health",
+    "devices",
     "modes",
     "lock",
     "cleaner",
@@ -404,6 +413,7 @@ struct Model {
     scan: crate::scan::Scan,
     modes: crate::modes::Modes,
     health: crate::health::HealthPage,
+    devices: crate::devices::DevicesPage,
     upgrades: crate::upgrades::Upgrades,
     lock: crate::pinlock::LockPage,
 }
@@ -714,6 +724,7 @@ impl Model {
                 .find(|d| d.letter.eq_ignore_ascii_case(&system))
                 .map(|d| (d.free, d.total)),
             health: self.health.worst().map(|h| (h, self.health.disks.as_ref().and_then(|d| d.as_ref().ok()).map_or(0, Vec::len))),
+            devices: self.devices.needing_attention(),
             reverted: self.reverted_shown().len(),
         }
     }
@@ -1089,6 +1100,7 @@ fn view_of(page: &str, searching: bool) -> i32 {
         "modes" => 20,
         "health" => 21,
         "lock" => 22,
+        "devices" => 23,
         _ => 1,
     }
 }
@@ -1390,6 +1402,7 @@ fn render(ui: &AppWindow) {
                     && rows.iter().any(|r| {
                         r.key != "disk"
                             && r.key != "health"
+                            && r.key != "devices"
                             && r.key != "startup"
                             && matches!(r.tone, crate::scan::Tone::Advice | crate::scan::Tone::Risk)
                     })
@@ -1491,6 +1504,17 @@ fn render(ui: &AppWindow) {
             ui.set_boot_sub(bs.into());
             ui.set_boot_rows(ModelRc::new(VecModel::from(boots)));
             ui.set_slow_rows(ModelRc::new(VecModel::from(slow)));
+        }
+        if page.0 == "devices" {
+            let d = &m.devices;
+            ui.set_dev_loading(d.list.is_none() || d.loading);
+            let (head, sub, tone) = d.summary();
+            ui.set_dev_head(head.into());
+            ui.set_dev_sub(sub.into());
+            ui.set_dev_tone(tone);
+            ui.set_dev_problems(ModelRc::new(VecModel::from(d.problem_rows())));
+            ui.set_dev_old(ModelRc::new(VecModel::from(d.old_rows())));
+            ui.set_dev_kinds(ModelRc::new(VecModel::from(d.kind_rows())));
         }
         if page.0 == "lock" {
             let l = &m.lock;
@@ -3686,6 +3710,26 @@ fn load_disks(ui: &AppWindow) {
     });
 }
 
+/// Read the devices in the background; `again` reads them even when they were read before.
+fn load_devices(ui: &AppWindow, again: bool) {
+    if with(|m| m.devices.loading || (!again && matches!(m.devices.list, Some(Ok(_))))) {
+        return;
+    }
+    with(|m| m.devices.loading = true);
+    let weak = ui.as_weak();
+    std::thread::spawn(move || {
+        let list = rwm_win::devices::devices().map_err(|e| e.to_string());
+        let _ = slint::invoke_from_event_loop(move || {
+            let Some(ui) = weak.upgrade() else { return };
+            with(|m| {
+                m.devices.loading = false;
+                m.devices.list = Some(list);
+            });
+            render(&ui);
+        });
+    });
+}
+
 /// The counters and boot history: one administrator prompt (through the helper).
 fn read_health_details(ui: &AppWindow) {
     let Some(router) = with(|m| {
@@ -4054,6 +4098,7 @@ fn build() -> Option<AppWindow> {
         checkup: crate::checkup::Checkup::default(),
         scan: crate::scan::Scan::default(),
         health: crate::health::HealthPage::default(),
+        devices: crate::devices::DevicesPage::default(),
         upgrades: crate::upgrades::Upgrades::default(),
         lock: crate::pinlock::LockPage::default(),
         modes: {
@@ -4120,6 +4165,37 @@ fn build() -> Option<AppWindow> {
                 render(&ui);
             }
         }
+    });
+    let w = ui.as_weak();
+    ui.on_dev_action(move |what| {
+        let Some(ui) = w.upgrade() else { return };
+        let failed = match what.as_str() {
+            "manager" => rwm_win::devices::open_device_manager().err(),
+            "updates" => rwm_win::files::open_settings("ms-settings:windowsupdate-optionalupdates").err(),
+            "copy" => {
+                let text = with(|m| m.devices.report());
+                with(|m| {
+                    m.tray = match rwm_win::files::copy_text(&text) {
+                        Ok(()) => (
+                            TRAY_INFO,
+                            l!("نُسخت القائمة", "List copied").into(),
+                            l!("فيها الأجهزة التي لا تعمل والتعريفات القديمة، مع معرّف كل جهاز.", "It has the devices that aren't working and the old drivers, with each device's ID.").into(),
+                        ),
+                        Err(e) => (TRAY_ERROR, l!("تعذّر نسخ القائمة.", "Couldn't copy the list.").into(), e.to_string()),
+                    }
+                });
+                None
+            }
+            "refresh" => {
+                load_devices(&ui, true);
+                None
+            }
+            _ => None,
+        };
+        if let Some(e) = failed {
+            with(|m| m.tray = (TRAY_ERROR, l!("تعذّر الفتح.", "Couldn't open it.").into(), e.to_string()));
+        }
+        render(&ui);
     });
     let w = ui.as_weak();
     ui.on_health_read_details(move || {
@@ -4508,6 +4584,9 @@ fn build() -> Option<AppWindow> {
         ensure_loaded(&ui);
         if id == "health" {
             load_disks(&ui);
+        }
+        if id == "devices" {
+            load_devices(&ui, false);
         }
         if id == "lock" {
             load_locks(&ui);
@@ -5250,6 +5329,7 @@ fn build() -> Option<AppWindow> {
         probe_checkup(&ui);
         measure_junk(&ui);
         load_disks(&ui);
+        load_devices(&ui, true);
         render(&ui);
     });
     let w = ui.as_weak();
@@ -5261,6 +5341,7 @@ fn build() -> Option<AppWindow> {
             "startup" => ui.invoke_select_page("startup".into()),
             "disk" => ui.invoke_select_page("disk".into()),
             "health" => ui.invoke_select_page("health".into()),
+            "devices" => ui.invoke_select_page("devices".into()),
             "reverted" => ui.invoke_reapply_reverted(),
             _ => {}
         }
@@ -6575,6 +6656,7 @@ pub fn shots(dir: &std::path::Path, english: bool) -> ExitCode {
             startup: Some((7, 1)),
             disk: Some((61 << 30, 476 << 30)),
             health: None,
+            devices: None,
             reverted: 0,
         });
     });
@@ -6592,6 +6674,7 @@ pub fn shots(dir: &std::path::Path, english: bool) -> ExitCode {
             ));
             f.junk = Some(2_700 << 20);
             f.health = Some((rwm_core::health::Health::Warning, 3));
+            f.devices = Some(1);
             f.reverted = 2;
         }
     });
@@ -6606,6 +6689,7 @@ pub fn shots(dir: &std::path::Path, english: bool) -> ExitCode {
             startup: Some((6, 0)),
             disk: Some((210 << 30, 476 << 30)),
             health: Some((rwm_core::health::Health::Healthy, 3)),
+            devices: Some(0),
             reverted: 0,
         });
     });
@@ -6746,6 +6830,27 @@ pub fn shots(dir: &std::path::Path, english: bool) -> ExitCode {
     shot("79-health-boot-light");
     click(rail, 748.0);
     with(|m| m.health = crate::health::HealthPage::default());
+    // Devices and drivers: sample devices, not this PC's.
+    with(|m| m.devices = crate::devices::DevicesPage { list: Some(Ok(crate::devices::DevicesPage::sample())), loading: false });
+    ui.invoke_select_page("devices".into());
+    shot("86-devices-dark");
+    window.dispatch_event(WindowEvent::PointerScrolled {
+        position: LogicalPosition::new(700.0, 500.0),
+        delta_x: 0.0,
+        delta_y: -900.0,
+    });
+    shot("87-devices-all-dark");
+    click(rail, 748.0);
+    with(|m| {
+        let today = rwm_core::devices::today();
+        let working = crate::devices::DevicesPage::sample().into_iter().filter(|d| d.problem == 0 && !rwm_core::devices::is_old(d, today)).collect();
+        m.devices.list = Some(Ok(working));
+    });
+    ui.invoke_select_page("home".into());
+    ui.invoke_select_page("devices".into());
+    shot("88-devices-good-light");
+    click(rail, 748.0);
+    with(|m| m.devices = crate::devices::DevicesPage::default());
     // Folder lock: a sample list, not this PC's (loading stays set so the real list isn't read).
     with(|m| {
         use rwm_core::lock::{Item, Kind, Pin, State};

@@ -156,6 +156,9 @@ export struct UpdRow { id: string, name: string, versions: string, status: strin
 export struct HealthDisk { name: string, detail: string, counters: string, tone: int, status: string, advice: string }
 export struct BootRow { when: string, total: string, detail: string }
 export struct SlowRow { kind: string, name: string, extra: string }
+// One device with a problem, or one old driver. tone: 0 neutral, 2 attention, 3 not working.
+export struct DeviceRow { name: string, detail: string, meaning: string, advice: string, tag: string, tone: int }
+export struct DeviceKind { name: string, count: string, tone: int }
 // kind: 0 folder, 1 file
 export struct LockRow { path: string, name: string, place: string, kind: int, locked: bool, strong: bool, hidden: bool, status: string, missing: bool, busy: bool }
 // bl: 0 no BitLocker button, 1 open (can be locked), 2 locked by BitLocker
@@ -629,6 +632,43 @@ component TweakCard inherits Rectangle {
             alignment: center;
             Icon { width: 24px; text: root.it.icon; font-size: 20px; }
         }
+    }
+}
+
+// A device with a problem or an old driver: status, name, kind and what it means.
+component DeviceCard inherits Rectangle {
+    in property <DeviceRow> it;
+    border-radius: 6px;
+    background: Theme.card;
+    border-width: 1px;
+    border-color: Theme.card-stroke;
+    accessible-role: list-item;
+    accessible-label: it.name;
+    accessible-description: it.tag + ". " + it.detail + (it.meaning != "" ? ". " + it.meaning + " " + it.advice : "");
+    HorizontalLayout {
+        padding-top: 12px;
+        padding-bottom: 12px;
+        padding-left: L.en ? 18px : 16px;
+        padding-right: L.en ? 16px : 18px;
+        spacing: 14px;
+        VerticalLayout {
+            alignment: center;
+            Tag {
+                text: root.it.tag;
+                tone: root.it.tone == 3 ? Theme.danger : root.it.tone == 2 ? Theme.staged : Theme.muted;
+                wash: root.it.tone == 3 ? Theme.danger-wash : root.it.tone == 2 ? Theme.staged-wash : Theme.subtle-strong;
+            }
+        }
+        VerticalLayout { layout-order: L.en ? -1 : 0;
+            horizontal-stretch: 1;
+            alignment: center;
+            spacing: 2px;
+            Text { text: root.it.name; color: Theme.ink; font-size: Theme.fs-card; font-weight: 500; horizontal-alignment: Theme.start; wrap: word-wrap; }
+            Text { text: root.it.detail; color: Theme.muted; font-size: Theme.fs-caption; horizontal-alignment: Theme.start; wrap: word-wrap; }
+            if root.it.meaning != "": Text { text: root.it.meaning; color: Theme.ink; font-size: Theme.fs-caption; horizontal-alignment: Theme.start; wrap: word-wrap; }
+            if root.it.advice != "": Text { text: root.it.advice; color: root.it.tone == 3 ? Theme.danger : root.it.tone == 2 ? Theme.staged : Theme.muted; font-size: Theme.fs-caption; font-weight: 600; horizontal-alignment: Theme.start; wrap: word-wrap; }
+        }
+        VerticalLayout { layout-order: L.en ? -2 : 0; alignment: center; GlyphTile { glyph: root.it.meaning != "" ? "\u{E772}" : "\u{E81C}"; } }
     }
 }
 
@@ -2995,6 +3035,14 @@ export component AppWindow inherits Window {
     in property <string> boot-sub;
     in property <[BootRow]> boot-rows;
     in property <[SlowRow]> slow-rows;
+    // devices
+    in property <bool> dev-loading;
+    in property <int> dev-tone;            // 0 reading, 1 all working, 2 restart, 3 not working
+    in property <string> dev-head;
+    in property <string> dev-sub;
+    in property <[DeviceRow]> dev-problems;
+    in property <[DeviceRow]> dev-old;
+    in property <[DeviceKind]> dev-kinds;
     // folder lock
     in property <bool> lock-has-pin;
     in property <bool> lock-loading;
@@ -3134,6 +3182,7 @@ export component AppWindow inherits Window {
     callback check-fix-all();
     callback check-refresh();
     callback health-read-details();
+    callback dev-action(string);           // manager, updates, copy, refresh
     callback lock-new-pin();
     callback lock-change-pin();
     callback lock-forgot();
@@ -5491,6 +5540,101 @@ export component AppWindow inherits Window {
                     }
 
                     // ---- game and work modes
+                    // ---- devices
+                    if root.view == 23: ScrollView {
+                        vertical-stretch: 1;
+                        VerticalLayout {
+                            padding-left: Theme.pad;
+                            padding-right: Theme.pad;
+                            padding-top: 4px;
+                            padding-bottom: 110px;
+                            spacing: 8px;
+                            alignment: start;
+
+                            Card {
+                                hoverable: false;
+                                HorizontalLayout {
+                                    padding-top: 18px;
+                                    padding-bottom: 18px;
+                                    padding-left: L.en ? 20px : 16px;
+                                    padding-right: L.en ? 16px : 20px;
+                                    spacing: 16px;
+                                    VerticalLayout {
+                                        alignment: center;
+                                        if root.dev-loading: HorizontalLayout { alignment: center; Spinner { width: 24px; height: 24px; indeterminate: true; } }
+                                        if !root.dev-loading: HorizontalLayout {
+                                            spacing: 8px;
+                                            IconBtn { icon: "\u{E8C8}"; label: L.en ? "Copy the list" : "انسخ القائمة"; clicked => { root.dev-action("copy"); } }
+                                            IconBtn { layout-order: L.en ? -1 : 0; icon: "\u{E72C}"; label: L.en ? "Read again" : "اقرأ من جديد"; clicked => { root.dev-action("refresh"); } }
+                                            Btn { layout-order: L.en ? -2 : 0; kind: root.dev-tone == 3 ? 0 : 1; text: L.en ? "Device Manager" : "إدارة الأجهزة"; icon: "\u{E772}"; clicked => { root.dev-action("manager"); } }
+                                        }
+                                    }
+                                    VerticalLayout { layout-order: L.en ? -1 : 0;
+                                        horizontal-stretch: 1;
+                                        alignment: center;
+                                        spacing: 4px;
+                                        Text { text: root.dev-head; color: Theme.ink; font-size: Theme.fs-subtitle; font-weight: 600; horizontal-alignment: Theme.start; wrap: word-wrap; accessible-live-region: polite; }
+                                        if root.dev-sub != "": Text { text: root.dev-sub; color: Theme.muted; font-size: Theme.fs-caption; horizontal-alignment: Theme.start; wrap: word-wrap; }
+                                    }
+                                    VerticalLayout { layout-order: L.en ? -2 : 0;
+                                        alignment: center;
+                                        GlyphTile {
+                                            width: 52px;
+                                            height: 52px;
+                                            glyph-size: 24px;
+                                            glyph: root.dev-tone == 3 ? "\u{EA39}" : root.dev-tone == 2 ? "\u{E7BA}" : "\u{E772}";
+                                            tone: root.dev-tone == 1 ? Theme.success : root.dev-tone == 2 ? Theme.staged : root.dev-tone == 3 ? Theme.danger : Theme.accent;
+                                            wash: root.dev-tone == 1 ? Theme.success-wash : root.dev-tone == 2 ? Theme.staged-wash : root.dev-tone == 3 ? Theme.danger-wash : Theme.accent-wash;
+                                        }
+                                    }
+                                }
+                            }
+
+                            if root.dev-problems.length > 0: SectionHeading { text: L.en ? "Need attention" : "تحتاج انتباهًا"; }
+                            for d in root.dev-problems: DeviceCard { it: d; }
+
+                            if root.dev-old.length > 0: SectionHeading { text: L.en ? "Old drivers" : "تعريفات قديمة"; }
+                            for d in root.dev-old: DeviceCard { it: d; }
+                            if root.dev-old.length > 0: HorizontalLayout {
+                                padding-top: 2px;
+                                padding-left: L.en ? 4px : 0px;
+                                padding-right: L.en ? 0px : 4px;
+                                spacing: 12px;
+                                VerticalLayout { alignment: center; Btn { kind: 2; text: L.en ? "Optional updates" : "التحديثات الاختيارية"; clicked => { root.dev-action("updates"); } } }
+                                Text {
+                                    layout-order: L.en ? -1 : 0;
+                                    horizontal-stretch: 1;
+                                    text: L.en ? "Newer drivers come from Windows Update, under optional updates, or from the maker's website. An old driver that works well can stay." : "تأتي التعريفات الأحدث من Windows Update تحت «التحديثات الاختيارية»، أو من موقع الشركة المصنّعة. والتعريف القديم الذي يعمل جيدًا يمكن أن يبقى.";
+                                    color: Theme.muted;
+                                    font-size: Theme.fs-caption;
+                                    horizontal-alignment: Theme.start;
+                                    vertical-alignment: center;
+                                    wrap: word-wrap;
+                                }
+                            }
+
+                            if root.dev-kinds.length > 0: SectionHeading { text: L.en ? "All devices" : "كل الأجهزة"; }
+                            if root.dev-kinds.length > 0: Card {
+                                hoverable: false;
+                                VerticalLayout {
+                                    padding-top: 8px;
+                                    padding-bottom: 8px;
+                                    padding-left: L.en ? 18px : 16px;
+                                    padding-right: L.en ? 16px : 18px;
+                                    for k in root.dev-kinds: HorizontalLayout {
+                                        padding-top: 5px;
+                                        padding-bottom: 5px;
+                                        spacing: 12px;
+                                        accessible-role: list-item;
+                                        accessible-label: k.name + ": " + k.count;
+                                        Text { text: k.count; color: k.tone == 3 ? Theme.danger : Theme.muted; font-weight: k.tone == 3 ? 600 : 400; vertical-alignment: center; min-width: 28px; horizontal-alignment: L.en ? TextHorizontalAlignment.right : TextHorizontalAlignment.left; }
+                                        Text { layout-order: L.en ? -1 : 0; horizontal-stretch: 1; text: k.name; color: Theme.ink; horizontal-alignment: Theme.start; vertical-alignment: center; overflow: elide; }
+                                    }
+                                }
+                            }
+                        }
+                    }
+
                     if root.view == 20: ScrollView {
                         vertical-stretch: 1;
                         VerticalLayout {

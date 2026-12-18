@@ -5,6 +5,7 @@ Every release of Rust Windows Manager. Downloads are on the [Releases](https://g
 ## Unreleased
 
 ### Added
+- **Devices and drivers:** a new page lists the devices Device Manager would mark with a problem, says what each error code means (10, 28, 43 and the rest) and what to try, and lists drivers from other makers for graphics, network, sound, Bluetooth, cameras and storage that are more than three years old. It opens Device Manager or the optional updates in Windows Update, and copies the list to share. Read only. The full scan on Home now has a Devices row, and `rwm devices [all]` prints the same list.
 - **Welcome screen:** the first time the app opens, it offers a restore point now and before each apply that needs administrator permission, and suggests a ready-made profile for the PC: Laptop battery when it has a battery, Performance and games when it has a dedicated graphics card, and A quieter Windows otherwise. The profile's changes wait in the tray for review; nothing is applied from this screen.
 - **Accessibility:**
   - Every control can be reached and used with the keyboard (Tab, Space and Enter): the sidebar, category cards, filters, column headings, list rows, choices and icon buttons, with a visible focus ring.

@@ -18,6 +18,7 @@ mod cleaner;
 mod cli;
 mod crash;
 mod custom;
+mod devices;
 mod health;
 mod install;
 mod maintenance;

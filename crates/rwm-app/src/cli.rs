@@ -40,6 +40,7 @@ usage: rwm <command>
   clean --scheduled [--system] the weekly cleanup the scheduled task runs (safe categories only)
   schedule [on|off] [--system] show, turn on or turn off the weekly cleanup task
   health [details]         disk health; `details` adds counters and boot times (administrator)
+  devices [all]            devices with a problem and old drivers; `all` lists every device
   upgrades                 programs with a newer version (winget)
   upgrade-app <id>         update one program with winget (its installer may ask for permission)
   disk <folder>            largest folders and files under a folder
@@ -101,6 +102,7 @@ pub fn run(args: &[String]) -> ExitCode {
         "upgrades" => upgrades(),
         "upgrade-app" => args.get(1).ok_or("name a package ID; see `upgrades`".to_string()).and_then(|id| rwm_win::winget::upgrade(id)),
         "health" => health(args.get(1).is_some_and(|a| a == "details")),
+        "devices" => devices(args.get(1).is_some_and(|a| a == "all")),
         "schedule" => schedule(
             args.get(1).map(String::as_str),
             args.iter().any(|a| a == "--system"),
@@ -786,6 +788,31 @@ fn health(details: bool) -> Result<(), String> {
             println!("slow: {:?} {} +{:.1} s", s.kind, s.name, s.extra_ms as f64 / 1000.0);
         }
     }
+    Ok(())
+}
+
+fn devices(all: bool) -> Result<(), String> {
+    use rwm_core::devices as d;
+    let list = rwm_win::devices::devices().map_err(|e| e.to_string())?;
+    let driver = |x: &d::Device| match &x.driver {
+        Some(v) => format!("{} {} {:?}", v.provider, v.version, v.date),
+        None => "no driver".into(),
+    };
+    if all {
+        for x in &list {
+            println!("{} [{} / {}] code {} {} {}", x.name, x.class, x.class_title, x.problem, driver(x), x.id);
+        }
+    }
+    let today = d::today();
+    let problems = d::problems(&list);
+    let old = d::old_drivers(&list, today);
+    for x in &problems {
+        println!("problem {} ({:?}): {} [{}]", x.problem, d::severity(x.problem), x.name, x.class_title);
+    }
+    for x in &old {
+        println!("old driver: {} [{}] {}", x.name, x.class_title, driver(x));
+    }
+    println!("{} devices, {} with a problem, {} old drivers", list.len(), problems.len(), old.len());
     Ok(())
 }
 

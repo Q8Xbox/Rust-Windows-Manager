@@ -27,6 +27,8 @@ pub struct Found {
     pub disk: Option<(u64, u64)>,
     /// (the worst disk's health, how many disks)
     pub health: Option<(rwm_core::health::Health, usize)>,
+    /// Devices that aren't working or wait for a restart.
+    pub devices: Option<usize>,
     /// Tweaks something changed back.
     pub reverted: usize,
 }
@@ -250,6 +252,31 @@ pub fn rows(f: &Found) -> Vec<Row> {
         }
     });
 
+    out.push({
+        let title = l!("الأجهزة", "Devices");
+        match f.devices {
+            None => Row { key: "devices", title, detail: pending(), tone: Tone::Pending, action: "" },
+            Some(0) => Row {
+                key: "devices",
+                title,
+                detail: l!("كلها تعمل.", "All working.").into(),
+                tone: Tone::Good,
+                action: "",
+            },
+            Some(n) => Row {
+                key: "devices",
+                title,
+                detail: if n == 1 {
+                    l!("جهاز واحد لا يعمل كما يجب.", "A device isn't working properly.").to_string()
+                } else {
+                    lf!("أجهزة لا تعمل كما يجب: {}.", "{} devices aren't working properly.", n)
+                },
+                tone: Tone::Advice,
+                action: l!("اعرض الأجهزة", "See devices"),
+            },
+        }
+    });
+
     out.push(if f.reverted == 0 {
         Row {
             key: "reverted",
@@ -354,6 +381,7 @@ mod tests {
             startup: Some((4, 0)),
             disk: Some((200 * GB, 500 * GB)),
             health: Some((rwm_core::health::Health::Healthy, 2)),
+            devices: Some(0),
             reverted: 0,
         }
     }
@@ -393,6 +421,7 @@ mod tests {
             startup: Some((20, 0)),
             disk: Some((GB, 100 * GB)),
             health: Some((rwm_core::health::Health::Unhealthy, 1)),
+            devices: Some(2),
             reverted: 3,
         };
         for r in rows(&f) {

@@ -169,6 +169,40 @@ fn uptime_ar(secs: u64) -> String {
     parts.join(l!(" و", ", "))
 }
 
+const MONTHS: [&str; 12] = [
+    "يناير",
+    "فبراير",
+    "مارس",
+    "أبريل",
+    "مايو",
+    "يونيو",
+    "يوليو",
+    "أغسطس",
+    "سبتمبر",
+    "أكتوبر",
+    "نوفمبر",
+    "ديسمبر",
+];
+const MONTHS_EN: [&str; 12] = [
+    "January",
+    "February",
+    "March",
+    "April",
+    "May",
+    "June",
+    "July",
+    "August",
+    "September",
+    "October",
+    "November",
+    "December",
+];
+
+/// "مارس", "March": the month (1–12) in the interface language.
+pub(crate) fn month_name(m: u32) -> &'static str {
+    l!(MONTHS, MONTHS_EN)[(m.clamp(1, 12) - 1) as usize]
+}
+
 fn date_ar(unix: u64) -> String {
     // Civil date from days since 1970-01-01 (Howard Hinnant's algorithm).
     let z = (unix / 86400) as i64 + 719_468;
@@ -180,35 +214,7 @@ fn date_ar(unix: u64) -> String {
     let d = doy - (153 * mp + 2) / 5 + 1;
     let m = if mp < 10 { mp + 3 } else { mp - 9 };
     let y = yoe + era * 400 + i64::from(m <= 2);
-    const MONTHS: [&str; 12] = [
-        "يناير",
-        "فبراير",
-        "مارس",
-        "أبريل",
-        "مايو",
-        "يونيو",
-        "يوليو",
-        "أغسطس",
-        "سبتمبر",
-        "أكتوبر",
-        "نوفمبر",
-        "ديسمبر",
-    ];
-    const MONTHS_EN: [&str; 12] = [
-        "January",
-        "February",
-        "March",
-        "April",
-        "May",
-        "June",
-        "July",
-        "August",
-        "September",
-        "October",
-        "November",
-        "December",
-    ];
-    let month = l!(MONTHS, MONTHS_EN)[(m - 1) as usize];
+    let month = month_name(m as u32);
     lf!("{d} {} {y}", "{} {d}, {y}", month)
 }
 

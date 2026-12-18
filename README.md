@@ -82,6 +82,7 @@ You can export your own settings to a small file and import it on another PC: yo
 - **Scheduled tasks:** turn other programs' tasks off or on.
 - **Events:** errors and warnings from the last seven days, grouped by source.
 - **Disk health and boot time:** each disk's health as Windows reports it. With administrator permission it also shows temperature, wear, hours on and read errors, how long each recent boot took, and which apps, drivers or services slowed it down. Read only. The full scan on Home warns about a disk that needs attention.
+- **Devices and drivers:** the devices Device Manager would mark with a problem, what each error code means in plain words and what to try, and drivers from other makers that are more than three years old. Shortcuts open Device Manager and Windows Update's optional updates, and the list can be copied to share. Read only: nothing on a device is changed. The full scan on Home warns about a device that isn't working.
 - **Game and work modes:** one click switches to the power plan you choose and stops the services you pick. Services Windows depends on are never offered. Another click puts the plan back and starts the services again. If the app closes or the PC restarts while a mode is on, Home offers to restore everything. Each mode is saved in History like any other change.
 
 ### Cleanup and disk space

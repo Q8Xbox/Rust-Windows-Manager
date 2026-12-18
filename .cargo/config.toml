@@ -4,11 +4,14 @@
 #
 # wlanapi.dll (Wi-Fi) and wscapi.dll (Security Center) load only when first used: Windows
 # Server and some trimmed editions lack them, and the app still starts there; the code
-# checks for each one before calling it (rwm_win::system_dll).
+# checks for each one before calling it (rwm_win::system_dll). setupapi.dll and cfgmgr32.dll
+# (the Devices page) are on every Windows; they wait only so starting doesn't load them.
 rustflags = [
     "-C", "target-feature=+crt-static",
     "-C", "link-arg=/DELAYLOAD:wlanapi.dll",
     "-C", "link-arg=/DELAYLOAD:wscapi.dll",
+    "-C", "link-arg=/DELAYLOAD:setupapi.dll",
+    "-C", "link-arg=/DELAYLOAD:cfgmgr32.dll",
     "-C", "link-arg=delayimp.lib",
     # LNK4199: a build script or test that never calls them has nothing to delay
     "-C", "link-arg=/IGNORE:4199",
