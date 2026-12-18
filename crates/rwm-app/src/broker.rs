@@ -156,6 +156,8 @@ pub fn run(args: &[String]) -> ExitCode {
                 let description: String = description.chars().filter(|c| !c.is_control()).take(64).collect();
                 Response::RestorePoint { result: rwm_win::repair::restore_point(&description) }
             }
+            // read only: fixed WMI queries and one event log, nothing from the request
+            Request::Health => Response::Health { details: rwm_win::health::details() },
             Request::Bye => return ExitCode::SUCCESS,
         };
         if write_frame(&mut conn, &resp).is_err() {

@@ -73,9 +73,12 @@ pub fn title(k: Junk) -> &'static str {
         Junk::ShaderCache => l!("ذاكرة التظليل للرسوميات", "Shader cache"),
         Junk::CrashDumps => l!("تقارير أعطال البرامج", "App crash reports"),
         Junk::BrowserCache => l!("ذاكرة المتصفحات المؤقتة", "Browser cache"),
+        Junk::AppCaches => l!("ذاكرة البرامج المؤقتة", "App cache"),
         Junk::RecycleBin => l!("سلة المحذوفات", "Recycle Bin"),
         Junk::WindowsTemp => l!("ملفات Windows المؤقتة", "Windows temporary files"),
         Junk::UpdateCache => l!("تنزيلات Windows Update", "Windows Update downloads"),
+        Junk::DeliveryOptimization => l!("ملفات تحسين التسليم", "Delivery Optimization files"),
+        Junk::WindowsLogs => l!("سجلات التحديث والإعداد القديمة", "Old update and setup logs"),
         Junk::SystemErrorReports => l!("تقارير أخطاء Windows", "Windows error reports"),
         Junk::MemoryDumps => l!("ملفات تفريغ الذاكرة", "Memory dump files"),
     }
@@ -103,6 +106,10 @@ fn desc(k: Junk) -> &'static str {
             "صفحات وصور محفوظة لتسريع التصفح. تبقى كلمات المرور والسجل وتسجيلات الدخول.",
             "Saved pages and images that make browsing faster. Passwords, history and sign-ins stay."
         ),
+        Junk::AppCaches => l!(
+            "ذاكرة VS Code وDiscord وSlack وTeams وSteam. يُترك البرنامج المفتوح، وتبقى تسجيلات الدخول والإعدادات.",
+            "Cache of VS Code, Discord, Slack, Teams and Steam. Open apps are left alone; sign-ins and settings stay."
+        ),
         Junk::RecycleBin => l!(
             "ما حذفته من قبل. يُحذف نهائيًا ولا يمكن استرجاعه.",
             "What you deleted before. It's deleted permanently and can't be recovered."
@@ -114,6 +121,14 @@ fn desc(k: Junk) -> &'static str {
         Junk::UpdateCache => l!(
             "تحديثات ثُبّتت ولم تعد لازمة. يعيد Windows تنزيل ما يحتاجه.",
             "Updates that are installed and no longer needed. Windows downloads again what it needs."
+        ),
+        Junk::DeliveryOptimization => l!(
+            "أجزاء تحديثات يشاركها Windows مع الأجهزة الأخرى. يعيد تنزيلها عند الحاجة.",
+            "Update pieces Windows shares with other PCs. It downloads them again when needed."
+        ),
+        Junk::WindowsLogs => l!(
+            "سجلات تثبيت التحديثات وإعداد Windows. يبقى ما تغيّر خلال آخر 7 أيام.",
+            "Logs from installing updates and setting up Windows. Anything changed in the last 7 days stays."
         ),
         Junk::SystemErrorReports => l!(
             "تقارير الأعطال التي يجمعها Windows لإرسالها إلى Microsoft.",
@@ -133,8 +148,11 @@ fn icon(k: Junk) -> &'static str {
         Junk::ShaderCache => "\u{E7FC}",
         Junk::CrashDumps | Junk::SystemErrorReports => "\u{EBE8}",
         Junk::BrowserCache => "\u{E774}",
+        Junk::AppCaches => "\u{ECAA}",
         Junk::RecycleBin => "\u{E74D}",
         Junk::UpdateCache => "\u{E895}",
+        Junk::DeliveryOptimization => "\u{E896}",
+        Junk::WindowsLogs => "\u{E9F9}",
         Junk::MemoryDumps => "\u{E964}",
     }
 }

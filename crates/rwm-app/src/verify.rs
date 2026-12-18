@@ -2615,6 +2615,7 @@ fn scan_check(e: &Engine, ex: &mut Router) -> Outcome {
             startup.iter().filter(|s| s.enabled && s.missing).count(),
         )),
         disk,
+        health: rwm_win::health::disks().ok().map(|d| (d.iter().map(|d| rwm_core::health::assess(d, None)).max().unwrap_or(rwm_core::health::Health::Healthy), d.len())),
         reverted: e.reverted(ex).map(|r| r.len()).unwrap_or(0),
     };
     let rows = crate::scan::rows(&found);
@@ -2775,6 +2776,41 @@ fn maintenance_check(elevated: bool) -> Outcome {
         }
         if rwm_win::tasks::run_info(mt::USER_TASK).ok().flatten().is_some() {
             f.push("the user task is still there after turning it off".into());
+        }
+    }
+    outcome(id, elevated, seen, f)
+}
+
+/// Disk health and boot time: every disk is read with a health status; elevated, the counters
+/// and the boot log are read too (the Sandbox's virtual disk may report no counters, and a
+/// fresh Sandbox has no boot timed yet, so those are recorded, not required).
+fn health_check(elevated: bool) -> Outcome {
+    let id = "tools.health";
+    let mut f = Vec::new();
+    let mut seen = Vec::new();
+    match rwm_win::health::disks() {
+        // The Sandbox's virtual disk is not a storage-subsystem disk: the list is empty there,
+        // and the page says so. The counters and the boot log are still read below.
+        Ok(d) if d.is_empty() && in_sandbox() => seen.push("no physical disks listed (Sandbox virtual disk)".into()),
+        Ok(d) if d.is_empty() => f.push("no disks listed".into()),
+        Ok(d) => {
+            for disk in &d {
+                seen.push(format!("disk {} {} {:?} {} {} bytes {:?}", disk.id, disk.name, disk.media, disk.bus, disk.size, disk.health));
+                if disk.size == 0 || disk.id.is_empty() {
+                    f.push(format!("incomplete disk: {disk:?}"));
+                }
+            }
+        }
+        Err(e) => f.push(format!("disks: {e}")),
+    }
+    if elevated {
+        match rwm_win::health::counters() {
+            Ok(c) => seen.push(format!("counters: {c:?}")),
+            Err(e) => f.push(format!("counters: {e}")),
+        }
+        match rwm_win::health::boots(20) {
+            Ok((b, s)) => seen.push(format!("{} boots timed, {} slowdowns; latest {:?}", b.len(), s.len(), b.first())),
+            Err(e) => f.push(format!("boot log: {e}")),
         }
     }
     outcome(id, elevated, seen, f)
@@ -2942,6 +2978,7 @@ fn tool_checks(e: &Engine, ex: &mut Router, elevated: bool) -> Vec<Outcome> {
     out.push(checkup_check(e, ex));
     out.push(scan_check(e, ex));
     out.push(maintenance_check(elevated));
+    out.push(health_check(elevated));
     out.push(net_wifi_check());
     out.push(net_connections_check());
     out.push(prot_drives_check(e, ex));

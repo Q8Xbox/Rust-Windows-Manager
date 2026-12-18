@@ -33,7 +33,7 @@ pub struct Group {
     pub message: String,
 }
 
-struct Handle(EVT_HANDLE);
+pub(crate) struct Handle(pub(crate) EVT_HANDLE);
 
 impl Drop for Handle {
     fn drop(&mut self) {
@@ -45,7 +45,7 @@ impl Drop for Handle {
     }
 }
 
-fn os_err(e: windows::core::Error) -> io::Error {
+pub(crate) fn os_err(e: windows::core::Error) -> io::Error {
     let code = e.code().0 as u32;
     if code & 0xFFFF_0000 == 0x8007_0000 {
         return io::Error::from_raw_os_error((code & 0xFFFF) as i32);
@@ -53,7 +53,7 @@ fn os_err(e: windows::core::Error) -> io::Error {
     io::Error::other(e.message())
 }
 
-fn filetime_to_unix(ft: u64) -> i64 {
+pub(crate) fn filetime_to_unix(ft: u64) -> i64 {
     (ft / 10_000_000) as i64 - 11_644_473_600
 }
 

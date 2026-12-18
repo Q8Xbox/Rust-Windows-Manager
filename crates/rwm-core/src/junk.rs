@@ -11,31 +11,48 @@ pub enum Junk {
     ShaderCache,
     CrashDumps,
     BrowserCache,
+    /// Caches of known desktop apps (code editors, chat apps, game launchers).
+    AppCaches,
     RecycleBin,
     // every user (administrator)
     WindowsTemp,
     UpdateCache,
+    /// Update pieces Windows shares with other PCs.
+    DeliveryOptimization,
+    /// Old setup, servicing and update logs.
+    WindowsLogs,
     SystemErrorReports,
     MemoryDumps,
 }
 
 impl Junk {
-    pub const ALL: [Junk; 10] = [
+    pub const ALL: [Junk; 13] = [
         Junk::UserTemp,
         Junk::BrowserCache,
+        Junk::AppCaches,
         Junk::Thumbnails,
         Junk::ShaderCache,
         Junk::CrashDumps,
         Junk::RecycleBin,
         Junk::WindowsTemp,
         Junk::UpdateCache,
+        Junk::DeliveryOptimization,
+        Junk::WindowsLogs,
         Junk::SystemErrorReports,
         Junk::MemoryDumps,
     ];
 
     /// Machine-wide folders: cleaned by the elevated helper.
     pub fn for_all_users(self) -> bool {
-        matches!(self, Junk::WindowsTemp | Junk::UpdateCache | Junk::SystemErrorReports | Junk::MemoryDumps)
+        matches!(
+            self,
+            Junk::WindowsTemp
+                | Junk::UpdateCache
+                | Junk::DeliveryOptimization
+                | Junk::WindowsLogs
+                | Junk::SystemErrorReports
+                | Junk::MemoryDumps
+        )
     }
 
     /// Selected on first view. The Recycle Bin holds the user's own files, and memory
@@ -51,9 +68,12 @@ impl Junk {
             Junk::ShaderCache => "shaders",
             Junk::CrashDumps => "crash-reports",
             Junk::BrowserCache => "browsers",
+            Junk::AppCaches => "app-caches",
             Junk::RecycleBin => "recycle-bin",
             Junk::WindowsTemp => "windows-temp",
             Junk::UpdateCache => "update-cache",
+            Junk::DeliveryOptimization => "delivery-optimization",
+            Junk::WindowsLogs => "windows-logs",
             Junk::SystemErrorReports => "system-reports",
             Junk::MemoryDumps => "memory-dumps",
         }
@@ -117,5 +137,10 @@ mod tests {
         assert_eq!(Junk::from_id("C:\\Windows"), None);
         assert!(!Junk::RecycleBin.default_on() && Junk::UserTemp.default_on());
         assert!(Junk::WindowsTemp.for_all_users() && !Junk::BrowserCache.for_all_users());
+        assert!(Junk::WindowsLogs.for_all_users() && !Junk::AppCaches.for_all_users());
+        let mut ids: Vec<_> = Junk::ALL.iter().map(|j| j.id()).collect();
+        ids.sort();
+        ids.dedup();
+        assert_eq!(ids.len(), Junk::ALL.len());
     }
 }

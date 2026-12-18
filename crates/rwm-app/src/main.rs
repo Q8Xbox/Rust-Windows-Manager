@@ -16,6 +16,7 @@ mod checkup;
 mod cleaner;
 mod cli;
 mod custom;
+mod health;
 mod install;
 mod maintenance;
 mod manage;
@@ -30,6 +31,7 @@ mod scan;
 mod tools;
 mod ui;
 mod update;
+mod upgrades;
 mod verify;
 
 use std::process::ExitCode;

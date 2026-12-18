@@ -3,8 +3,8 @@
 //!
 //! - "My files": a task that runs as the user, without administrator rights, and cleans that
 //!   user's temporary files, thumbnails, and shader and browser caches.
-//! - "Windows files too": a second task, run by Local System, cleans Windows' temporary files
-//!   and error reports. It runs a copy of rwm.exe in Program Files, which only administrators
+//! - "Windows files too": a second task, run by Local System, cleans Windows' temporary files,
+//!   old update logs and error reports. It runs a copy of rwm.exe in Program Files, which only administrators
 //!   may change. The installed app lives in the user's own folder, and a task that runs as
 //!   System must never start a file that the user, or anything running as the user, can replace.
 //!
@@ -26,7 +26,7 @@ pub const USER_KINDS: [Junk; 4] = [
     Junk::ShaderCache,
     Junk::BrowserCache,
 ];
-pub const SYSTEM_KINDS: [Junk; 2] = [Junk::WindowsTemp, Junk::SystemErrorReports];
+pub const SYSTEM_KINDS: [Junk; 3] = [Junk::WindowsTemp, Junk::WindowsLogs, Junk::SystemErrorReports];
 
 /// What the last scheduled cleanup of the user's files did.
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
@@ -94,7 +94,7 @@ pub fn task_xml(command: &Path, args: &str, system: bool, user: &str) -> String 
         ""
     };
     let what = if system {
-        "Cleans Windows' temporary files and error reports once a week while the PC is idle."
+        "Cleans Windows' temporary files, old update logs and error reports once a week while the PC is idle."
     } else {
         "Cleans your temporary files, thumbnails, and shader and browser caches once a week while the PC is idle."
     };

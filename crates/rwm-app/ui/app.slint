@@ -137,6 +137,10 @@ export struct MenuItem { kind: int, id: string, title: string, places: string, d
 export struct NetItem { kind: int, id: string, icon: string, title: string, sub: string, status: string, up: bool, rx: string, tx: string, total: string, lines: [InfoLine], can-dns: bool, dns: int, dns-staged: bool, dns-text: string, note: string }
 export struct ConnItem { kind: int, title: string, detail: string, sub: string, tag: string }
 export struct LeftoverItem { index: int, path: string, size: string, checked: bool, note: string }
+export struct UpdRow { id: string, name: string, versions: string, status: string, tone: int, can: bool }
+export struct HealthDisk { name: string, detail: string, counters: string, tone: int, status: string, advice: string }
+export struct BootRow { when: string, total: string, detail: string }
+export struct SlowRow { kind: string, name: string, extra: string }
 // Repair page row. tone: 0 plain, 1 good, 2 needs attention, 3 failed; percent < 0: no figure yet.
 export struct ModeChip { id: string, label: string, selected: bool }
 export struct ModeCard { kind: int, title: string, desc: string, glyph: string, on: bool, status: string, action: string, admin: bool, plans: [ModeChip], services: string, service-count: int, picking: bool, enabled: bool, can-toggle: bool }
@@ -2408,7 +2412,14 @@ export component AppWindow inherits Window {
     in property <bool> dup-can-move;
     in property <[DupItem]> dups;
     in property <[AppItem]> apps;
-    in property <int> apps-tab;             // 0 desktop programs, 1 Store apps
+    in property <int> apps-tab;             // 0 desktop programs, 1 Store apps, 2 updates
+    in property <[UpdRow]> upd-rows;
+    in property <bool> upd-loading;
+    in property <bool> upd-missing;
+    in property <bool> upd-busy;
+    in property <int> upd-count;
+    in property <string> upd-head;
+    in property <string> upd-sub;
     in property <bool> apps-loading;
     in property <string> removing-name;     // an uninstaller is running
     in property <bool> show-leftovers;
@@ -2457,6 +2468,17 @@ export component AppWindow inherits Window {
     in property <int> check-tone;          // 0 checking, 1 good, 2 things to look at, 3 at risk
     in property <int> check-fixable;       // problems "Fix all" would stage
     in property <bool> check-probing;
+    in property <[HealthDisk]> disk-rows;
+    in property <bool> health-loading;
+    in property <bool> health-reading;
+    in property <bool> health-read;
+    in property <int> health-tone;
+    in property <string> health-head;
+    in property <string> health-sub;
+    in property <string> boot-head;
+    in property <string> boot-sub;
+    in property <[BootRow]> boot-rows;
+    in property <[SlowRow]> slow-rows;
     in property <[ModeCard]> mode-cards;
     in property <[PickRow]> pick-rows;
     in property <bool> pick-loading;
@@ -2526,6 +2548,10 @@ export component AppWindow inherits Window {
     callback dup-show(string);
     callback dedupe();
     callback set-apps-tab(int);
+    callback upd-refresh();
+    callback upd-one(string);
+    callback upd-all();
+    callback get-app-installer();
     callback uninstall-app(string);
     callback remove-store-app(string);
     callback finish-removal();
@@ -2565,6 +2591,7 @@ export component AppWindow inherits Window {
     callback check-fix(string);
     callback check-fix-all();
     callback check-refresh();
+    callback health-read-details();
     callback mode-toggle(int);
     callback mode-plan(int, string);
     callback mode-pick-open(int);
@@ -3497,8 +3524,8 @@ export component AppWindow inherits Window {
                                                     }
                                                     Text {
                                                         text: L.en
-                                                            ? "Windows' temporary files and error reports, in a second task that runs as System. Windows asks for administrator permission when you turn it on or off."
-                                                            : "ملفات Windows المؤقتة وتقارير الأخطاء، بمهمة ثانية تعمل باسم النظام. يطلب Windows إذن المسؤول عند تشغيلها أو إيقافها.";
+                                                            ? "Windows' temporary files, old update logs and error reports, in a second task that runs as System. Windows asks for administrator permission when you turn it on or off."
+                                                            : "ملفات Windows المؤقتة وسجلات التحديث القديمة وتقارير الأخطاء، بمهمة ثانية تعمل باسم النظام. يطلب Windows إذن المسؤول عند تشغيلها أو إيقافها.";
                                                         color: Theme.muted;
                                                         font-size: 12.5px;
                                                         horizontal-alignment: Theme.start;
@@ -3767,8 +3794,9 @@ export component AppWindow inherits Window {
                                 edited(t) => { root.page-query(t); }
                             }
                             Rectangle { layout-order: L.en ? -1 : 0; horizontal-stretch: 1; }
-                            Chip { layout-order: L.en ? -2 : 0; text: L.en ? "Store apps" : "تطبيقات Store"; selected: root.apps-tab == 1; clicked => { root.set-apps-tab(1); } }
-                            Chip { layout-order: L.en ? -3 : 0; text: L.en ? "Desktop apps" : "برامج سطح المكتب"; selected: root.apps-tab == 0; clicked => { root.set-apps-tab(0); } }
+                            Chip { layout-order: L.en ? -2 : 0; text: L.en ? "Updates" : "التحديثات"; selected: root.apps-tab == 2; clicked => { root.set-apps-tab(2); } }
+                            Chip { layout-order: L.en ? -3 : 0; text: L.en ? "Store apps" : "تطبيقات Store"; selected: root.apps-tab == 1; clicked => { root.set-apps-tab(1); } }
+                            Chip { layout-order: L.en ? -4 : 0; text: L.en ? "Desktop apps" : "برامج سطح المكتب"; selected: root.apps-tab == 0; clicked => { root.set-apps-tab(0); } }
                         }
                         if root.removing-name != "": HorizontalLayout {
                             padding-left: Theme.pad;
@@ -3804,13 +3832,83 @@ export component AppWindow inherits Window {
                                 }
                             }
                         }
-                        if root.list-summary != "": HorizontalLayout {
+                        if root.list-summary != "" && root.apps-tab != 2: HorizontalLayout {
                             padding-left: L.en ? Theme.pad + 2px : Theme.pad;
                             padding-right: L.en ? Theme.pad : Theme.pad + 2px;
                             padding-bottom: 6px;
                             Text { text: root.list-summary; color: Theme.muted; font-size: Theme.fs-caption; horizontal-alignment: Theme.start; wrap: word-wrap; }
                         }
-                        Rectangle {
+                        if root.apps-tab == 2: ScrollView {
+                            vertical-stretch: 1;
+                            VerticalLayout {
+                                padding-left: Theme.pad;
+                                padding-right: Theme.pad;
+                                padding-top: 2px;
+                                padding-bottom: 110px;
+                                spacing: 6px;
+                                alignment: start;
+                                Card {
+                                    hoverable: false;
+                                    HorizontalLayout {
+                                        padding-top: 16px;
+                                        padding-bottom: 16px;
+                                        padding-left: L.en ? 20px : 16px;
+                                        padding-right: L.en ? 16px : 20px;
+                                        spacing: 14px;
+                                        VerticalLayout {
+                                            alignment: center;
+                                            spacing: 6px;
+                                            if root.upd-missing: Btn { kind: 0; text: L.en ? "Get App Installer" : "احصل على مثبّت التطبيقات"; clicked => { root.get-app-installer(); } }
+                                            if !root.upd-missing && root.upd-count > 0: Btn { kind: 0; text: L.en ? "Update all" : "حدّث الكل"; icon: "\u{E896}"; enabled: !root.upd-busy && !root.upd-loading; clicked => { root.upd-all(); } }
+                                            if !root.upd-missing: Btn { kind: root.upd-count > 0 ? 2 : 1; text: L.en ? "Check again" : "ابحث من جديد"; icon: "\u{E72C}"; enabled: !root.upd-busy && !root.upd-loading; clicked => { root.upd-refresh(); } }
+                                        }
+                                        VerticalLayout { layout-order: L.en ? -1 : 0;
+                                            horizontal-stretch: 1;
+                                            alignment: center;
+                                            spacing: 4px;
+                                            Text { text: root.upd-head; color: Theme.ink; font-size: Theme.fs-subtitle; font-weight: 600; horizontal-alignment: Theme.start; wrap: word-wrap; }
+                                            Text { text: root.upd-sub; color: Theme.muted; font-size: Theme.fs-caption; horizontal-alignment: Theme.start; wrap: word-wrap; }
+                                        }
+                                        VerticalLayout { layout-order: L.en ? -2 : 0;
+                                            alignment: center;
+                                            if root.upd-loading: Spinner { width: 28px; height: 28px; indeterminate: true; }
+                                            if !root.upd-loading: GlyphTile { width: 48px; height: 48px; glyph-size: 22px; glyph: "\u{E896}"; tone: root.upd-count == 0 && !root.upd-missing ? Theme.success : Theme.accent; wash: root.upd-count == 0 && !root.upd-missing ? Theme.success-wash : Theme.accent-wash; }
+                                        }
+                                    }
+                                }
+                                for u in root.upd-rows: Card {
+                                    hoverable: false;
+                                    HorizontalLayout {
+                                        padding-top: 10px;
+                                        padding-bottom: 10px;
+                                        padding-left: L.en ? 18px : 14px;
+                                        padding-right: L.en ? 14px : 18px;
+                                        spacing: 12px;
+                                        VerticalLayout {
+                                            alignment: center;
+                                            if u.tone == 4: Spinner { width: 20px; height: 20px; indeterminate: true; }
+                                            if u.tone != 4 && u.tone != 1: Btn { kind: 1; text: u.tone == 3 ? (L.en ? "Try again" : "أعد المحاولة") : (L.en ? "Update" : "حدّث"); enabled: u.can; clicked => { root.upd-one(u.id); } }
+                                            if u.tone == 1: Icon { text: "\u{E73E}"; font-size: 18px; color: Theme.success; }
+                                        }
+                                        VerticalLayout { layout-order: L.en ? -1 : 0;
+                                            horizontal-stretch: 1;
+                                            alignment: center;
+                                            spacing: 2px;
+                                            Text { text: u.name; color: Theme.ink; font-weight: 500; horizontal-alignment: Theme.start; overflow: elide; }
+                                            Text { text: u.versions; color: Theme.muted; font-size: Theme.fs-caption; horizontal-alignment: Theme.start; }
+                                            if u.status != "": Text {
+                                                text: u.status;
+                                                color: u.tone == 1 ? Theme.success : u.tone == 3 ? Theme.danger : Theme.faint;
+                                                font-size: Theme.fs-caption;
+                                                horizontal-alignment: Theme.start;
+                                                wrap: word-wrap;
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        if root.apps-tab != 2: Rectangle {
                             vertical-stretch: 1;
                             if root.apps-loading: VerticalLayout {
                                 alignment: center;
@@ -4480,6 +4578,145 @@ export component AppWindow inherits Window {
                                 CheckRow {
                                     it: it;
                                     fix(k) => { root.check-fix(k); }
+                                }
+                            }
+                        }
+                    }
+
+                    // ---- disk health and boot time
+                    if root.view == 21: ScrollView {
+                        vertical-stretch: 1;
+                        VerticalLayout {
+                            padding-left: Theme.pad;
+                            padding-right: Theme.pad;
+                            padding-top: 4px;
+                            padding-bottom: 110px;
+                            spacing: 8px;
+                            alignment: start;
+
+                            Card {
+                                hoverable: false;
+                                HorizontalLayout {
+                                    padding-top: 18px;
+                                    padding-bottom: 18px;
+                                    padding-left: L.en ? 20px : 16px;
+                                    padding-right: L.en ? 16px : 20px;
+                                    spacing: 16px;
+                                    VerticalLayout {
+                                        alignment: center;
+                                        if root.health-reading: HorizontalLayout { alignment: center; Spinner { width: 24px; height: 24px; indeterminate: true; } }
+                                        if !root.health-reading: Btn {
+                                            kind: root.health-read ? 1 : 0;
+                                            text: root.health-read ? (L.en ? "Read again" : "اقرأ من جديد") : (L.en ? "Read details" : "اقرأ التفاصيل");
+                                            icon: root.health-read ? "\u{E72C}" : "\u{EA18}";
+                                            enabled: !root.health-loading;
+                                            clicked => { root.health-read-details(); }
+                                        }
+                                    }
+                                    VerticalLayout { layout-order: L.en ? -1 : 0;
+                                        horizontal-stretch: 1;
+                                        alignment: center;
+                                        spacing: 4px;
+                                        Text { text: root.health-head; color: Theme.ink; font-size: Theme.fs-subtitle; font-weight: 600; horizontal-alignment: Theme.start; wrap: word-wrap; }
+                                        Text { text: root.health-sub; color: Theme.muted; font-size: Theme.fs-caption; horizontal-alignment: Theme.start; wrap: word-wrap; }
+                                    }
+                                    VerticalLayout { layout-order: L.en ? -2 : 0;
+                                        alignment: center;
+                                        GlyphTile {
+                                            width: 52px;
+                                            height: 52px;
+                                            glyph-size: 24px;
+                                            glyph: root.health-tone == 3 ? "\u{EA39}" : root.health-tone == 2 ? "\u{E7BA}" : "\u{E95E}";
+                                            tone: root.health-tone == 1 ? Theme.success : root.health-tone == 2 ? Theme.staged : root.health-tone == 3 ? Theme.danger : Theme.accent;
+                                            wash: root.health-tone == 1 ? Theme.success-wash : root.health-tone == 2 ? Theme.staged-wash : root.health-tone == 3 ? Theme.danger-wash : Theme.accent-wash;
+                                        }
+                                    }
+                                }
+                            }
+
+                            SectionHeading { text: L.en ? "Disks" : "الأقراص"; }
+                            if root.health-loading: HorizontalLayout { alignment: center; padding: 12px; Spinner { width: 24px; height: 24px; indeterminate: true; } }
+                            for d in root.disk-rows: Card {
+                                hoverable: false;
+                                HorizontalLayout {
+                                    padding-top: 12px;
+                                    padding-bottom: 12px;
+                                    padding-left: L.en ? 18px : 16px;
+                                    padding-right: L.en ? 16px : 18px;
+                                    spacing: 14px;
+                                    VerticalLayout {
+                                        alignment: center;
+                                        Tag {
+                                            text: d.status;
+                                            tone: d.tone == 1 ? Theme.success : d.tone == 2 ? Theme.staged : d.tone == 3 ? Theme.danger : Theme.muted;
+                                            wash: d.tone == 1 ? Theme.success-wash : d.tone == 2 ? Theme.staged-wash : d.tone == 3 ? Theme.danger-wash : Theme.subtle-strong;
+                                        }
+                                    }
+                                    VerticalLayout { layout-order: L.en ? -1 : 0;
+                                        horizontal-stretch: 1;
+                                        alignment: center;
+                                        spacing: 2px;
+                                        Text { text: d.name; color: Theme.ink; font-size: Theme.fs-card; font-weight: 500; horizontal-alignment: Theme.start; wrap: word-wrap; }
+                                        Text { text: d.detail; color: Theme.muted; font-size: Theme.fs-caption; horizontal-alignment: Theme.start; }
+                                        if d.counters != "": Text { text: d.counters; color: Theme.muted; font-size: Theme.fs-caption; horizontal-alignment: Theme.start; wrap: word-wrap; }
+                                        if d.advice != "": Text { text: d.advice; color: d.tone == 3 ? Theme.danger : Theme.staged; font-size: Theme.fs-caption; font-weight: 600; horizontal-alignment: Theme.start; wrap: word-wrap; }
+                                    }
+                                    VerticalLayout { layout-order: L.en ? -2 : 0; alignment: center; GlyphTile { glyph: "\u{EDA2}"; } }
+                                }
+                            }
+
+                            if root.health-read: SectionHeading { text: L.en ? "Boot time" : "مدة الإقلاع"; }
+                            if root.health-read: Card {
+                                hoverable: false;
+                                VerticalLayout {
+                                    padding-top: 14px;
+                                    padding-bottom: 14px;
+                                    padding-left: L.en ? 18px : 16px;
+                                    padding-right: L.en ? 16px : 18px;
+                                    spacing: 10px;
+                                    VerticalLayout {
+                                        spacing: 2px;
+                                        Text { text: root.boot-head; color: Theme.ink; font-size: Theme.fs-subtitle; font-weight: 600; horizontal-alignment: Theme.start; wrap: word-wrap; }
+                                        Text { text: root.boot-sub; color: Theme.muted; font-size: Theme.fs-caption; horizontal-alignment: Theme.start; wrap: word-wrap; }
+                                    }
+                                    for b in root.boot-rows: HorizontalLayout {
+                                        spacing: 16px;
+                                        Text { text: b.total; color: Theme.ink; font-weight: 600; vertical-alignment: center; min-width: 56px; horizontal-alignment: L.en ? TextHorizontalAlignment.right : TextHorizontalAlignment.left; }
+                                        Text { layout-order: L.en ? -1 : 0; text: b.detail; color: Theme.faint; font-size: Theme.fs-caption; vertical-alignment: center; }
+                                        Text { layout-order: L.en ? -2 : 0; horizontal-stretch: 1; text: b.when; color: Theme.muted; font-size: Theme.fs-caption; horizontal-alignment: Theme.start; vertical-alignment: center; }
+                                    }
+                                }
+                            }
+                            if root.health-read && root.slow-rows.length > 0: SectionHeading { text: L.en ? "What slowed it down" : "ما الذي أبطأه"; }
+                            if root.health-read && root.slow-rows.length > 0: Card {
+                                hoverable: false;
+                                VerticalLayout {
+                                    padding-top: 10px;
+                                    padding-bottom: 12px;
+                                    padding-left: L.en ? 18px : 16px;
+                                    padding-right: L.en ? 16px : 18px;
+                                    spacing: 6px;
+                                    for w in root.slow-rows: HorizontalLayout {
+                                        spacing: 12px;
+                                        Text { text: w.extra; color: Theme.staged; font-weight: 600; vertical-alignment: center; }
+                                        Text { layout-order: L.en ? -1 : 0; horizontal-stretch: 1; text: w.name; color: Theme.ink; horizontal-alignment: Theme.start; vertical-alignment: center; overflow: elide; }
+                                        VerticalLayout { layout-order: L.en ? -2 : 0; alignment: center; Tag { text: w.kind; tone: Theme.muted; wash: Theme.subtle-strong; } }
+                                    }
+                                    HorizontalLayout {
+                                        padding-top: 6px;
+                                        spacing: 12px;
+                                        VerticalLayout { alignment: center; Btn { kind: 2; text: L.en ? "Startup apps" : "بدء التشغيل"; clicked => { root.select-page("startup"); } } }
+                                        Text {
+                                            layout-order: L.en ? -1 : 0;
+                                            horizontal-stretch: 1;
+                                            text: L.en ? "Windows timed how much longer each one took than usual. Programs that start with Windows can be turned off in Startup apps." : "قاس Windows كم تأخّر كل واحد عن المعتاد. البرامج التي تبدأ مع Windows يمكن إيقافها من «بدء التشغيل».";
+                                            color: Theme.faint;
+                                            font-size: Theme.fs-caption;
+                                            horizontal-alignment: Theme.start;
+                                            vertical-alignment: center;
+                                            wrap: word-wrap;
+                                        }
+                                    }
                                 }
                             }
                         }

@@ -39,6 +39,9 @@ usage: rwm <command>
   clean <category>...|default   delete junk (temp, browsers, ...; see `junk`)
   clean --scheduled [--system] the weekly cleanup the scheduled task runs (safe categories only)
   schedule [on|off] [--system] show, turn on or turn off the weekly cleanup task
+  health [details]         disk health; `details` adds counters and boot times (administrator)
+  upgrades                 programs with a newer version (winget)
+  upgrade-app <id>         update one program with winget (its installer may ask for permission)
   disk <folder>            largest folders and files under a folder
   dupes [folder]           duplicate files (default: your own folders)
   apps                     installed desktop programs
@@ -95,6 +98,9 @@ pub fn run(args: &[String]) -> ExitCode {
             Ok(())
         }
         "clean" => clean(&args[1..]),
+        "upgrades" => upgrades(),
+        "upgrade-app" => args.get(1).ok_or("name a package ID; see `upgrades`".to_string()).and_then(|id| rwm_win::winget::upgrade(id)),
+        "health" => health(args.get(1).is_some_and(|a| a == "details")),
         "schedule" => schedule(
             args.get(1).map(String::as_str),
             args.iter().any(|a| a == "--system"),
@@ -693,7 +699,7 @@ fn junk() -> Result<(), String> {
             note.push_str(&format!("  (skipped, running: {})", s.busy.join(", ")));
         }
         println!(
-            "{:<15} {:>11} {:>8} files{}{note}",
+            "{:<21} {:>11} {:>8} files{}{note}",
             k.id(),
             mb(s.bytes),
             s.files,
@@ -726,6 +732,36 @@ fn clean(args: &[String]) -> Result<(), String> {
         r.files,
         r.skipped
     );
+    Ok(())
+}
+
+fn upgrades() -> Result<(), String> {
+    let l = rwm_win::winget::upgrades().map_err(|e| e.to_string())?;
+    for u in &l {
+        println!("{:<40} {:<40} {} -> {}", u.name, u.id, u.version, u.available);
+    }
+    println!("{} updates", l.len());
+    Ok(())
+}
+
+fn health(details: bool) -> Result<(), String> {
+    let disks = rwm_win::health::disks().map_err(|e| e.to_string())?;
+    let d = if details { Some(crate::router::Router::new().health()?) } else { None };
+    for disk in &disks {
+        let c = d.as_ref().and_then(|d| d.counters.iter().find(|(id, _)| *id == disk.id)).map(|(_, c)| c);
+        println!("disk {}: {} ({:?}, {}, {}) health {:?} -> {:?}", disk.id, disk.name, disk.media, disk.bus, mb(disk.size), disk.health, rwm_core::health::assess(disk, c));
+        if let Some(c) = c {
+            println!("  {c:?}");
+        }
+    }
+    if let Some(d) = d {
+        for b in d.boots.iter().take(10) {
+            println!("boot at {}: {:.1} s (desktop {:.1} s, settling {:.1} s)", b.at, b.total_ms as f64 / 1000.0, b.main_ms as f64 / 1000.0, b.post_ms as f64 / 1000.0);
+        }
+        for s in rwm_core::health::slowest(&d.slow, 10) {
+            println!("slow: {:?} {} +{:.1} s", s.kind, s.name, s.extra_ms as f64 / 1000.0);
+        }
+    }
     Ok(())
 }
 

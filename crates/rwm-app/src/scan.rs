@@ -25,6 +25,8 @@ pub struct Found {
     pub startup: Option<(usize, usize)>,
     /// System drive (free, total).
     pub disk: Option<(u64, u64)>,
+    /// (the worst disk's health, how many disks)
+    pub health: Option<(rwm_core::health::Health, usize)>,
     /// Tweaks something changed back.
     pub reverted: usize,
 }
@@ -208,6 +210,46 @@ pub fn rows(f: &Found) -> Vec<Row> {
         }
     });
 
+    out.push({
+        use rwm_core::health::Health;
+        let title = l!("صحة الأقراص", "Disk health");
+        match f.health {
+            None => Row { key: "health", title, detail: pending(), tone: Tone::Pending, action: "" },
+            Some((_, 0)) => Row {
+                key: "health",
+                title,
+                detail: l!("لا يذكر Windows أقراصًا يمكن قراءة حالتها.", "Windows lists no disks whose health it can read.").into(),
+                tone: Tone::Good,
+                action: "",
+            },
+            Some((Health::Healthy | Health::Unknown, n)) => Row {
+                key: "health",
+                title,
+                detail: if n == 1 {
+                    l!("القرص سليم.", "The disk is healthy.").to_string()
+                } else {
+                    lf!("الأقراص كلها سليمة ({}).", "All {} disks are healthy.", n)
+                },
+                tone: Tone::Good,
+                action: "",
+            },
+            Some((Health::Warning, _)) => Row {
+                key: "health",
+                title,
+                detail: l!("قرص يحتاج انتباهًا. انسخ ما يهمّك احتياطيًا.", "A disk needs attention. Back up what matters.").into(),
+                tone: Tone::Advice,
+                action: l!("اعرض الأقراص", "See disks"),
+            },
+            Some((Health::Unhealthy, _)) => Row {
+                key: "health",
+                title,
+                detail: l!("قرص في خطر. انسخ ملفاتك احتياطيًا الآن.", "A disk is at risk. Back up your files now.").into(),
+                tone: Tone::Risk,
+                action: l!("اعرض الأقراص", "See disks"),
+            },
+        }
+    });
+
     out.push(if f.reverted == 0 {
         Row {
             key: "reverted",
@@ -311,6 +353,7 @@ mod tests {
             junk: Some(10 << 20),
             startup: Some((4, 0)),
             disk: Some((200 * GB, 500 * GB)),
+            health: Some((rwm_core::health::Health::Healthy, 2)),
             reverted: 0,
         }
     }
@@ -349,6 +392,7 @@ mod tests {
             junk: Some(2 * GB),
             startup: Some((20, 0)),
             disk: Some((GB, 100 * GB)),
+            health: Some((rwm_core::health::Health::Unhealthy, 1)),
             reverted: 3,
         };
         for r in rows(&f) {

@@ -75,8 +75,7 @@ fn plain_dirs(dir: &Path) -> Vec<PathBuf> {
 /// Cache folders of installed browsers. A running browser is left alone and reported as busy.
 fn browser_rules() -> (Vec<Rule>, Vec<String>) {
     let Some(local) = env_path("LOCALAPPDATA") else { return (Vec::new(), Vec::new()) };
-    let running: HashSet<String> =
-        crate::procs::list().unwrap_or_default().into_iter().map(|p| p.name.to_ascii_lowercase()).collect();
+    let running = running();
     let (mut rules, mut busy) = (Vec::new(), Vec::new());
     for b in &BROWSERS {
         let root = local.join(b.data);
@@ -102,6 +101,85 @@ fn browser_rules() -> (Vec<Rule>, Vec<String>) {
         }
     }
     (rules, busy)
+}
+
+/// Where a desktop app keeps its web-view caches.
+enum Shape {
+    /// An Electron app: the cache folders sit in the data folder itself.
+    Electron(&'static [&'static str]),
+    /// A WebView2 user data folder: GPU caches at the top, page caches in each profile.
+    WebView2,
+}
+
+struct App {
+    name: &'static str,
+    process: &'static str,
+    roaming: bool,
+    /// Under %APPDATA% when `roaming`, else under %LOCALAPPDATA%.
+    data: &'static str,
+    shape: Shape,
+}
+
+const ELECTRON: &[&str] = &["Cache", "Code Cache", "GPUCache", "DawnGraphiteCache", "DawnWebGPUCache"];
+
+const APPS: [App; 6] = [
+    App { name: "VS Code", process: "code.exe", roaming: true, data: "Code", shape: Shape::Electron(&["CachedData", "CachedExtensionVSIXs"]) },
+    App { name: "Discord", process: "discord.exe", roaming: true, data: "discord", shape: Shape::Electron(&[]) },
+    App { name: "Slack", process: "slack.exe", roaming: true, data: "Slack", shape: Shape::Electron(&[]) },
+    App { name: "Teams", process: "teams.exe", roaming: true, data: r"Microsoft\Teams", shape: Shape::Electron(&[]) },
+    App {
+        name: "Teams",
+        process: "ms-teams.exe",
+        roaming: false,
+        data: r"Packages\MSTeams_8wekyb3d8bbwe\LocalCache\Microsoft\MSTeams\EBWebView",
+        shape: Shape::WebView2,
+    },
+    App { name: "Steam", process: "steamwebhelper.exe", roaming: false, data: r"Steam\htmlcache", shape: Shape::Electron(&[]) },
+];
+
+fn running() -> HashSet<String> {
+    crate::procs::list().unwrap_or_default().into_iter().map(|p| p.name.to_ascii_lowercase()).collect()
+}
+
+/// Cache folders of known desktop apps. A running app is left alone and reported as busy.
+fn app_rules() -> (Vec<Rule>, Vec<String>) {
+    let (local, roaming) = (env_path("LOCALAPPDATA"), env_path("APPDATA"));
+    let running = running();
+    let (mut rules, mut busy) = (Vec::new(), Vec::<String>::new());
+    for a in &APPS {
+        let Some(base) = (if a.roaming { roaming.as_ref() } else { local.as_ref() }) else { continue };
+        let root = base.join(a.data);
+        if !root.is_dir() {
+            continue;
+        }
+        if running.contains(a.process) {
+            if !busy.iter().any(|b| b == a.name) {
+                busy.push(a.name.to_string());
+            }
+            continue;
+        }
+        match a.shape {
+            Shape::Electron(extra) => {
+                rules.extend(ELECTRON.iter().chain(extra).map(|sub| Rule::all(root.join(sub), NOW)));
+            }
+            Shape::WebView2 => {
+                for sub in ["ShaderCache", "GrShaderCache", "GraphiteDawnCache"] {
+                    rules.push(Rule::all(root.join(sub), NOW));
+                }
+                for profile in plain_dirs(&root).into_iter().filter(|p| p.join("Preferences").is_file()) {
+                    for sub in ["Cache", "Code Cache", "GPUCache"] {
+                        rules.push(Rule::all(profile.join(sub), NOW));
+                    }
+                }
+            }
+        }
+    }
+    (rules, busy)
+}
+
+/// Log files only: Windows keeps other records in the same folders.
+fn log_file(n: &str) -> bool {
+    [".log", ".etl", ".cab", ".txt"].iter().any(|e| n.ends_with(e))
 }
 
 /// The folders of a category, and the programs whose folders were left out because they run.
@@ -130,9 +208,20 @@ pub fn rules(kind: Junk) -> (Vec<Rule>, Vec<String>) {
         }
         Junk::CrashDumps => under_local(&["CrashDumps", r"Microsoft\Windows\WER\ReportArchive", r"Microsoft\Windows\WER\ReportQueue"], NOW),
         Junk::BrowserCache => return browser_rules(),
+        Junk::AppCaches => return app_rules(),
         Junk::RecycleBin => Vec::new(),
         Junk::WindowsTemp => vec![Rule::all(windir().join("Temp"), DAY)],
         Junk::UpdateCache => vec![Rule::all(windir().join(r"SoftwareDistribution\Download"), DAY)],
+        Junk::DeliveryOptimization => vec![Rule::all(
+            windir().join(r"ServiceProfiles\NetworkService\AppData\Local\Microsoft\Windows\DeliveryOptimization\Cache"),
+            DAY,
+        )],
+        // Only the servicing and update folders: MeasuredBoot, SystemRestore and the
+        // recovery agent keep records there that are not junk.
+        Junk::WindowsLogs => ["CBS", "DISM", "MoSetup", "WindowsUpdate", "waasmedic", "SIH", "NetSetup", "DPX"]
+            .iter()
+            .map(|s| Rule { root: windir().join("Logs").join(s), only: Some(log_file), recurse: true, keep_newer_than: 7 * DAY })
+            .collect(),
         Junk::SystemErrorReports => {
             let data = env_path("ProgramData").unwrap_or_else(|| PathBuf::from(r"C:\ProgramData"));
             ["ReportArchive", "ReportQueue", "Temp"]

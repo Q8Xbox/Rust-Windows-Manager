@@ -7,7 +7,7 @@ use crate::repair::{Repair, RepairOutcome, RestorePoint};
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use std::io::{self, Read, Write};
 
-pub const PROTOCOL_VERSION: u32 = 6;
+pub const PROTOCOL_VERSION: u32 = 7;
 /// Frames larger than this are rejected (a registry write is a few hundred bytes).
 pub const MAX_FRAME: u32 = 1 << 20;
 
@@ -37,6 +37,8 @@ pub enum Request {
     Repair { repair: Repair },
     /// Ask System Restore for a restore point with this description (at most 64 characters).
     RestorePoint { description: String },
+    /// Read the disks' health counters and the boot history (read only).
+    Health,
     Bye,
 }
 
@@ -55,6 +57,7 @@ pub enum Response {
     Progress { percent: u8 },
     Repaired { outcome: RepairOutcome },
     RestorePoint { result: RestorePoint },
+    Health { details: crate::health::Details },
     Denied { reason: String },
     Failed { message: String },
 }

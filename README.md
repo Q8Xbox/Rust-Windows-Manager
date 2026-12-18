@@ -70,15 +70,17 @@ You can export your own settings to a small file and import it on another PC. If
 - **Services:** choose when each service starts. Services Windows depends on are locked to protect you.
 - **Scheduled tasks:** turn other programs' tasks off or on.
 - **Events:** errors and warnings from the last seven days, grouped by source.
+- **Disk health and boot time:** each disk's health as Windows reports it. With administrator permission it also shows temperature, wear, hours on and read errors, how long each recent boot took, and which apps, drivers or services slowed it down. Read only. The full scan on Home warns about a disk that needs attention.
 - **Game and work modes:** one click switches to the power plan you choose and stops the services you pick. Services Windows depends on are never offered. Another click puts the plan back and starts the services again. If the app closes or the PC restarts while a mode is on, Home offers to restore everything. Each mode is saved in History like any other change.
 
 ### Cleanup and disk space
-- **Cleanup:** temporary files, browser and thumbnail caches, update files, error reports and the Recycle Bin, with the size of each category before deleting.
+- **Cleanup:** temporary files, browser and thumbnail caches, the caches of known apps (VS Code, Discord, Slack, Teams, Steam), update files, Delivery Optimization files, old update and setup logs, error reports and the Recycle Bin, with the size of each category before deleting. An app or browser that is open is skipped.
 - **Disk space:** what fills each folder, and the largest files.
 - **Duplicate files:** matched byte by byte, not just by name.
 - **Uninstall programs and Store apps,** then find what they left behind.
+- **Program updates:** the installed programs that have a newer version in winget, Windows' package manager. Update one, or all of them in turn.
 - **Windows component store (WinSxS):** analyze and clean it up.
-- **Weekly cleanup:** off until you turn it on. A Task Scheduler task runs once a week, only while the PC is idle and not on battery, and cleans temporary files, thumbnails, and shader and browser caches. It never touches the Recycle Bin or memory dumps. "Windows files too" adds Windows' temporary files and error reports. That part asks for administrator permission once, and it runs from a copy in Program Files that only administrators can change. Uninstalling the app removes both tasks.
+- **Weekly cleanup:** off until you turn it on. A Task Scheduler task runs once a week, only while the PC is idle and not on battery, and cleans temporary files, thumbnails, and shader and browser caches. It never touches the Recycle Bin or memory dumps. "Windows files too" adds Windows' temporary files, old update logs and error reports. That part asks for administrator permission once, and it runs from a copy in Program Files that only administrators can change. Uninstalling the app removes both tasks.
 
 What you delete from Disk space and Duplicate files goes to the Recycle Bin. Personal files and system folders are never touched.
 

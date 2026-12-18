@@ -201,6 +201,19 @@ impl Router {
 }
 
 impl Router {
+    /// The disks' health counters and the boot history: read here when elevated, else by the
+    /// helper (one administrator prompt per session, like every other helper request).
+    pub fn health(&mut self) -> Result<rwm_core::health::Details, String> {
+        if is_elevated() && !self.force_broker {
+            return Ok(rwm_win::health::details());
+        }
+        match self.broker()?.ask(&Request::Health) {
+            Ok(Response::Health { details }) => Ok(details),
+            Ok(other) => Err(format!("unexpected helper reply: {other:?}")),
+            Err(e) => Err(e),
+        }
+    }
+
     /// A saved Wi-Fi password: read here when Windows allows it, else through the helper.
     pub fn wifi_password(&mut self, interface: &str, name: &str) -> Result<Option<String>, String> {
         match rwm_win::wifi::password(interface, name) {

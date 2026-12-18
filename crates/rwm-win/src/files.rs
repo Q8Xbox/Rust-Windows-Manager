@@ -207,10 +207,14 @@ pub fn open_url(url: &str) -> io::Result<()> {
 }
 
 /// Open a page of Settings or Windows Security ("ms-settings:…", "windowsdefender://…").
+/// App Installer in the Microsoft Store (it brings winget).
+pub const APP_INSTALLER: &str = "ms-windows-store://pdp/?ProductId=9NBLGGH4NNS1";
+
 pub fn open_settings(uri: &str) -> io::Result<()> {
     use windows::Win32::UI::Shell::ShellExecuteW;
     use windows::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL;
-    if !(uri.starts_with("ms-settings:") || uri.starts_with("windowsdefender://")) {
+    // and exactly one Store page: App Installer, which brings winget
+    if !(uri.starts_with("ms-settings:") || uri.starts_with("windowsdefender://") || uri == APP_INSTALLER) {
         return Err(io::Error::new(
             io::ErrorKind::InvalidInput,
             "only Settings and Windows Security pages are opened",

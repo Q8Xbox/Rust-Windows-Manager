@@ -146,6 +146,14 @@ const PAGES: &[(&str, &str, &str, &str, &str, &str)] = &[
         "\u{E83D}",
     ),
     (
+        "health",
+        "صحة الأقراص والإقلاع",
+        "Disk health and boot time",
+        "حالة كل قرص كما يسجّلها Windows، وحرارته واستهلاكه، وكم يستغرق تشغيل الجهاز وما الذي يبطئه. قراءة فقط.",
+        "How each disk is doing as Windows reports it, its temperature and wear, how long your PC takes to start and what slows it down. Read only.",
+        "\u{E95E}",
+    ),
+    (
         "modes",
         "أوضاع الألعاب والعمل",
         "Game and work modes",
@@ -307,7 +315,7 @@ fn glyph(name: &str) -> &'static str {
     }
 }
 
-const TOOL_PAGES: [&str; 17] = [
+const TOOL_PAGES: [&str; 18] = [
     "system",
     "processes",
     "startup",
@@ -316,6 +324,7 @@ const TOOL_PAGES: [&str; 17] = [
     "events",
     "repair",
     "checkup",
+    "health",
     "modes",
     "cleaner",
     "disk",
@@ -381,6 +390,8 @@ struct Model {
     checkup: crate::checkup::Checkup,
     scan: crate::scan::Scan,
     modes: crate::modes::Modes,
+    health: crate::health::HealthPage,
+    upgrades: crate::upgrades::Upgrades,
 }
 
 thread_local! {
@@ -688,6 +699,7 @@ impl Model {
                 .iter()
                 .find(|d| d.letter.eq_ignore_ascii_case(&system))
                 .map(|d| (d.free, d.total)),
+            health: self.health.worst().map(|h| (h, self.health.disks.as_ref().and_then(|d| d.as_ref().ok()).map_or(0, Vec::len))),
             reverted: self.reverted_shown().len(),
         }
     }
@@ -1061,6 +1073,7 @@ fn view_of(page: &str, searching: bool) -> i32 {
         "repair" => 18,
         "checkup" => 19,
         "modes" => 20,
+        "health" => 21,
         _ => 1,
     }
 }
@@ -1319,6 +1332,7 @@ fn render(ui: &AppWindow) {
                 !running
                     && rows.iter().any(|r| {
                         r.key != "disk"
+                            && r.key != "health"
                             && r.key != "startup"
                             && matches!(r.tone, crate::scan::Tone::Advice | crate::scan::Tone::Risk)
                     })
@@ -1405,6 +1419,22 @@ fn render(ui: &AppWindow) {
             ui.set_rp_before(r.saved.restore_before_apply);
             ui.set_repair_busy(r.busy() || m.busy);
         }
+        if page.0 == "health" {
+            let h = &m.health;
+            ui.set_disk_rows(ModelRc::new(VecModel::from(h.disk_rows())));
+            ui.set_health_loading(h.disks.is_none());
+            ui.set_health_reading(h.reading);
+            ui.set_health_read(h.details.is_some());
+            let (head, sub, tone) = h.summary();
+            ui.set_health_head(head.into());
+            ui.set_health_sub(sub.into());
+            ui.set_health_tone(tone);
+            let (bh, bs, boots, slow) = h.boot_text();
+            ui.set_boot_head(bh.into());
+            ui.set_boot_sub(bs.into());
+            ui.set_boot_rows(ModelRc::new(VecModel::from(boots)));
+            ui.set_slow_rows(ModelRc::new(VecModel::from(slow)));
+        }
         // a mode undone from History is no longer on
         m.modes.sync(&m.engine.journal);
         if page.0 == "modes" {
@@ -1489,6 +1519,15 @@ fn render(ui: &AppWindow) {
                     .into(),
             );
             APPS.with(|a| a.set_vec(p.items(&m.tools.query)));
+            let up = &m.upgrades;
+            ui.set_upd_rows(ModelRc::new(VecModel::from(up.rows(&m.tools.query))));
+            ui.set_upd_loading(up.loading);
+            ui.set_upd_missing(up.missing);
+            ui.set_upd_busy(up.busy());
+            ui.set_upd_count(up.all_ids().len() as i32);
+            let (head, sub) = up.head();
+            ui.set_upd_head(head.into());
+            ui.set_upd_sub(sub.into());
         }
         ui.set_show_leftovers(m.programs.leftovers.is_some());
         if let Some((name, _)) = &m.programs.leftovers {
@@ -3180,6 +3219,140 @@ fn run_mode(ui: &AppWindow, turn_on: Option<crate::modes::Kind>) {
     });
 }
 
+/// Ask winget which programs have a newer version (a few seconds; read only).
+fn load_upgrades(ui: &AppWindow) {
+    if with(|m| m.upgrades.loading || m.upgrades.busy()) {
+        return;
+    }
+    with(|m| {
+        m.upgrades.loading = true;
+        m.upgrades.list = None;
+    });
+    render(ui);
+    let weak = ui.as_weak();
+    std::thread::spawn(move || {
+        let missing = !rwm_win::winget::available();
+        let list = if missing { Ok(Vec::new()) } else { rwm_win::winget::upgrades().map_err(|e| e.to_string()) };
+        let _ = slint::invoke_from_event_loop(move || {
+            let Some(ui) = weak.upgrade() else { return };
+            with(|m| {
+                let u = &mut m.upgrades;
+                u.loading = false;
+                u.missing = missing;
+                u.list = Some(list);
+                // a fresh list: what was updated is gone from it, what failed can be tried again
+                u.done.retain(|_, r| r.is_err());
+            });
+            render(&ui);
+        });
+    });
+}
+
+/// Update these programs one after another, each with its own installer.
+fn run_upgrades(ui: &AppWindow, ids: Vec<String>) {
+    if ids.is_empty() || with(|m| m.upgrades.busy() || m.upgrades.loading) {
+        return;
+    }
+    with(|m| {
+        m.upgrades.queue = ids.clone();
+        for id in &ids {
+            m.upgrades.done.remove(id);
+        }
+    });
+    render(ui);
+    let weak = ui.as_weak();
+    std::thread::spawn(move || {
+        for id in &ids {
+            let (w, now) = (weak.clone(), id.clone());
+            let _ = slint::invoke_from_event_loop(move || {
+                with(|m| {
+                    m.upgrades.queue.retain(|i| *i != now);
+                    m.upgrades.running = Some(now);
+                });
+                if let Some(ui) = w.upgrade() {
+                    render(&ui);
+                }
+            });
+            let result = rwm_win::winget::upgrade(id);
+            let (w, now) = (weak.clone(), id.clone());
+            let _ = slint::invoke_from_event_loop(move || {
+                with(|m| {
+                    m.upgrades.running = None;
+                    m.upgrades.done.insert(now, result);
+                });
+                if let Some(ui) = w.upgrade() {
+                    render(&ui);
+                }
+            });
+        }
+        let _ = slint::invoke_from_event_loop(move || {
+            let Some(ui) = weak.upgrade() else { return };
+            with(|m| {
+                let (title, detail, failed) = m.upgrades.finished(&ids);
+                m.tray = (if failed { TRAY_ERROR } else { TRAY_DONE }, title, detail);
+                // installed programs changed: read them again on the next visit
+                m.programs.apps = None;
+            });
+            ensure_loaded(&ui);
+            render(&ui);
+        });
+    });
+}
+
+/// Read the disks' health (no permission needed) on a worker thread, once per visit.
+fn load_disks(ui: &AppWindow) {
+    if with(|m| m.health.loading || matches!(m.health.disks, Some(Ok(_)))) {
+        return;
+    }
+    with(|m| m.health.loading = true);
+    let weak = ui.as_weak();
+    std::thread::spawn(move || {
+        let disks = rwm_win::health::disks().map_err(|e| e.to_string());
+        let _ = slint::invoke_from_event_loop(move || {
+            let Some(ui) = weak.upgrade() else { return };
+            with(|m| {
+                m.health.loading = false;
+                m.health.disks = Some(disks);
+            });
+            render(&ui);
+        });
+    });
+}
+
+/// The counters and boot history: one administrator prompt (through the helper).
+fn read_health_details(ui: &AppWindow) {
+    let Some(router) = with(|m| {
+        if m.health.reading {
+            return None;
+        }
+        m.health.reading = true;
+        Some(m.router.clone())
+    }) else {
+        return;
+    };
+    render(ui);
+    let weak = ui.as_weak();
+    std::thread::spawn(move || {
+        let disks = rwm_win::health::disks().map_err(|e| e.to_string());
+        let details = router.lock().unwrap_or_else(|p| p.into_inner()).health();
+        let _ = slint::invoke_from_event_loop(move || {
+            let Some(ui) = weak.upgrade() else { return };
+            with(|m| {
+                m.health.reading = false;
+                m.health.disks = Some(disks);
+                match details {
+                    Ok(d) => {
+                        m.health.details = Some(d);
+                        m.health.at = Some(crate::update::now());
+                    }
+                    Err(e) => m.tray = (TRAY_ERROR, l!("تعذّرت قراءة التفاصيل.", "Couldn't read the details.").into(), e),
+                }
+            });
+            render(&ui);
+        });
+    });
+}
+
 /// Turn the weekly cleanup on or off (`system`: its Windows-files task) on a worker thread.
 fn set_maintenance(ui: &AppWindow, system: bool) {
     use crate::maintenance as mt;
@@ -3415,6 +3588,8 @@ fn build() -> Option<AppWindow> {
         repairs: crate::repair::Repairs::load(rwm_win::process::is_elevated()),
         checkup: crate::checkup::Checkup::default(),
         scan: crate::scan::Scan::default(),
+        health: crate::health::HealthPage::default(),
+        upgrades: crate::upgrades::Upgrades::default(),
         modes: {
             let mut md = crate::modes::Modes::load();
             md.load_plans();
@@ -3478,6 +3653,12 @@ fn build() -> Option<AppWindow> {
             if let Some(ui) = w.upgrade() {
                 render(&ui);
             }
+        }
+    });
+    let w = ui.as_weak();
+    ui.on_health_read_details(move || {
+        if let Some(ui) = w.upgrade() {
+            read_health_details(&ui);
         }
     });
     let w = ui.as_weak();
@@ -3685,6 +3866,9 @@ fn build() -> Option<AppWindow> {
         });
         let Some(ui) = w.upgrade() else { return };
         ensure_loaded(&ui);
+        if id == "health" {
+            load_disks(&ui);
+        }
         if id == "cleaner" && with(|m| m.cleaner.maint.is_none() && !m.cleaner.maint_busy) {
             with(|m| m.cleaner.maint = Some(crate::maintenance::status()));
         }
@@ -4252,7 +4436,36 @@ fn build() -> Option<AppWindow> {
         );
     });
     let w = ui.as_weak();
-    ui.on_set_apps_tab(move |t| edit(&w, |m| m.programs.tab = t));
+    ui.on_set_apps_tab(move |t| {
+        let Some(ui) = w.upgrade() else { return };
+        with(|m| m.programs.tab = t);
+        if t == 2 && with(|m| m.upgrades.list.is_none()) {
+            load_upgrades(&ui);
+        }
+        render(&ui);
+    });
+    let w = ui.as_weak();
+    ui.on_upd_refresh(move || {
+        if let Some(ui) = w.upgrade() {
+            load_upgrades(&ui);
+        }
+    });
+    let w = ui.as_weak();
+    ui.on_upd_one(move |id| {
+        if let Some(ui) = w.upgrade() {
+            run_upgrades(&ui, vec![id.to_string()]);
+        }
+    });
+    let w = ui.as_weak();
+    ui.on_upd_all(move || {
+        if let Some(ui) = w.upgrade() {
+            let ids = with(|m| m.upgrades.all_ids());
+            run_upgrades(&ui, ids);
+        }
+    });
+    ui.on_get_app_installer(|| {
+        let _ = rwm_win::files::open_settings(rwm_win::files::APP_INSTALLER);
+    });
     let w = ui.as_weak();
     ui.on_uninstall_app(move |id| {
         let Some(ui) = w.upgrade() else { return };
@@ -4334,9 +4547,11 @@ fn build() -> Option<AppWindow> {
             m.scan.at = Some(crate::update::now());
             m.tools.startup = rwm_win::startup::list();
             m.cleaner.drives = rwm_win::hardware::disks();
+            m.health.disks = None;
         });
         probe_checkup(&ui);
         measure_junk(&ui);
+        load_disks(&ui);
         render(&ui);
     });
     let w = ui.as_weak();
@@ -4347,6 +4562,7 @@ fn build() -> Option<AppWindow> {
             "junk" => prompt_clean(&ui),
             "startup" => ui.invoke_select_page("startup".into()),
             "disk" => ui.invoke_select_page("disk".into()),
+            "health" => ui.invoke_select_page("health".into()),
             "reverted" => ui.invoke_reapply_reverted(),
             _ => {}
         }
@@ -5010,6 +5226,37 @@ pub fn shots(dir: &std::path::Path, english: bool) -> ExitCode {
     ui.invoke_select_page("apps".into());
     ui.invoke_set_apps_tab(1);
     shot("29-store-dark");
+    // Updates tab: a sample list, not this PC's programs (nothing is asked of winget here)
+    with(|m| {
+        use rwm_win::winget::Upgrade;
+        let up = |name: &str, id: &str, v: &str, a: &str| Upgrade { name: name.into(), id: id.into(), version: v.into(), available: a.into() };
+        let u = &mut m.upgrades;
+        u.list = Some(Ok(vec![
+            up("Sample Photo Editor", "Sample.PhotoEditor", "3.7.9", "4.0.2"),
+            up("Sample Code Editor", "Sample.CodeEditor", "1.95.2", "1.96.0"),
+            up("Sample Archiver (64-bit)", "Sample.Archiver", "7.23.0", "7.30.0"),
+            up("Sample Browser", "Sample.Browser", "< 131.0", "131.0.2"),
+            up("Sample Chat", "Sample.Chat", "2.98.0", "2.108.0"),
+        ]));
+        u.missing = false;
+        u.running = Some("Sample.CodeEditor".into());
+        u.queue = vec!["Sample.Archiver".into()];
+        u.done.insert("Sample.PhotoEditor".into(), Ok(()));
+        u.done.insert("Sample.Chat".into(), Err(l!("أغلق البرنامج ثم أعد المحاولة (0x8A150101)", "Close the program, then try again (0x8A150101)").into()));
+    });
+    ui.invoke_set_apps_tab(2);
+    shot("80-updates-dark");
+    with(|m| {
+        let u = &mut m.upgrades;
+        u.running = None;
+        u.queue.clear();
+        u.done.clear();
+    });
+    render(&ui);
+    click(rail, 748.0);
+    shot("81-updates-light");
+    click(rail, 748.0);
+    with(|m| m.upgrades = crate::upgrades::Upgrades::default());
     with(|m| {
         m.programs.tab = 0;
         if let Some(app) = m.programs.apps.iter().flatten().next().cloned() {
@@ -5365,6 +5612,7 @@ pub fn shots(dir: &std::path::Path, english: bool) -> ExitCode {
             junk: None,
             startup: Some((7, 1)),
             disk: Some((61 << 30, 476 << 30)),
+            health: None,
             reverted: 0,
         });
     });
@@ -5381,6 +5629,7 @@ pub fn shots(dir: &std::path::Path, english: bool) -> ExitCode {
                 ],
             ));
             f.junk = Some(2_700 << 20);
+            f.health = Some((rwm_core::health::Health::Warning, 3));
             f.reverted = 2;
         }
     });
@@ -5394,6 +5643,7 @@ pub fn shots(dir: &std::path::Path, english: bool) -> ExitCode {
             junk: Some(40 << 20),
             startup: Some((6, 0)),
             disk: Some((210 << 30, 476 << 30)),
+            health: Some((rwm_core::health::Health::Healthy, 3)),
             reverted: 0,
         });
     });
@@ -5482,6 +5732,58 @@ pub fn shots(dir: &std::path::Path, english: bool) -> ExitCode {
         m.modes.carried = false;
         m.tools.services = real_services;
     });
+    // Disk health and boot time: sample disks and readings, not this PC's.
+    with(|m| {
+        use rwm_core::health::{Disk, Health, Media};
+        let disk = |id: &str, name: &str, media, bus: &str, size: u64| Disk {
+            id: id.into(),
+            name: name.into(),
+            media,
+            bus: bus.into(),
+            size,
+            health: Health::Healthy,
+        };
+        m.health.disks = Some(Ok(vec![
+            disk("0", "Sample NVMe SSD 2TB", Media::Ssd, "NVMe", 2_000_398_934_016),
+            disk("1", "Sample Hard Disk 4TB", Media::Hdd, "SATA", 4_000_787_030_016),
+            disk("2", "Sample USB Drive", Media::Ssd, "USB", 1_000_204_886_016),
+        ]));
+        m.health.details = None;
+        m.health.at = None;
+    });
+    ui.invoke_select_page("health".into());
+    shot("77-health-dark");
+    with(|m| {
+        use rwm_core::health::{Boot, Counters, Details, Slow, SlowKind};
+        let now = crate::update::now() as i64;
+        let boot = |ago: i64, total: u32, main: u32| Boot { at: now - ago, total_ms: total, main_ms: main, post_ms: total - main };
+        let slow = |kind, name: &str, ms| Slow { kind, name: name.into(), extra_ms: ms, at: now - 3_600 };
+        m.health.details = Some(Details {
+            counters: vec![
+                ("0".into(), Counters { temperature: Some(41), temperature_max: Some(82), wear: Some(3), power_on_hours: Some(3_120), read_errors: Some(0), write_errors: Some(0), uncorrected_errors: Some(0) }),
+                ("1".into(), Counters { temperature: Some(63), power_on_hours: Some(41_380), read_errors: Some(0), write_errors: Some(0), ..Default::default() }),
+                ("2".into(), Counters::default()),
+            ],
+            boots: vec![boot(7_200, 31_400, 17_900), boot(93_000, 29_800, 17_100), boot(180_000, 46_200, 19_300), boot(270_000, 30_500, 17_600), boot(360_000, 33_100, 18_200)],
+            slow: vec![
+                slow(SlowKind::App, "Sample Sync App", 4_200),
+                slow(SlowKind::Service, "Sample Updater Service", 1_800),
+                slow(SlowKind::Driver, "Sample Audio Driver", 2_100),
+            ],
+        });
+        m.health.at = Some(crate::update::now() - 40);
+    });
+    render(&ui);
+    click(rail, 748.0);
+    shot("78-health-details-light");
+    window.dispatch_event(WindowEvent::PointerScrolled {
+        position: LogicalPosition::new(700.0, 500.0),
+        delta_x: 0.0,
+        delta_y: -900.0,
+    });
+    shot("79-health-boot-light");
+    click(rail, 748.0);
+    with(|m| m.health = crate::health::HealthPage::default());
     ui.invoke_select_page("home".into());
     with(|m| {
         m.reverted.clear();
