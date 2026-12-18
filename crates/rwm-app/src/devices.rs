@@ -45,6 +45,11 @@ fn kind(d: &Device) -> String {
     }
 }
 
+/// The device's name, or "Unknown device" when Windows has none (as Device Manager says).
+fn name(d: &Device) -> String {
+    if d.name.is_empty() { l!("جهاز غير معروف", "Unknown device").into() } else { d.name.clone() }
+}
+
 /// "December 2022"
 fn month_year(date: (i32, u32, u32)) -> String {
     format!("{} {}", crate::tools::month_name(date.1), date.0)
@@ -105,7 +110,7 @@ impl DevicesPage {
                 let s = severity(d.problem);
                 let ((mar, men), (tar, ten)) = explain(d.problem);
                 DeviceRow {
-                    name: d.name.clone().into(),
+                    name: name(d).into(),
                     detail: lf!("{}، الرمز {}", "{}, code {}", kind(d), d.problem).into(),
                     meaning: l!(mar, men).into(),
                     advice: l!(tar, ten).into(),
@@ -134,7 +139,7 @@ impl DevicesPage {
                 }
                 parts.push(month_year(date));
                 Some(DeviceRow {
-                    name: d.name.clone().into(),
+                    name: name(d).into(),
                     detail: parts.join(crate::lang::comma()).into(),
                     meaning: "".into(),
                     advice: "".into(),
@@ -175,12 +180,12 @@ impl DevicesPage {
         out.push(sub);
         for d in problems(all) {
             let ((_, men), _) = explain(d.problem);
-            out.push(format!("\n{} [{}]\n  Code {}: {men}\n  {}", d.name, kind(d), d.problem, d.id));
+            out.push(format!("\n{} [{}]\n  Code {}: {men}\n  {}", name(d), kind(d), d.problem, d.id));
         }
         for d in old_drivers(all, today()) {
             if let Some(v) = &d.driver {
                 let date = v.date.map(|t| format!("{}-{:02}-{:02}", t.0, t.1, t.2)).unwrap_or_default();
-                out.push(format!("\n{} [{}]\n  Driver {} {} ({date})\n  {}", d.name, kind(d), v.provider, v.version, d.id));
+                out.push(format!("\n{} [{}]\n  Driver {} {} ({date})\n  {}", name(d), kind(d), v.provider, v.version, d.id));
             }
         }
         out.join("\n")
@@ -250,6 +255,12 @@ mod tests {
         assert_eq!(kinds[0].name.as_str(), "المعالجات");
         assert!(kinds.iter().any(|k| k.tone == 3));
         assert_eq!(p.needing_attention(), Some(2));
+        // A device Windows has no name or class for still reads as one.
+        let mut odd = DevicesPage::sample();
+        odd.push(Device { id: "VMBUS\\X".into(), name: String::new(), class: String::new(), class_title: String::new(), problem: 28, driver: None });
+        let p2 = DevicesPage { list: Some(Ok(odd)), loading: false };
+        let row = p2.problem_rows().into_iter().find(|r| r.name.as_str() == "جهاز غير معروف").unwrap();
+        assert!(row.detail.as_str().starts_with("أجهزة أخرى"), "{}", row.detail);
         let report = p.report();
         assert!(report.contains("Code 28") && report.contains("SAMPLE\\Sample_Webcam"), "{report}");
     }

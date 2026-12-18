@@ -2,7 +2,7 @@
 
 Every release of Rust Windows Manager. Downloads are on the [Releases](https://github.com/Q8Xbox/Rust-Windows-Manager/releases) page.
 
-## Unreleased
+## 0.7.4 (2026-12-18)
 
 ### Added
 - **Devices and drivers:** a new page lists the devices Device Manager would mark with a problem, says what each error code means (10, 28, 43 and the rest) and what to try, and lists drivers from other makers for graphics, network, sound, Bluetooth, cameras and storage that are more than three years old. It opens Device Manager or the optional updates in Windows Update, and copies the list to share. Read only. The full scan on Home now has a Devices row, and `rwm devices [all]` prints the same list.

@@ -1,3 +1,5 @@
-Folder lock: lock folders and files with a PIN of 4 to 8 digits, from the app or by right-clicking them. A strong lock also asks for administrator permission to open.
-Lock a whole drive with a PIN: File Explorer hides it and won't open it until you type the PIN.
-BitLocker: lock an encrypted drive again with one button, and open it with its password.
+Devices and drivers: a new page shows devices that aren't working, what each error code means and what to try, and drivers more than 3 years old.
+A welcome screen on the first run suggests a restore point and a profile that suits your PC.
+Crash reports stay on your PC, with "Copy report" on Home.
+Accessibility: keyboard and Narrator for every control, contrast themes, and small screens.
+The settings file now also saves services, startup apps, blocked apps, DNS, modes and the weekly cleanup.

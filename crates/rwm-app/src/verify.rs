@@ -2845,12 +2845,13 @@ fn devices_check() -> Outcome {
             if !d.iter().any(|x| x.class.eq_ignore_ascii_case("Processor")) {
                 f.push("no processor listed".into());
             }
-            if let Some(x) = d.iter().find(|x| x.name.is_empty() || x.id.is_empty()) {
+            if let Some(x) = d.iter().find(|x| x.id.is_empty()) {
                 f.push(format!("incomplete device: {x:?}"));
             }
             let page = crate::devices::DevicesPage { list: Some(Ok(d)), loading: false };
             let (head, _, tone) = page.summary();
-            seen.push(format!("page: {head} (tone {tone}), {} kinds", page.kind_rows().len()));
+            let rows: Vec<String> = page.problem_rows().iter().map(|r| format!("{} ({})", r.name, r.detail)).collect();
+            seen.push(format!("page: {head} (tone {tone}), {} kinds; rows {rows:?}", page.kind_rows().len()));
             if head.is_empty() || tone == 0 {
                 f.push("the page has no summary".into());
             }

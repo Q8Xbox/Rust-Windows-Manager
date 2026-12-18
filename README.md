@@ -13,7 +13,7 @@
   <img src="https://img.shields.io/badge/platform-Windows%2010%20%7C%2011%20x64-0078D4" alt="Platform: Windows 10 | 11 x64">
   <img src="https://img.shields.io/badge/made%20with-Rust-B7410E" alt="Made with Rust">
   <img src="https://img.shields.io/badge/UI-Slint-2379F4" alt="UI: Slint">
-  <img src="https://img.shields.io/badge/version-0.7.3-2E7D32" alt="Version 0.7.3">
+  <img src="https://img.shields.io/badge/version-0.7.4-2E7D32" alt="Version 0.7.4">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-yellow" alt="License: MIT"></a>
   <a href="https://github.com/Q8Xbox/Rust-Windows-Manager/actions/workflows/ci.yml"><img src="https://github.com/Q8Xbox/Rust-Windows-Manager/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
 </p>

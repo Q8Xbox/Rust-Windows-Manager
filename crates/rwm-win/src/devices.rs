@@ -91,10 +91,8 @@ pub fn devices() -> io::Result<Vec<Device>> {
         if name.is_empty() {
             name = text(list.0, &dev, &DEVPKEY_Device_DeviceDesc);
         }
+        // Empty when Windows has no name for it: the page calls it an unknown device.
         let id = text(list.0, &dev, &DEVPKEY_Device_InstanceId);
-        if name.is_empty() {
-            name = id.clone();
-        }
         let version = text(list.0, &dev, &DEVPKEY_Device_DriverVersion);
         let provider = text(list.0, &dev, &DEVPKEY_Device_DriverProvider);
         let driver = (!version.is_empty() || !provider.is_empty()).then(|| Driver { version, provider, date: date(list.0, &dev) });
@@ -127,7 +125,8 @@ mod tests {
         let all = super::devices().unwrap();
         // Every PC has at least a processor and a system board under Device Manager.
         assert!(all.len() > 5, "{all:?}");
-        assert!(all.iter().all(|d| !d.name.is_empty() && !d.id.is_empty()));
+        assert!(all.iter().all(|d| !d.id.is_empty()));
+        assert!(all.iter().filter(|d| !d.name.is_empty()).count() > 5);
         assert!(all.iter().any(|d| d.class.eq_ignore_ascii_case("Processor")));
         assert!(all.iter().any(|d| d.driver.as_ref().is_some_and(|x| x.date.is_some_and(|t| t.0 >= 2000))));
     }
