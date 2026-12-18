@@ -5,9 +5,12 @@ use rwm_core::devices::{Device, Driver};
 use std::collections::HashMap;
 use std::io;
 use windows::Win32::Devices::DeviceAndDriverInstallation::{
-    CM_DEVNODE_STATUS_FLAGS, CM_Get_DevNode_Status, CM_PROB, CR_SUCCESS, DIGCF_ALLCLASSES, DIGCF_PRESENT, DN_HAS_PROBLEM,
-    DN_NO_SHOW_IN_DM, HDEVINFO, SP_DEVINFO_DATA, SetupDiDestroyDeviceInfoList, SetupDiEnumDeviceInfo,
-    SetupDiGetClassDescriptionW, SetupDiGetClassDevsW, SetupDiGetDevicePropertyW,
+    CM_DEVNODE_STATUS_FLAGS, CM_Get_DevNode_Status, CM_LOCATE_DEVNODE_NORMAL, CM_Locate_DevNodeW, CM_PROB,
+    CM_PROB_DISABLED, CR_NO_SUCH_DEVINST, CR_SUCCESS, DICS_DISABLE, DICS_ENABLE, DICS_FLAG_GLOBAL, DIF_PROPERTYCHANGE,
+    DIGCF_ALLCLASSES, DIGCF_PRESENT, DN_HAS_PROBLEM, DN_NO_SHOW_IN_DM, HDEVINFO, SP_CLASSINSTALL_HEADER, SP_DEVINFO_DATA,
+    SP_PROPCHANGE_PARAMS, SetupDiCallClassInstaller, SetupDiCreateDeviceInfoList, SetupDiDestroyDeviceInfoList,
+    SetupDiEnumDeviceInfo, SetupDiGetClassDescriptionW, SetupDiGetClassDevsW, SetupDiGetDevicePropertyW,
+    SetupDiOpenDeviceInfoW, SetupDiSetClassInstallParamsW,
 };
 use windows::Win32::Devices::Properties::{
     DEVPKEY_Device_Class, DEVPKEY_Device_DeviceDesc, DEVPKEY_Device_DriverDate, DEVPKEY_Device_DriverProvider,
@@ -15,7 +18,7 @@ use windows::Win32::Devices::Properties::{
     DEVPROP_TYPE_STRING, DEVPROPTYPE,
 };
 use windows::Win32::Foundation::DEVPROPKEY;
-use windows::core::{GUID, PCWSTR};
+use windows::core::{GUID, HSTRING, PCWSTR};
 
 struct List(HDEVINFO);
 
@@ -108,6 +111,51 @@ pub fn devices() -> io::Result<Vec<Device>> {
     Ok(out)
 }
 
+fn os(e: windows::core::Error) -> io::Error {
+    io::Error::from_raw_os_error(e.code().0 & 0xFFFF)
+}
+
+/// Is the device with this instance ID turned on? `None` when no such device is plugged in.
+/// Off means turned off in Device Manager (code 22), the one state "Turn on" changes.
+pub fn enabled(id: &str) -> io::Result<Option<bool>> {
+    let mut inst = 0u32;
+    match unsafe { CM_Locate_DevNodeW(&mut inst, &HSTRING::from(id), CM_LOCATE_DEVNODE_NORMAL) } {
+        CR_SUCCESS => {}
+        CR_NO_SUCH_DEVINST => return Ok(None),
+        cr => return Err(io::Error::other(format!("cannot find device {id} (CONFIGRET {})", cr.0))),
+    }
+    let mut status = CM_DEVNODE_STATUS_FLAGS::default();
+    let mut problem = CM_PROB::default();
+    let cr = unsafe { CM_Get_DevNode_Status(&mut status, &mut problem, inst, 0) };
+    if cr != CR_SUCCESS {
+        return Err(io::Error::other(format!("cannot read device {id} (CONFIGRET {})", cr.0)));
+    }
+    Ok(Some(!(status.0 & DN_HAS_PROBLEM.0 != 0 && problem == CM_PROB_DISABLED)))
+}
+
+/// Turn a device on or off for every hardware profile, as Device Manager does. Administrators
+/// only. Some devices only change after a restart; `enabled` then still reads the old state.
+pub fn set_enabled(id: &str, on: bool) -> io::Result<()> {
+    let set = unsafe { SetupDiCreateDeviceInfoList(None, None) }.map_err(os)?;
+    let list = List(set);
+    let mut dev = SP_DEVINFO_DATA { cbSize: size_of::<SP_DEVINFO_DATA>() as u32, ..Default::default() };
+    unsafe { SetupDiOpenDeviceInfoW(list.0, &HSTRING::from(id), None, 0, Some(&mut dev)) }.map_err(os)?;
+    let params = SP_PROPCHANGE_PARAMS {
+        ClassInstallHeader: SP_CLASSINSTALL_HEADER {
+            cbSize: size_of::<SP_CLASSINSTALL_HEADER>() as u32,
+            InstallFunction: DIF_PROPERTYCHANGE,
+        },
+        StateChange: if on { DICS_ENABLE } else { DICS_DISABLE },
+        Scope: DICS_FLAG_GLOBAL,
+        HwProfile: 0,
+    };
+    unsafe {
+        SetupDiSetClassInstallParamsW(list.0, Some(&dev), Some(&params.ClassInstallHeader), size_of::<SP_PROPCHANGE_PARAMS>() as u32)
+            .map_err(os)?;
+        SetupDiCallClassInstaller(DIF_PROPERTYCHANGE, list.0, Some(&dev)).map_err(os)
+    }
+}
+
 /// Open Device Manager.
 pub fn open_device_manager() -> io::Result<()> {
     use windows::Win32::UI::Shell::ShellExecuteW;
@@ -129,5 +177,9 @@ mod tests {
         assert!(all.iter().filter(|d| !d.name.is_empty()).count() > 5);
         assert!(all.iter().any(|d| d.class.eq_ignore_ascii_case("Processor")));
         assert!(all.iter().any(|d| d.driver.as_ref().is_some_and(|x| x.date.is_some_and(|t| t.0 >= 2000))));
+        // a working device reads as on; a made-up one isn't there
+        let cpu = all.iter().find(|d| d.class.eq_ignore_ascii_case("Processor") && d.problem == 0).unwrap();
+        assert_eq!(super::enabled(&cpu.id).unwrap(), Some(true));
+        assert_eq!(super::enabled(r"ROOT\RWM_NO_SUCH_DEVICE\0000").unwrap(), None);
     }
 }

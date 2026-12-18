@@ -157,7 +157,8 @@ export struct HealthDisk { name: string, detail: string, counters: string, tone:
 export struct BootRow { when: string, total: string, detail: string }
 export struct SlowRow { kind: string, name: string, extra: string }
 // One device with a problem, or one old driver. tone: 0 neutral, 2 attention, 3 not working.
-export struct DeviceRow { name: string, detail: string, meaning: string, advice: string, tag: string, tone: int }
+// can-on: turned off in Device Manager (code 22), so "Turn on" is offered.
+export struct DeviceRow { id: string, name: string, detail: string, meaning: string, advice: string, tag: string, tone: int, can-on: bool }
 export struct DeviceKind { name: string, count: string, tone: int }
 // kind: 0 folder, 1 file
 export struct LockRow { path: string, name: string, place: string, kind: int, locked: bool, strong: bool, hidden: bool, status: string, missing: bool, busy: bool }
@@ -638,6 +639,8 @@ component TweakCard inherits Rectangle {
 // A device with a problem or an old driver: status, name, kind and what it means.
 component DeviceCard inherits Rectangle {
     in property <DeviceRow> it;
+    in property <bool> busy;
+    callback turn-on(string);
     border-radius: 6px;
     background: Theme.card;
     border-width: 1px;
@@ -651,12 +654,25 @@ component DeviceCard inherits Rectangle {
         padding-left: L.en ? 18px : 16px;
         padding-right: L.en ? 16px : 18px;
         spacing: 14px;
-        VerticalLayout {
-            alignment: center;
-            Tag {
-                text: root.it.tag;
-                tone: root.it.tone == 3 ? Theme.danger : root.it.tone == 2 ? Theme.staged : Theme.muted;
-                wash: root.it.tone == 3 ? Theme.danger-wash : root.it.tone == 2 ? Theme.staged-wash : Theme.subtle-strong;
+        HorizontalLayout {
+            spacing: 10px;
+            if root.it.can-on: VerticalLayout {
+                alignment: center;
+                Btn {
+                    text: L.en ? "Turn on" : "شغّله";
+                    icon: "\u{EA18}";
+                    enabled: !root.busy;
+                    clicked => { root.turn-on(root.it.id); }
+                }
+            }
+            VerticalLayout {
+                layout-order: L.en ? -1 : 0;
+                alignment: center;
+                Tag {
+                    text: root.it.tag;
+                    tone: root.it.tone == 3 ? Theme.danger : root.it.tone == 2 ? Theme.staged : Theme.muted;
+                    wash: root.it.tone == 3 ? Theme.danger-wash : root.it.tone == 2 ? Theme.staged-wash : Theme.subtle-strong;
+                }
             }
         }
         VerticalLayout { layout-order: L.en ? -1 : 0;
@@ -3043,6 +3059,7 @@ export component AppWindow inherits Window {
     in property <[DeviceRow]> dev-problems;
     in property <[DeviceRow]> dev-old;
     in property <[DeviceKind]> dev-kinds;
+    in property <bool> dev-busy;           // a device is being turned on
     // folder lock
     in property <bool> lock-has-pin;
     in property <bool> lock-loading;
@@ -3183,6 +3200,7 @@ export component AppWindow inherits Window {
     callback check-refresh();
     callback health-read-details();
     callback dev-action(string);           // manager, updates, copy, refresh
+    callback dev-turn-on(string);          // a device's instance ID
     callback lock-new-pin();
     callback lock-change-pin();
     callback lock-forgot();
@@ -5591,7 +5609,7 @@ export component AppWindow inherits Window {
                             }
 
                             if root.dev-problems.length > 0: SectionHeading { text: L.en ? "Need attention" : "تحتاج انتباهًا"; }
-                            for d in root.dev-problems: DeviceCard { it: d; }
+                            for d in root.dev-problems: DeviceCard { it: d; busy: root.dev-busy; turn-on(id) => { root.dev-turn-on(id); } }
 
                             if root.dev-old.length > 0: SectionHeading { text: L.en ? "Old drivers" : "تعريفات قديمة"; }
                             for d in root.dev-old: DeviceCard { it: d; }

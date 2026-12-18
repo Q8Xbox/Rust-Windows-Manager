@@ -3,10 +3,10 @@
 //! the Task Scheduler, and an adapter's DNS servers through the IP Helper API, so Windows sees
 //! the change at once; a shortcut is a file in its shell folder, a HOSTS entry a line of that
 //! file and a Wi-Fi profile goes through the WLAN service, a service is started or stopped by the
-//! Service Control Manager and the power plan switched by the power API; everything else is the
-//! registry.
+//! Service Control Manager, the power plan switched by the power API and a device turned on or
+//! off through SetupAPI, as Device Manager does; everything else is the registry.
 
-use crate::{hosts, net, power, registry, services, shortcuts, tasks, wifi};
+use crate::{devices, hosts, net, power, registry, services, shortcuts, tasks, wifi};
 use rwm_core::policy::{Managed, classify};
 use rwm_core::{Hive, RegData, RegTarget};
 use std::io;
@@ -22,6 +22,7 @@ pub fn read(t: &RegTarget) -> io::Result<Option<RegData>> {
         Hive::Wifi => return wifi::read(t),
         Hive::Service => return Ok(services::running(&t.key)?.map(|on| RegData::Dword(on as u32))),
         Hive::Power => return Ok(Some(RegData::Sz(power::active()?))),
+        Hive::Device => return Ok(devices::enabled(&t.key)?.map(|on| RegData::Dword(on as u32))),
         _ => {}
     }
     if rwm_core::policy::dns_of(t).is_some() {
@@ -69,6 +70,16 @@ pub fn write(t: &RegTarget, data: Option<&RegData>) -> io::Result<Option<RegData
                 io::Error::new(io::ErrorKind::NotFound, format!("no service {}", t.key))
             })?;
             services::set_running(&t.key, *v == 1)?;
+            return Ok(Some(before));
+        }
+        Hive::Device => {
+            let Some(RegData::Dword(v @ (0 | 1))) = data else {
+                return Err(io::Error::new(io::ErrorKind::InvalidInput, "a device is on (1) or off (0)"));
+            };
+            let before = read(t)?.ok_or_else(|| {
+                io::Error::new(io::ErrorKind::NotFound, format!("no device {} is plugged in", t.key))
+            })?;
+            devices::set_enabled(&t.key, *v == 1)?;
             return Ok(Some(before));
         }
         Hive::Power => {

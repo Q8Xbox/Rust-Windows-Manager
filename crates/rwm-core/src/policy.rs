@@ -494,6 +494,8 @@ pub enum Managed {
     ServiceRunning(String),
     /// The active power plan.
     PowerScheme,
+    /// Whether a device is turned on (its instance ID).
+    DeviceEnabled(String),
 }
 
 fn strip_prefix_ci<'a>(s: &'a str, prefix: &str) -> Option<&'a str> {
@@ -523,6 +525,10 @@ pub fn classify(t: &RegTarget) -> Option<Managed> {
         }
         Hive::Power => {
             return (t.key.is_empty() && t.value == "ActiveScheme").then_some(Managed::PowerScheme);
+        }
+        Hive::Device => {
+            let ok = t.value == "Enabled" && valid_device_id(&t.key);
+            return ok.then(|| Managed::DeviceEnabled(t.key.clone()));
         }
         _ => {}
     }
@@ -608,6 +614,25 @@ pub fn service_running_target(name: &str) -> RegTarget {
     }
 }
 
+/// A device instance ID as Windows gives it ("PCI\\VEN_8086&DEV_…\\3&11583659&0&10"): a bus,
+/// then parts separated by `\`, no control characters, at most 200 characters.
+pub fn valid_device_id(id: &str) -> bool {
+    let parts: Vec<&str> = id.split('\\').collect();
+    id.chars().count() <= 200
+        && parts.len() >= 2
+        && parts.iter().all(|p| !p.is_empty() && *p != "." && *p != "..")
+        && !id.chars().any(|c| c.is_control() || c == '/')
+}
+
+/// The virtual target for whether a device is turned on.
+pub fn device_enabled_target(id: &str) -> RegTarget {
+    RegTarget {
+        hive: Hive::Device,
+        key: id.to_string(),
+        value: "Enabled".into(),
+    }
+}
+
 /// The virtual target for the active power plan.
 pub fn power_scheme_target() -> RegTarget {
     RegTarget {
@@ -625,6 +650,10 @@ pub fn check(t: &RegTarget, data: Option<&RegData>) -> Result<(), String> {
         Managed::ServiceRunning(_) => match data {
             Some(RegData::Dword(0 | 1)) => Ok(()),
             _ => Err(format!("{t}: a service runs (1) or not (0)")),
+        },
+        Managed::DeviceEnabled(_) => match data {
+            Some(RegData::Dword(0 | 1)) => Ok(()),
+            _ => Err(format!("{t}: a device is on (1) or off (0)")),
         },
         Managed::PowerScheme => match data {
             Some(RegData::Sz(g)) if is_guid(g) || is_guid(&format!("{{{g}}}")) => Ok(()),
@@ -1461,6 +1490,23 @@ mod tests {
             Some(vec!["about".into(), "network-wifi".into()])
         );
         assert!(p.needs_admin() && b.needs_admin());
+    }
+
+    #[test]
+    fn devices_turn_on_and_off_by_instance_id() {
+        let id = r"PCI\VEN_8086&DEV_A0F0&SUBSYS_00748086&REV_20\3&11583659&0&A3";
+        let t = device_enabled_target(id);
+        assert_eq!(classify(&t), Some(Managed::DeviceEnabled(id.into())));
+        assert!(t.needs_admin());
+        assert!(check(&t, Some(&RegData::Dword(1))).is_ok());
+        assert!(check(&t, Some(&RegData::Dword(0))).is_ok());
+        assert!(check(&t, Some(&RegData::Dword(2))).is_err());
+        assert!(check(&t, None).is_err());
+        for bad in ["", "PCI", r"PCI\", r"PCI\..\x", "PCI\\a\nb", "PCI/a", &format!("PCI\\{}", "a".repeat(200))] {
+            assert!(classify(&device_enabled_target(bad)).is_none(), "{bad:?}");
+        }
+        assert!(classify(&RegTarget { value: "Other".into(), ..t.clone() }).is_none());
+        assert_eq!(t.to_string(), format!("Device {id} → enabled"));
     }
 
     #[test]

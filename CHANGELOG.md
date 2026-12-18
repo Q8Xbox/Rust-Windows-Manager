@@ -2,6 +2,14 @@
 
 Every release of Rust Windows Manager. Downloads are on the [Releases](https://github.com/Q8Xbox/Rust-Windows-Manager/releases) page.
 
+## Unreleased
+
+### Added
+- **Turn on a device:** on the Devices page, a device turned off in Device Manager (code 22) has a "Turn on" button. It asks for administrator permission once, and the change is kept in History, where undoing it turns the device off again.
+
+### Fixed
+- After an update, the copy it set aside (`rwm.exe.old`) is deleted the next time the app opens, instead of staying until the following update.
+
 ## 0.7.4 (2026-12-18)
 
 ### Added

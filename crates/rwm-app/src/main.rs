@@ -78,7 +78,15 @@ fn main() -> ExitCode {
             panic!("crash test")
         }
         Some(_) => cli::run(&args),
-        None => ui::run(),
+        None => {
+            // what the last update set aside, out of the way of the window
+            std::thread::spawn(|| {
+                if let Ok(exe) = std::env::current_exe() {
+                    update::remove_old_copies(&exe);
+                }
+            });
+            ui::run()
+        }
     }
 }
 

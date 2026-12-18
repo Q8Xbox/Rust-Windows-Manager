@@ -8,7 +8,8 @@ use std::fmt;
 /// address, `#` first when the line is commented out) and `Wifi` a saved Wi-Fi profile (key =
 /// interface GUID, value = profile name, data = the profile XML with its key still encrypted),
 /// `Service` whether a service runs now (key = service name, value = "Running", data = 1 or 0)
-/// and `Power` the active power plan (value = "ActiveScheme", data = the plan's GUID).
+/// `Power` the active power plan (value = "ActiveScheme", data = the plan's GUID) and `Device`
+/// whether a device is turned on (key = its instance ID, value = "Enabled", data = 1 or 0).
 /// All of them are journaled and undone exactly like a registry value.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum Hive {
@@ -28,6 +29,8 @@ pub enum Hive {
     Service,
     #[serde(rename = "POWER")]
     Power,
+    #[serde(rename = "DEVICE")]
+    Device,
 }
 
 impl Hive {
@@ -35,7 +38,7 @@ impl Hive {
     pub fn needs_admin(self) -> bool {
         matches!(
             self,
-            Hive::LocalMachine | Hive::Task | Hive::Hosts | Hive::Wifi | Hive::Service
+            Hive::LocalMachine | Hive::Task | Hive::Hosts | Hive::Wifi | Hive::Service | Hive::Device
         )
     }
 
@@ -88,7 +91,7 @@ impl RegTarget {
     /// which Windows protects with an ACL (users may only read `HKCU\Software\Policies`).
     pub fn needs_admin(&self) -> bool {
         match self.hive {
-            Hive::LocalMachine | Hive::Task | Hive::Hosts | Hive::Wifi | Hive::Service => true,
+            Hive::LocalMachine | Hive::Task | Hive::Hosts | Hive::Wifi | Hive::Service | Hive::Device => true,
             // switching plans is open to every user, as in Settings
             Hive::Power => false,
             // a file outside the user's own profile (the Start menu shared by every user)
@@ -114,6 +117,7 @@ impl fmt::Display for RegTarget {
             Hive::Wifi => return write!(f, "Wi-Fi → {}", self.value),
             Hive::Service => return write!(f, "Service {} → running", self.key),
             Hive::Power => return write!(f, "Power plan → active"),
+            Hive::Device => return write!(f, "Device {} → enabled", self.key),
         };
         write!(
             f,

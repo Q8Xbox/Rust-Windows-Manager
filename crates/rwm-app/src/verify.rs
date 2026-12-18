@@ -2821,9 +2821,11 @@ fn health_check(elevated: bool) -> Outcome {
     outcome(id, elevated, seen, f)
 }
 
-/// Devices and drivers: the devices Device Manager shows are listed with a name, an ID and a
-/// class; a processor is among them; each problem code has words; the page reads them.
-fn devices_check() -> Outcome {
+/// Devices and drivers: the devices Device Manager shows are listed with an ID and a class; a
+/// processor is among them; each problem code has words; the page reads them. In the Sandbox,
+/// with administrator rights, a harmless device (a print queue or software device) is turned off
+/// through the journal, shows code 22 with "Turn on", and undoing the session turns it on again.
+fn devices_check(e: &Engine, ex: &mut Router, elevated: bool) -> Outcome {
     use rwm_core::devices::{explain, old_drivers, problems, today};
     let id = "tools.devices";
     let mut f = Vec::new();
@@ -2848,7 +2850,10 @@ fn devices_check() -> Outcome {
             if let Some(x) = d.iter().find(|x| x.id.is_empty()) {
                 f.push(format!("incomplete device: {x:?}"));
             }
-            let page = crate::devices::DevicesPage { list: Some(Ok(d)), loading: false };
+            if elevated && in_sandbox() {
+                device_round_trip(e, ex, &d, &mut seen, &mut f);
+            }
+            let page = crate::devices::DevicesPage { list: Some(Ok(d)), ..Default::default() };
             let (head, _, tone) = page.summary();
             let rows: Vec<String> = page.problem_rows().iter().map(|r| format!("{} ({})", r.name, r.detail)).collect();
             seen.push(format!("page: {head} (tone {tone}), {} kinds; rows {rows:?}", page.kind_rows().len()));
@@ -2858,7 +2863,38 @@ fn devices_check() -> Outcome {
         }
         Err(e) => f.push(format!("devices: {e}")),
     }
-    outcome(id, false, seen, f)
+    outcome(id, elevated && in_sandbox(), seen, f)
+}
+
+fn device_round_trip(e: &Engine, ex: &mut Router, all: &[rwm_core::devices::Device], seen: &mut Vec<String>, f: &mut Vec<String>) {
+    use rwm_core::devices::DISABLED;
+    use rwm_win::devices::{devices, enabled};
+    let Some(dev) = ["PrintQueue", "SoftwareDevice"]
+        .iter()
+        .find_map(|c| all.iter().find(|d| d.class.eq_ignore_ascii_case(c) && d.problem == 0 && rwm_core::policy::valid_device_id(&d.id)))
+    else {
+        seen.push("no print queue or software device to turn off and on".into());
+        return;
+    };
+    let target = rwm_core::policy::device_enabled_target(&dev.id);
+    let off = rwm_core::journal::Change { tweak: "devices.turn-on".into(), target, before: None, after: Some(RegData::Dword(0)) };
+    let Some(session) = apply_or_fail(e, ex, "verify: turn a device off", vec![off], f) else { return };
+    let state = enabled(&dev.id).ok().flatten();
+    let row = devices().ok().and_then(|l| l.into_iter().find(|d| d.id == dev.id)).map(|d| d.problem);
+    seen.push(format!("{} [{}] off: enabled {state:?}, code {row:?}", dev.name, dev.class));
+    if state != Some(false) || row != Some(DISABLED) {
+        f.push(format!("{} did not turn off (enabled {state:?}, code {row:?})", dev.id));
+    }
+    match e.undo(ex, &session) {
+        Ok(_) => {
+            let back = enabled(&dev.id).ok().flatten();
+            seen.push(format!("after undo: enabled {back:?}"));
+            if back != Some(true) {
+                f.push(format!("{} did not turn on again", dev.id));
+            }
+        }
+        Err(err) => f.push(format!("undo: {err}")),
+    }
 }
 
 /// Folder lock on a folder made for the test: a plain lock stops reading, listing and adding,
@@ -3205,7 +3241,7 @@ fn tool_checks(e: &Engine, ex: &mut Router, elevated: bool) -> Vec<Outcome> {
     out.push(scan_check(e, ex));
     out.push(maintenance_check(elevated));
     out.push(health_check(elevated));
-    out.push(devices_check());
+    out.push(devices_check(e, ex, elevated));
     out.push(lock_check(elevated));
     out.push(net_wifi_check());
     out.push(net_connections_check());

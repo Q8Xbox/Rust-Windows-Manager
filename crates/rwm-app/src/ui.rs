@@ -157,8 +157,8 @@ const PAGES: &[(&str, &str, &str, &str, &str, &str)] = &[
         "devices",
         "الأجهزة والتعريفات",
         "Devices and drivers",
-        "الأجهزة التي لا تعمل كما تراها «إدارة الأجهزة»، ومعنى كل رمز خطأ وما يمكن تجربته، والتعريفات التي مضى عليها أكثر من ثلاث سنوات. قراءة فقط.",
-        "Devices that aren't working as Device Manager sees them, what each error code means and what to try, and drivers more than three years old. Read only.",
+        "الأجهزة التي لا تعمل كما تراها «إدارة الأجهزة»، ومعنى كل رمز خطأ وما يمكن تجربته، والتعريفات التي مضى عليها أكثر من ثلاث سنوات. والجهاز الموقوف يمكن تشغيله من هنا.",
+        "Devices that aren't working as Device Manager sees them, what each error code means and what to try, and drivers more than three years old. A device that was turned off can be turned on here.",
         "\u{E772}",
     ),
     (
@@ -1508,6 +1508,7 @@ fn render(ui: &AppWindow) {
         if page.0 == "devices" {
             let d = &m.devices;
             ui.set_dev_loading(d.list.is_none() || d.loading);
+            ui.set_dev_busy(d.turning_on.is_some() || m.busy);
             let (head, sub, tone) = d.summary();
             ui.set_dev_head(head.into());
             ui.set_dev_sub(sub.into());
@@ -3190,6 +3191,10 @@ fn run_job(ui: &AppWindow, job: Job) {
             if with(|m| m.checkup.probe.is_some()) {
                 probe_checkup(&ui);
             }
+            // an undo may have turned a device off again
+            if with(|m| matches!(m.devices.list, Some(Ok(_)))) {
+                load_devices(&ui, true);
+            }
             render(&ui);
         });
     });
@@ -3322,6 +3327,70 @@ fn run_mode(ui: &AppWindow, turn_on: Option<crate::modes::Kind>) {
                 m.tools.services = None;
             });
             ensure_loaded(&ui);
+            render(&ui);
+        });
+    });
+}
+
+/// Turn on a device that was turned off in Device Manager: one change through the helper,
+/// recorded in History so it can be undone (which turns the device off again).
+fn turn_on_device(ui: &AppWindow, id: String) {
+    let Some((engine, router, name)) = with(|m| {
+        if m.busy || m.devices.turning_on.is_some() || !rwm_core::policy::valid_device_id(&id) {
+            return None;
+        }
+        let name = m.devices.name_of(&id);
+        m.busy = true;
+        m.devices.turning_on = Some(id.clone());
+        m.tray = (
+            TRAY_BUSY,
+            lf!("جارٍ تشغيل {}…", "Turning on {}…", name),
+            if rwm_win::process::is_elevated() {
+                String::new()
+            } else {
+                l!("وافق على طلب إذن المسؤول إن ظهر.", "Approve the administrator permission request if it appears.").into()
+            },
+        );
+        Some((m.engine.clone(), m.router.clone(), name))
+    }) else {
+        return;
+    };
+    render(ui);
+    let weak = ui.as_weak();
+    std::thread::spawn(move || {
+        let change = Change {
+            tweak: "devices.turn-on".into(),
+            target: rwm_core::policy::device_enabled_target(&id),
+            before: None,
+            after: Some(RegData::Dword(1)),
+        };
+        let label = lf!("تشغيل الجهاز {}", "Turn on the device {}", name);
+        let result = {
+            let mut r = router.lock().unwrap_or_else(|p| p.into_inner());
+            engine.apply(&mut *r, &label, vec![change]).map_err(|e| e.to_string())
+        };
+        // some devices only start after a restart
+        let on_now = rwm_win::devices::enabled(&id).ok().flatten() == Some(true);
+        let _ = slint::invoke_from_event_loop(move || {
+            let Some(ui) = weak.upgrade() else { return };
+            with(|m| {
+                m.busy = false;
+                m.devices.turning_on = None;
+                m.tray = match result {
+                    Ok(_) if on_now => (
+                        TRAY_APPLIED,
+                        lf!("{} يعمل الآن", "{} is on", name),
+                        l!("يمكنك إيقافه مرة أخرى بالتراجع عن هذا التغيير في «السجل».", "To turn it off again, undo this change in History.").into(),
+                    ),
+                    Ok(_) => (
+                        TRAY_APPLIED,
+                        lf!("سيعمل {} بعد إعادة التشغيل", "{} turns on after a restart", name),
+                        l!("أعد تشغيل الكمبيوتر ليكمل Windows تشغيله. ويمكنك التراجع عنه في «السجل».", "Restart your PC so Windows can finish turning it on. You can undo this in History.").into(),
+                    ),
+                    Err(e) => (TRAY_ERROR, lf!("لم يعمل {}.", "{} wasn't turned on.", name), e),
+                };
+            });
+            load_devices(&ui, true);
             render(&ui);
         });
     });
@@ -4164,6 +4233,12 @@ fn build() -> Option<AppWindow> {
             if let Some(ui) = w.upgrade() {
                 render(&ui);
             }
+        }
+    });
+    let w = ui.as_weak();
+    ui.on_dev_turn_on(move |id| {
+        if let Some(ui) = w.upgrade() {
+            turn_on_device(&ui, id.to_string());
         }
     });
     let w = ui.as_weak();
@@ -6831,7 +6906,7 @@ pub fn shots(dir: &std::path::Path, english: bool) -> ExitCode {
     click(rail, 748.0);
     with(|m| m.health = crate::health::HealthPage::default());
     // Devices and drivers: sample devices, not this PC's.
-    with(|m| m.devices = crate::devices::DevicesPage { list: Some(Ok(crate::devices::DevicesPage::sample())), loading: false });
+    with(|m| m.devices = crate::devices::DevicesPage { list: Some(Ok(crate::devices::DevicesPage::sample())), ..Default::default() });
     ui.invoke_select_page("devices".into());
     shot("86-devices-dark");
     window.dispatch_event(WindowEvent::PointerScrolled {

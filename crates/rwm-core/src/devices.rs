@@ -61,7 +61,7 @@ pub fn explain(code: u32) -> ((&'static str, &'static str), (&'static str, &'sta
         14 => (("يحتاج هذا الجهاز إلى إعادة تشغيل الكمبيوتر ليعمل.", "This device needs a restart to work."), restart),
         18 | 19 => (("إعدادات هذا الجهاز ناقصة أو تالفة.", "Its settings are incomplete or damaged."), reinstall),
         21 => (("يزيل Windows هذا الجهاز.", "Windows is removing this device."), restart),
-        DISABLED => (("هذا الجهاز موقوف.", "This device is turned off."), ("شغّله من «إدارة الأجهزة» إن كنت تحتاجه.", "Turn it on in Device Manager if you need it.")),
+        DISABLED => (("هذا الجهاز موقوف.", "This device is turned off."), ("إن كنت تحتاجه فشغّله بالزر، أو من «إدارة الأجهزة».", "If you need it, use Turn on, or turn it on in Device Manager.")),
         24 => (("هذا الجهاز غير موجود، أو لا يعمل، أو لم تُثبَّت كل تعريفاته.", "This device isn't there, isn't working, or doesn't have all its drivers."), replug),
         28 => (("لم يُثبَّت تعريف هذا الجهاز.", "No driver is installed for this device."), driver),
         29 => (("هذا الجهاز موقوف من إعدادات BIOS أو UEFI.", "The PC's firmware (BIOS or UEFI) has turned this device off."), ("شغّله من إعدادات BIOS إن كنت تحتاجه.", "Turn it on in the BIOS settings if you need it.")),

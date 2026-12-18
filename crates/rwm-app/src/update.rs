@@ -123,6 +123,27 @@ pub fn replace(exe: &Path, data: &[u8]) -> std::io::Result<()> {
     Ok(())
 }
 
+/// Delete the copies an update set aside beside `exe` ("rwm.exe.old", "rwm.exe.<time>.old").
+/// One that an older copy is still running from can't be deleted yet: it goes next time.
+/// Returns how many were deleted.
+pub fn remove_old_copies(exe: &Path) -> usize {
+    let (Some(dir), Some(name)) = (exe.parent(), exe.file_name()) else { return 0 };
+    let prefix = format!("{}.", name.to_string_lossy().to_lowercase());
+    let Ok(entries) = std::fs::read_dir(dir) else { return 0 };
+    entries
+        .flatten()
+        .filter(|e| {
+            let n = e.file_name().to_string_lossy().to_lowercase();
+            // rwm.exe.old, or rwm.exe.<digits>.old: nothing else in the folder
+            n.strip_prefix(&prefix).and_then(|r| r.strip_suffix("old")).is_some_and(|mid| {
+                mid.is_empty() || mid.strip_suffix('.').is_some_and(|d| !d.is_empty() && d.bytes().all(|b| b.is_ascii_digit()))
+            })
+        })
+        .filter(|e| e.file_type().is_ok_and(|t| t.is_file()))
+        .filter(|e| std::fs::remove_file(e.path()).is_ok())
+        .count()
+}
+
 /// The helper's side: check everything again, from the signature down, then replace its own exe
 /// (which is the program's exe). Nothing the unelevated app says is taken on trust.
 pub fn install_verified(raw: &str, signature: &str, file: &Path) -> Result<String, String> {
@@ -421,6 +442,14 @@ mod tests {
         replace(&exe, b"newer").unwrap();
         assert_eq!(std::fs::read(&exe).unwrap(), b"newer");
         assert!(!dir.join("rwm.exe.new").exists());
+        // the next start deletes the copies set aside, and nothing else
+        std::fs::write(dir.join("rwm.exe.1766000000.old"), b"x").unwrap();
+        for keep in ["rwm.exe.x.old", "notes.old", "rwm.exe.new.txt", "portable"] {
+            std::fs::write(dir.join(keep), b"x").unwrap();
+        }
+        assert_eq!(remove_old_copies(&exe), 2);
+        assert!(!dir.join("rwm.exe.old").exists() && !dir.join("rwm.exe.1766000000.old").exists());
+        assert!(exe.exists() && dir.join("rwm.exe.x.old").exists() && dir.join("notes.old").exists() && dir.join("portable").exists());
         std::fs::remove_dir_all(&dir).unwrap();
     }
 

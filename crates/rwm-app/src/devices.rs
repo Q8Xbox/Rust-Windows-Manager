@@ -11,6 +11,8 @@ const DEVICES: ([&str; 4], [&str; 2]) = (["جهاز واحد", "جهازان", "
 pub struct DevicesPage {
     pub list: Option<Result<Vec<Device>, String>>,
     pub loading: bool,
+    /// The device being turned on.
+    pub turning_on: Option<String>,
 }
 
 /// (not working, waiting for a restart, turned off)
@@ -110,6 +112,8 @@ impl DevicesPage {
                 let s = severity(d.problem);
                 let ((mar, men), (tar, ten)) = explain(d.problem);
                 DeviceRow {
+                    id: d.id.clone().into(),
+                    can_on: d.problem == rwm_core::devices::DISABLED && rwm_core::policy::valid_device_id(&d.id),
                     name: name(d).into(),
                     detail: lf!("{}، الرمز {}", "{}, code {}", kind(d), d.problem).into(),
                     meaning: l!(mar, men).into(),
@@ -139,6 +143,8 @@ impl DevicesPage {
                 }
                 parts.push(month_year(date));
                 Some(DeviceRow {
+                    id: d.id.clone().into(),
+                    can_on: false,
                     name: name(d).into(),
                     detail: parts.join(crate::lang::comma()).into(),
                     meaning: "".into(),
@@ -191,6 +197,11 @@ impl DevicesPage {
         out.join("\n")
     }
 
+    /// The name of a device on the page, for messages.
+    pub fn name_of(&self, id: &str) -> String {
+        self.all().iter().find(|d| d.id == id).map(name).unwrap_or_else(|| id.to_string())
+    }
+
     /// Devices that need fixing (not working or waiting for a restart), for the full scan.
     pub fn needing_attention(&self) -> Option<usize> {
         match &self.list {
@@ -240,12 +251,15 @@ mod tests {
     #[test]
     fn sample_page_reads_right() {
         // Tests run in Arabic, the language the interface starts in when nothing is saved.
-        let p = DevicesPage { list: Some(Ok(DevicesPage::sample())), loading: false };
+        let p = DevicesPage { list: Some(Ok(DevicesPage::sample())), ..Default::default() };
         let (head, sub, tone) = p.summary();
         assert_eq!((head.as_str(), tone), ("جهازان لا يعملان", 3));
         assert!(sub.contains("16 جهازًا في هذا الكمبيوتر.") && sub.contains("الموقوف منها عن قصد: 1.") && sub.contains("أكثر من 3 سنوات: 2."), "{sub}");
         let rows = p.problem_rows();
         assert_eq!(rows.iter().map(|r| r.tag.as_str()).collect::<Vec<_>>(), ["لا يعمل", "لا يعمل", "موقوف"]);
+        // only the device turned off in Device Manager offers "Turn on"
+        assert_eq!(rows.iter().map(|r| r.can_on).collect::<Vec<_>>(), [false, false, true]);
+        assert_eq!(p.name_of("SAMPLE\\Sample_Bluetooth_Adapter"), "Sample Bluetooth Adapter");
         assert_eq!(rows[0].name.as_str(), "Sample Card Reader");
         let old = p.old_rows();
         assert_eq!(old.len(), 2);
@@ -258,7 +272,7 @@ mod tests {
         // A device Windows has no name or class for still reads as one.
         let mut odd = DevicesPage::sample();
         odd.push(Device { id: "VMBUS\\X".into(), name: String::new(), class: String::new(), class_title: String::new(), problem: 28, driver: None });
-        let p2 = DevicesPage { list: Some(Ok(odd)), loading: false };
+        let p2 = DevicesPage { list: Some(Ok(odd)), ..Default::default() };
         let row = p2.problem_rows().into_iter().find(|r| r.name.as_str() == "جهاز غير معروف").unwrap();
         assert!(row.detail.as_str().starts_with("أجهزة أخرى"), "{}", row.detail);
         let report = p.report();
